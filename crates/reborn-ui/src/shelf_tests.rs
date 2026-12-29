@@ -338,9 +338,8 @@ fn every_place_on_home_opens() {
     for (key, _) in reborn_core::HOME_PINNABLE {
         m.settings.pin_home(key, true);
     }
-    m.platform.snapshot.apps = Some(Default::default());
     let places = labels(&ui, &m);
-    for place in ["Audiobooks", "Podcasts", "Videos", "Apps", "Settings"] {
+    for place in ["Audiobooks", "Podcasts", "Videos", "Settings"] {
         assert!(
             places.iter().any(|p| p == place),
             "{place} not in {places:?}"

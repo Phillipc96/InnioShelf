@@ -1,7 +1,7 @@
 //! Skins and themes: the roots, the scan and applying one.
 use super::ArtOwner;
 use crate::*;
-use reborn_ui::skin_pictures;
+use reborn_platform::skin_pictures;
 
 impl Runtime {
     /// Folders skins are installed in: the shipped ones first, then Skins (or

@@ -39,7 +39,7 @@ mod tests {
             .filter(|entry| entry.path().is_dir())
             .map(|entry| entry.file_name().into_string().unwrap())
             .collect();
-        looks.extend([String::new(), crate::theme::REBORN_LIGHT.to_owned()]);
+        looks.extend([String::new(), "reborn-light".to_owned()]);
         for look in looks {
             let file = pictures.get(&look);
             let file = file.unwrap_or_else(|| panic!("no picture of {look:?}"));

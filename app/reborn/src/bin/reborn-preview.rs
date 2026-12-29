@@ -2871,7 +2871,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut manifest = vec![];
     // The skins' own pictures, for `render_previews.py`: the small ones by their thumbnail.
-    let pictures = reborn_ui::skin_pictures::small(Path::new("skin-pictures"));
+    let pictures = reborn_platform::skin_pictures::small(Path::new("skin-pictures"));
     let small: std::collections::BTreeMap<u64, PathBuf> = pictures
         .values()
         .map(|file| (reborn_core::logo_key(&file.to_string_lossy()), file.clone()))
@@ -2910,7 +2910,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some((id, _)) = shown.filter(|(_, i)| *i == reborn_ui::SHIPPED_PICTURE) {
             *film.borrow_mut() = pictures
                 .get(&id)
-                .and_then(|f| reborn_ui::skin_pictures::large(f));
+                .and_then(|f| reborn_platform::skin_pictures::large(f));
             ui.store.picture = Some((id, reborn_ui::SHIPPED_PICTURE));
         }
         let tracks = std::mem::take(&mut m.library.tracks);

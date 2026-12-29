@@ -19,7 +19,6 @@ mod flow;
 mod folders;
 mod fontdata;
 mod glyph_cache;
-pub mod skin_pictures;
 mod skin_store;
 pub use skin_store::SHIPPED as SHIPPED_PICTURE;
 mod views_apps;

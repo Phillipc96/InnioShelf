@@ -512,7 +512,7 @@ impl Runtime {
         }
         if wanted.1 == reborn_ui::SHIPPED_PICTURE {
             let small = self.ui.skin_pictures.get(&wanted.0);
-            let file = small.and_then(|small| reborn_ui::skin_pictures::large(small));
+            let file = small.and_then(|small| reborn_platform::skin_pictures::large(small));
             self.skin_store.picture = thread(move || {
                 let decode = |file: PathBuf| reborn_media::decode_image(&file, 480, 360).ok();
                 (wanted, file.and_then(decode))
