@@ -1,7 +1,6 @@
 # Reborn settings map
 
-<!-- knowledge-base-scope: source-contract -->
-> **Source-contract scope.** Where every setting lives (since 1.0 Beta 10; the plan is
+> Where every setting lives (since 1.0 Beta 10; the plan is
 > [REBORN-APPS-SKINS-SETTINGS-PLAN.md](REBORN-APPS-SKINS-SETTINGS-PLAN.md), Settings v2 before it
 > [REBORN-SETTINGS-V2-PLAN.md](REBORN-SETTINGS-V2-PLAN.md)) and the rules for adding one. Code:
 > `crates/reborn-ui/src/pages.rs` (`PLACES`, `settings`, `place`, `system_menu`, `library`, Sound, Display & Battery,

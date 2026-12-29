@@ -817,7 +817,7 @@ mod tests {
     }
 }
 
-/// Opt-in error reports (Y2Linux docs/planning/ERROR-REPORTS-PLAN.md).
+/// Opt-in error reports (Y2Linux docs/design/error-reports.md).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReportState {
     /// None: the owner has not been asked yet.

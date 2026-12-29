@@ -1,7 +1,4 @@
-# Platform 1.0 input ownership
-
-Source contract, 2026-10-04. Physical acceptance belongs to the paired Linux
-`docs/validation/Y2-PLATFORM-V1-INPUT.md`; this page claims no installation.
+# Input: from the wheel to an action
 
 The APT32F data-ready IRQ at EINT55 causes exactly one bounded register-zero
 repeated-start nine-byte I2C0/0x51 read. Valid AA/55 class-3 frames map codes

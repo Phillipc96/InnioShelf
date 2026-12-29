@@ -1,14 +1,6 @@
-# Reborn FFmpeg 9 audio stack
+# Audio: one path through FFmpeg
 
-**Current source/physical scope, 2026-09-28:** FFmpeg 9.0.2 remains the sole
-decode/filter/resample path. The later [live-volume contract](live-volume.md)
-adds a bounded integer sink-stage gain after that path; the older statement
-below that Rust has no integer volume stage is superseded. The
-[Fix01 physical run](https://github.com/SchulzCode/Y2Linux/blob/main/docs/validation/Y2-CPU-FINAL-FIX01-PHYSICAL-QUALIFICATION.md)
-passed bounded S16 44.1 and 24/96 -> 48 silent fixtures with zero XRUN/decode/
-filter errors. Analog quality, native S24/S32 and end-of-track crossfade remain
-unqualified by that run. The graph below describes FFmpeg processing before
-the current sink-stage user-volume ramp.
+FFmpeg 9.0.2 decodes, filters and resamples; the [live volume](live-volume.md) is applied after it.
 
 Reborn has one media path. `reborn-media` opens the local file with FFmpeg
 9.0.2 `libavformat` and `libavcodec`, converts decoder output once to stereo
@@ -18,7 +10,7 @@ opaque context, cancellation, bounded scheduling and diagnostics. The only
 additional integer PCM operation is the final bounded live user-volume ramp;
 Rust has no competing decoder, resampler or DSP graph.
 
-**Metadata/ingest source contract, 2026-10-04:** `MediaFile` owns a separate
+`MediaFile` owns a separate
 demux-only context for library ingestion and embedded collection covers. Complete
 single-audio-stream headers supply tags/properties without PCM decoding or DSP
 setup; MP3/raw AAC and incomplete headers retain normal FFmpeg stream analysis.
@@ -26,8 +18,7 @@ Detection budgets remain unchanged. Source precision/encoding, decoder format,
 FLTP and sink format are separate properties; lossy source precision is unknown.
 Incremental scans use bounded file stamps and an extractor revision, and do not
 reopen unchanged files. Header reads and artwork allocations/dimensions are
-bounded. See the [media pass receipt](../validation/REBORN-PLATFORM-V1-FFMPEG-METADATA.md)
-for measurements and physical qualification limits. The app and native membrane
+bounded. The app and native membrane
 must be rebuilt and packaged together after this private ABI extension.
 
 The cold startup path does not link the FFmpeg membrane into the `reborn`
@@ -62,12 +53,8 @@ the worker retains only the configured transition window, feeds both windows
 through FFmpeg `acrossfade` in canonical FLTP, then sends the single overlap
 window and continues with the unconsumed head of the next track.
 
-Reborn can negotiate S32_LE when the sink permits it, but the **shipped Y2
-enablement selects S16_LE** at 44.1/48-kHz output. Fix01 physically exercised
-bounded S16 44.1 playback and a 24/96 source converted to 48-kHz output; this
-does not qualify native wide/high-rate output or every 48-kHz transition.
-The separate audio-qualification configuration still names earlier narrow
-44.1-kHz evidence; its static flag does not automatically update after a run.
+The code can negotiate S32_LE, but the Y2 plays **S16_LE at 44.1 kHz**, wired and over Bluetooth; every source is
+converted to it ([why](https://github.com/SchulzCode/Y2Linux/blob/main/docs/knowledge/cs43131-crystal.md)).
 Reborn logs requested rate, selected ALSA format and each fallback reason.
 Bluetooth receives the processed PCM and differs at the BlueALSA sink boundary.
 
