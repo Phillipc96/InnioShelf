@@ -1,5 +1,5 @@
 {
- "serial": 1798552662,
+ "serial": 1798557797,
  "skins": {
   "big-type": {
    "revision": 1,
@@ -2423,6 +2423,218 @@
    "swatch": [
     "#000000",
     "#4B9BFF"
+   ]
+  },
+  "mono-dithered-art": {
+   "revision": 1,
+   "source": "e2743c5bb0f7c68cc004907bcf4e2c439f9153f726b9f6d0a9b3e7297151d834",
+   "recipe": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "mono-dithered-art/1-skin-c45f7ee6.tar.gz",
+   "sha256": "c45f7ee6becf3dc5290586fdd263405cf3befc49dd76fc81eb3c28b11244ad26",
+   "size": 54858,
+   "unpacked": 155461,
+   "zip": "mono-dithered-art/1-skin-9a9256d3.zip",
+   "pictures": [
+    {
+     "path": "mono-dithered-art/1-now-playing-ca9f8c7c.webp",
+     "sha256": "ca9f8c7cc45e4d514ddcb6a1b60008be6b758992334b5e152afac29148371e3c",
+     "label": "Now Playing"
+    },
+    {
+     "path": "mono-dithered-art/1-home-308599b9.webp",
+     "sha256": "308599b949d1e506b23d6f6dc1da983211af9fcca783f08ba0174a5e51416cf1",
+     "label": "Home"
+    },
+    {
+     "path": "mono-dithered-art/1-songs-0c5f8b87.webp",
+     "sha256": "0c5f8b87bb809f0a3c8c4ec33316e704a49c1438e0433fe6f01257872fd68327",
+     "label": "Songs"
+    },
+    {
+     "path": "mono-dithered-art/1-cover-flow-079dfc45.webp",
+     "sha256": "079dfc45578292614606f6e34d3f05c3d65065eb37182bb2799e737ad7848d6d",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "mono-dithered-art/1-settings-3d1d5b2a.webp",
+     "sha256": "3d1d5b2afeac380249608fa79ae0896073a37947c01706cb1a7e8b28bd8ac0f9",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "Mono: Dithered Art",
+   "author": "Dreynorth",
+   "description": "Reborn's Mono with dithered album covers on Now Playing and Cover Flow.",
+   "version": "1.0",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "light"
+   ],
+   "swatch": [
+    "#D9CCB7",
+    "#21221B"
+   ]
+  },
+  "mono-dithered-art-green": {
+   "revision": 1,
+   "source": "73b15c5cb5eb896836e87305c2aa9118905b0902929eace0af32c21e55c1ed0f",
+   "recipe": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "mono-dithered-art-green/1-skin-7fe2a912.tar.gz",
+   "sha256": "7fe2a91284cdf29274c423f4a472f9638cddcfb292f2f130bdccfcc2cb3473d2",
+   "size": 54932,
+   "unpacked": 155425,
+   "zip": "mono-dithered-art-green/1-skin-b64f9e7c.zip",
+   "pictures": [
+    {
+     "path": "mono-dithered-art-green/1-now-playing-342babda.webp",
+     "sha256": "342babda60fab2f09a4dcc3d0ec40a5a5f7e851e29c91a64e8808be91544b6b2",
+     "label": "Now Playing"
+    },
+    {
+     "path": "mono-dithered-art-green/1-home-ce61646f.webp",
+     "sha256": "ce61646f9ef59559d31cf7e6e4896f66c27ae88fc606602b17ce970aea692d15",
+     "label": "Home"
+    },
+    {
+     "path": "mono-dithered-art-green/1-songs-4b743e50.webp",
+     "sha256": "4b743e506a537a99710c00e7fa5cd1a0c186e895ab4cacab557eb6042e3bd219",
+     "label": "Songs"
+    },
+    {
+     "path": "mono-dithered-art-green/1-cover-flow-fb2c8677.webp",
+     "sha256": "fb2c8677124fedc0de3d3ab89811096b52837ba97939170910ca5b3f8e5a844d",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "mono-dithered-art-green/1-settings-d376f2e9.webp",
+     "sha256": "d376f2e97a48502e7575f5b12ec48293f90e545e1c42decff0e306bc118c2cb6",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "Mono: Dithered Art - Green",
+   "author": "Dreynorth",
+   "description": "Mono: Dithered Art in the grey greens of an old phone LCD.",
+   "version": "1.0",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "light"
+   ],
+   "swatch": [
+    "#B1AE7B",
+    "#2F3529"
+   ]
+  },
+  "mono-dithered-art-inverted": {
+   "revision": 1,
+   "source": "bc84d34aeed1b079bf8303f82ff5d3b72005a8a38c86be1d57cfa08b47f4e650",
+   "recipe": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "mono-dithered-art-inverted/1-skin-a1f924ee.tar.gz",
+   "sha256": "a1f924eee89f9a95e1a67e0af495e89aee23ccfc130408c64e973f737c2800ab",
+   "size": 54514,
+   "unpacked": 155173,
+   "zip": "mono-dithered-art-inverted/1-skin-c03182d2.zip",
+   "pictures": [
+    {
+     "path": "mono-dithered-art-inverted/1-now-playing-6e0ef568.webp",
+     "sha256": "6e0ef568f77e5650d3a606973c2c5b7e66317771f1c769c738807b59eb884d43",
+     "label": "Now Playing"
+    },
+    {
+     "path": "mono-dithered-art-inverted/1-home-1ba3e579.webp",
+     "sha256": "1ba3e579e77f43247715f4843ffeb01caeae32557923f0f18bce7b4cad36ed64",
+     "label": "Home"
+    },
+    {
+     "path": "mono-dithered-art-inverted/1-songs-2e5981c8.webp",
+     "sha256": "2e5981c8a8f9ec6c14d8f8ac470c3102a11d9f5700f2b51e8112a5d753c22bb2",
+     "label": "Songs"
+    },
+    {
+     "path": "mono-dithered-art-inverted/1-cover-flow-15d6352a.webp",
+     "sha256": "15d6352ad7a5692bd9a15a4bdd300321cabd047207bde40ba7e06d317681ff29",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "mono-dithered-art-inverted/1-settings-19ed0ec7.webp",
+     "sha256": "19ed0ec7db453edbe1c199b31228aa47204254d90e13ed0effe631d377bbdebe",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "Mono: Dithered Art - Inverted",
+   "author": "Dreynorth",
+   "description": "Mono: Dithered Art with the background and black swapped.",
+   "version": "1.0",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#20241F",
+    "#D4D9D0"
+   ]
+  },
+  "mono-dithered-art-warm": {
+   "revision": 1,
+   "source": "30c8516df6a7df791ea4e16ee07c715180c12880ac5bd2ec7ff26096bbbd7d0c",
+   "recipe": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "mono-dithered-art-warm/1-skin-9f4fe20f.tar.gz",
+   "sha256": "9f4fe20f88942f9643aac807fe10bf42d853c7350836e87651609d3e54cc1265",
+   "size": 54922,
+   "unpacked": 155464,
+   "zip": "mono-dithered-art-warm/1-skin-9cf906ee.zip",
+   "pictures": [
+    {
+     "path": "mono-dithered-art-warm/1-now-playing-e3286221.webp",
+     "sha256": "e328622158224fc7fb6aab65fa383167de972987c91e5312cd2c973a50aa6e67",
+     "label": "Now Playing"
+    },
+    {
+     "path": "mono-dithered-art-warm/1-home-f337dd3d.webp",
+     "sha256": "f337dd3dbd198fcf40e214a30c7454dab7d90d056f0d660831b65dfcda6c2ed8",
+     "label": "Home"
+    },
+    {
+     "path": "mono-dithered-art-warm/1-songs-2571bc80.webp",
+     "sha256": "2571bc800ec4064ad25f962539c2b434669ff47de997487d179e077e1a4de982",
+     "label": "Songs"
+    },
+    {
+     "path": "mono-dithered-art-warm/1-cover-flow-78bb0f6c.webp",
+     "sha256": "78bb0f6c95dd8e80053a5ee1275185b1989ca3206344a63da2bc016f0783dd2e",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "mono-dithered-art-warm/1-settings-2c078b0e.webp",
+     "sha256": "2c078b0e881edc9f67ae4ef0a9929398c87c36afd99c5e13600ace75b6aa7bb2",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "Mono: Dithered Art - Warm",
+   "author": "Dreynorth",
+   "description": "Mono: Dithered Art in warmer greys, for screens that run cool.",
+   "version": "1.0",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "light"
+   ],
+   "swatch": [
+    "#DDC4A6",
+    "#212019"
    ]
   }
  },
