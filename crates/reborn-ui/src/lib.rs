@@ -49,6 +49,7 @@ mod search;
 mod search_flow;
 mod selects;
 mod settings_help;
+mod shelves;
 pub mod skin;
 mod storage_use;
 mod text;
@@ -164,6 +165,8 @@ pub struct Item {
     pub kind: RowKind,
     /// Index of the library track whose cover represents this row.
     pub art: Option<usize>,
+    /// How far a book, an episode or a film was heard or seen, in thousandths.
+    pub progress: Option<u16>,
 }
 
 impl Item {
@@ -175,6 +178,7 @@ impl Item {
             enabled: true,
             kind: RowKind::Plain,
             art: None,
+            progress: None,
         }
     }
 
@@ -557,14 +561,11 @@ pub struct Ui {
     pub(crate) more_about: Option<String>,
     /// Customize > Buttons: the draft, the trial after Save, a refused save's reason.
     buttons: buttons_page::ButtonsUi,
-    /// The Audiobooks rows, kept until the library, a book's progress, the chapters known or the
+    /// The rows of a page of Audiobooks, Podcasts or Videos, kept until the library, a book's progress, the chapters known or the
     /// playing book change (Y2Reborn #27: rebuilt several times a frame they made the list crawl).
-    book_rows: RefCell<Option<views_books::BookRowsCache>>,
+    shelf_rows: RefCell<Option<shelves::RowsCache>>,
     /// The open book page's chapters.
     book_page: RefCell<views_books::PageCache>,
-    /// The Videos rows, kept until the library changes: made with every film sorted by title,
-    /// they were made again for each count and window, three times a frame while the list glides.
-    video_rows: RefCell<Option<views_videos::RowsCache>>,
     /// The playing film's picture and subtitle, as the app last uploaded them.
     pub video: views_videos::VideoPicture,
     /// A film's title and time line show until this moment (a button was pressed).
@@ -1040,10 +1041,11 @@ pub struct Levels {
     pub high: f32,
 }
 
-/// Customize > Cover Flow is on: Albums and Audiobooks show their covers in
+/// Customize > Cover Flow is on: Albums and the lists of audiobooks show their covers in
 /// a row (8.36; Albums only before).
 pub(crate) fn cover_flow(m: &AppModel) -> bool {
     m.settings.album_view == reborn_core::AlbumView::CoverFlow
+        && (m.screen != Screen::Audiobooks || shelves::has_covers(m))
 }
 /// An artist tag as shown: names joined by ";" read with commas (#40).
 fn names_or_unknown(value: &str) -> std::borrow::Cow<'_, str> {
@@ -1246,5 +1248,7 @@ pub(crate) fn timeout_label(seconds: u32) -> String {
     }
 }
 
+#[cfg(test)]
+mod shelf_tests;
 #[cfg(test)]
 mod tests;

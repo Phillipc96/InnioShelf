@@ -238,8 +238,11 @@ impl Ui {
                 }
                 // Select presses the button the empty list shows. Nothing Played
                 // Yet, no readable storage and a scan running show none.
-                s if Self::is_catalog(s)
-                    && views_library::empty_copy(m).2 == Some(views_library::SCAN_FOR_MUSIC) =>
+                s if (Self::is_catalog(s) || Self::is_shelf(s))
+                    && matches!(
+                        views_library::empty_copy(m).2,
+                        Some(views_library::SCAN_FOR_MUSIC | views_library::SCAN_FOR_FILES)
+                    ) =>
                 {
                     Effect::ScanLibrary
                 }
@@ -336,7 +339,8 @@ impl Ui {
         // fast as a long library list.
         let accelerate = m.navigation.modal.is_none()
             && (Self::is_catalog(m.screen)
-                || matches!(m.screen, Screen::TimeZone | Screen::Audiobooks))
+                || matches!(m.screen, Screen::TimeZone)
+                || Self::is_shelf(m.screen))
             && self.row_count(m, tracks) >= ACCELERATED_LIST_MINIMUM;
         let now = Instant::now();
         // #30: while the letter shows, each detent goes to the next or the
@@ -402,6 +406,13 @@ impl Ui {
         if !Self::lettered(m) {
             return None;
         }
+        if Self::is_shelf(m.screen) {
+            return self.with_shelf_rows(m, tracks, |rows| {
+                catalog::letter_jump(rows.len(), m.navigation.focus, forward, |i| {
+                    shelf_letter(rows, i)
+                })
+            });
+        }
         let mut c = self.catalog.borrow_mut();
         self.ensure_catalog(&mut c, m, tracks);
         let by_artist = m.settings.album_order == reborn_core::AlbumOrder::Artist;
@@ -417,6 +428,7 @@ impl Ui {
                 Screen::Albums => !Self::albums_by_row(m),
                 Screen::Artists | Screen::Folders => true,
                 Screen::Tracks => m.navigation.filter.is_empty(),
+                Screen::Audiobooks | Screen::Videos => shelves::lettered(m),
                 _ => false,
             }
     }
@@ -431,6 +443,9 @@ impl Ui {
     pub(crate) fn row_letter(&self, m: &AppModel, tracks: &[Track], index: usize) -> Option<char> {
         if !Self::lettered(m) {
             return None;
+        }
+        if Self::is_shelf(m.screen) {
+            return self.with_shelf_rows(m, tracks, |rows| shelf_letter(rows, index));
         }
         let mut c = self.catalog.borrow_mut();
         self.ensure_catalog(&mut c, m, tracks);
@@ -558,6 +573,9 @@ impl Ui {
         if key == "back" {
             Self::back(m);
             return Effect::None;
+        }
+        if let Some(effect) = self.shelf_select(m, tracks, key) {
+            return effect;
         }
         if key.starts_with(crate::views_books::SERIES) {
             Self::go(m, Screen::Audiobooks, key);
@@ -877,4 +895,9 @@ impl Ui {
         }
         Effect::None
     }
+}
+
+/// The letter a row of Audiobooks, Podcasts or Videos files under (their order is by whole names).
+fn shelf_letter(rows: &[Item], index: usize) -> Option<char> {
+    rows.get(index).map(|r| initial(&r.label, Screen::Folders))
 }

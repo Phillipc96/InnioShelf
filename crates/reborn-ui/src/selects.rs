@@ -432,16 +432,16 @@ impl Ui {
             self.flash(crate::views_videos::unplayable_message(track));
             return Effect::None;
         }
-        // A film plays with the Videos list as its collection: Next and
-        // Previous go to the film below and above, not to a song (#128).
-        let effect = if m.screen == Screen::Videos {
-            Effect::PlayCollection {
-                selected: index,
-                members: self.filtered_indices(m, tracks),
-                shuffle: ShuffleMode::Off,
-                source: source_label(m),
-                origin: page_origin(m),
+        let effect = if track.is_video() && self.current_index(m, tracks) == Some(index) {
+            // The film playing goes on where it is; started again it would begin at 0:00.
+            match m.playback {
+                reborn_core::PlaybackState::Playing | reborn_core::PlaybackState::Buffering => {
+                    Effect::None
+                }
+                _ => Effect::TogglePlayback,
             }
+        } else if track.is_video() {
+            self.play_film(m, tracks, index)
         } else {
             self.play_effect(m, tracks, index)
         };
@@ -495,13 +495,6 @@ impl Ui {
                 )
             });
             return songs;
-        }
-        if m.screen == Screen::Videos {
-            // Next and Previous go to the films that play.
-            return crate::views_videos::films(tracks)
-                .into_iter()
-                .filter(|&i| tracks[i].video_playable())
-                .collect();
         }
         tracks
             .iter()

@@ -19,7 +19,7 @@ use std::{
 /// A pause shorter than this continues in place, without a rewind.
 const REWIND_AFTER: Duration = Duration::from_secs(30);
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64)

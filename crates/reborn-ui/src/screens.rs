@@ -26,6 +26,15 @@ pub fn visible_rows_for(screen: Screen) -> usize {
     }
 }
 
+/// `visible_rows_for` the page on screen: a shelf's start page is a menu as Music.
+pub(crate) fn visible_rows(m: &AppModel) -> usize {
+    if crate::shelves::is_start(m) {
+        views_library::MUSIC_ROWS
+    } else {
+        visible_rows_for(m.screen)
+    }
+}
+
 pub fn draw(ui: &Ui, m: &AppModel, tracks: &[Track], has_art: bool) -> Vec<Quad> {
     if let Some(skin) = ui.skin.as_deref() {
         return skinned(ui, skin, m, tracks, has_art);
@@ -146,6 +155,13 @@ fn layout_keys(m: &AppModel, page: Option<&Page>, empty: bool) -> &'static [&'st
             }
         };
     }
+    // A shelf's start page is a menu as Music is, its folders look as Music's.
+    if !empty && crate::shelves::is_start(m) {
+        return &["music", "list"];
+    }
+    if !empty && crate::shelves::is_folders(m) {
+        return &["folders", "list"];
+    }
     match m.screen {
         Screen::Lyrics | Screen::WhatsNew => &[],
         Screen::NowPlaying if m.current().is_some() => &["now_playing"],
@@ -194,6 +210,14 @@ fn layout_keys(m: &AppModel, page: Option<&Page>, empty: bool) -> &'static [&'st
         Screen::SettingsLibrary => keys!("library"),
         Screen::SettingsDisplay => keys!("display"),
         Screen::Customize => keys!("customize"),
+        Screen::Audiobooks
+            if matches!(
+                crate::shelves::of(m),
+                Some((crate::shelves::Shelf::Podcasts, _))
+            ) =>
+        {
+            keys!("podcasts")
+        }
         Screen::Audiobooks => keys!("audiobooks"),
         Screen::Videos => keys!("videos"),
         Screen::Book => keys!("book"),
@@ -277,7 +301,7 @@ pub(crate) fn skin_layout<'s>(
     }
     let page = skin_page(ui, m, tracks);
     let empty =
-        matches!(m.screen, Screen::Albums | Screen::Audiobooks) && ui.row_count(m, tracks) == 0;
+        (m.screen == Screen::Albums || Ui::is_shelf(m.screen)) && ui.row_count(m, tracks) == 0;
     layout_keys(m, page.as_ref(), empty)
         .iter()
         .find_map(|k| skin.layout(k).map(|l| (*k, l)))
@@ -692,7 +716,13 @@ pub(crate) fn context_song(ui: &Ui, m: &AppModel, tracks: &[Track]) -> (Option<S
                 .and_then(|i| ui.row_at(m, tracks, i).map(|r| r.key))
         });
         if let Some((title, line)) = key
-            .filter(|k| !k.starts_with("track:"))
+            .filter(|k| {
+                let song = k.strip_prefix("track:").and_then(|i| i.parse().ok());
+                !k.starts_with("track:")
+                    || song
+                        .and_then(|i: usize| tracks.get(i))
+                        .is_some_and(Track::is_video)
+            })
             .and_then(|k| ui.menu_subject(m, tracks, &k))
         {
             return (Some(title), line);
@@ -866,10 +896,7 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
         Screen::SettingsDisplay if filter == crate::BATTERY_SAVER => "Battery Saver".into(),
         Screen::SettingsDisplay => "Display & Skin".into(),
         Screen::Customize => crate::customize::title(filter),
-        Screen::Audiobooks => crate::views_books::parse_series(filter)
-            .map_or("Audiobooks", |(_, name)| name)
-            .into(),
-        Screen::Videos => "Videos".into(),
+        Screen::Audiobooks | Screen::Videos => crate::shelves::title(m, screen, filter),
         Screen::Book => "Audiobook".into(),
         Screen::SettingsSystem if crate::apps_page::is_page(filter) => {
             crate::apps_page::title(m, filter)

@@ -98,6 +98,7 @@ fn home_menu(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
             let note = match key {
                 _ if carried == Some(place) => "Moving",
                 "audiobooks" if !shelves.books => "No books yet",
+                "podcasts" if !shelves.podcasts => "No podcasts yet",
                 "videos" if !shelves.videos => "No videos yet",
                 "apps" if !shelves.apps => "No apps yet",
                 _ => "",

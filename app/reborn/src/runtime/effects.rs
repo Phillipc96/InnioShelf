@@ -363,6 +363,15 @@ impl Runtime {
             }
             Effect::SetBookFinished(key, finished) => self.set_book_finished(&key, finished)?,
             Effect::ForgetBook(key) => self.forget_book(&key)?,
+            Effect::SetFilmWatched(path, watched) => {
+                let films = &mut self.model.library.films;
+                films.set_watched(&path, watched, books::now());
+                self.write_films();
+            }
+            Effect::ForgetFilm(path) => {
+                self.model.library.films.forget(&path);
+                self.write_films();
+            }
             Effect::LoadChapters(key) => {
                 if let Some(book) = self.book_by_key(&key) {
                     self.request_chapters(&book);

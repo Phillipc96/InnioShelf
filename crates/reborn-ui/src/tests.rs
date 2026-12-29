@@ -375,7 +375,7 @@ fn home_menu_switches_pin_and_unpin_from_library() {
     ui.action(&mut m, &tracks, Action::Select);
     assert_eq!(m.screen, Screen::HomeMenu);
     // Every place Home can show, in Home's order (#52, #55): Music,
-    // Audiobooks (Beta 8.19), Videos, the Music lists, Playlists, Radio, Apps, Search.
+    // Audiobooks (Beta 8.19), Podcasts, Videos, the Music lists, Playlists, Radio, Apps, Search.
     let rows = ui.rows(&m, &tracks);
     let keys: Vec<_> = rows.iter().map(|r| r.key.as_str()).collect();
     assert_eq!(
@@ -383,6 +383,7 @@ fn home_menu_switches_pin_and_unpin_from_library() {
         [
             "home_show:music",
             "home_audiobooks",
+            "home_show:podcasts",
             "home_show:videos",
             "home_pin:artists",
             "home_pin:albums",
@@ -396,27 +397,27 @@ fn home_menu_switches_pin_and_unpin_from_library() {
         ]
     );
     assert_eq!(rows[1].kind, crate::RowKind::Toggle(true));
-    assert_eq!(rows[2].kind, crate::RowKind::Toggle(true), "Videos");
-    assert_eq!(rows[3].kind, crate::RowKind::Toggle(false));
-    assert_eq!(rows[9].kind, crate::RowKind::Toggle(true));
-    m.navigation.focus = 3;
+    assert_eq!(rows[3].kind, crate::RowKind::Toggle(true), "Videos");
+    assert_eq!(rows[4].kind, crate::RowKind::Toggle(false));
+    assert_eq!(rows[10].kind, crate::RowKind::Toggle(true));
+    m.navigation.focus = 4;
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomePin("artists".into(), true)
     );
     m.settings.pin_home("artists", true);
-    assert_eq!(ui.rows(&m, &tracks)[3].kind, crate::RowKind::Toggle(true));
+    assert_eq!(ui.rows(&m, &tracks)[4].kind, crate::RowKind::Toggle(true));
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomePin("artists".into(), false)
     );
-    m.navigation.focus = 9;
+    m.navigation.focus = 10;
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomeShown("radio".into(), false)
     );
     m.settings.show_on_home("radio", false);
-    assert_eq!(ui.rows(&m, &tracks)[9].kind, crate::RowKind::Toggle(false));
+    assert_eq!(ui.rows(&m, &tracks)[10].kind, crate::RowKind::Toggle(false));
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomeShown("radio".into(), true)
@@ -630,6 +631,7 @@ fn the_book_list_and_page_follow_progress_and_start_books() {
     use reborn_core::books::{books, Shelf};
     let mut ui = radios();
     let mut m = app(Screen::Audiobooks);
+    m.navigation.filter = "all".into();
     with_book(&mut m);
     let tracks = m.library.tracks.clone();
     let row = |ui: &Ui, m: &AppModel| ui.rows(m, &tracks)[0].clone();
@@ -666,6 +668,7 @@ fn the_book_list_and_page_follow_progress_and_start_books() {
     );
     assert_eq!(m.screen, Screen::NowPlaying);
     m.screen = Screen::Audiobooks;
+    m.navigation.filter = "all".into();
     assert_eq!(row(&ui, &m).secondary, "Chapter 2 of 3 · 50 %");
     // The hold menu.
     m.navigation.focus = 0;
@@ -680,11 +683,13 @@ fn the_book_list_and_page_follow_progress_and_start_books() {
         [
             "Continue",
             "Start Over",
+            "Go to Author",
+            "Go to Folder",
             "Mark as Finished",
             "Forget Progress"
         ]
     );
-    m.navigation.modal_focus = 2;
+    m.navigation.modal_focus = 4;
     assert_eq!(
         ui.model_action(&mut m, Action::Select),
         Effect::SetBookFinished(key.clone(), true)
@@ -711,6 +716,7 @@ fn the_book_list_is_kept_and_the_playing_book_follows_the_sound() {
     use reborn_core::books::{books, Listening};
     let mut ui = radios();
     let mut m = app(Screen::Audiobooks);
+    m.navigation.filter = "all".into();
     with_book(&mut m);
     let tracks = m.library.tracks.clone();
     let book = books(&tracks).remove(0);
@@ -8487,6 +8493,7 @@ fn a_series_is_one_row_that_opens_its_books_in_order() {
     use reborn_core::books::{books, Shelf};
     let mut ui = radios();
     let mut m = app(Screen::Audiobooks);
+    m.navigation.filter = "all".into();
     with_book(&mut m);
     with_series(&mut m);
     let tracks = m.library.tracks.clone();
@@ -8546,7 +8553,7 @@ fn a_series_is_one_row_that_opens_its_books_in_order() {
     );
     m.settings.audiobook_series = false;
     m.screen = Screen::Audiobooks;
-    m.navigation.filter.clear();
+    m.navigation.filter = "all".into();
     assert_eq!(
         labels(&ui, &m),
         [
@@ -8562,6 +8569,7 @@ fn a_series_is_one_row_that_opens_its_books_in_order() {
 fn audiobooks_use_cover_flow_with_albums() {
     let ui = radios();
     let mut m = app(Screen::Audiobooks);
+    m.navigation.filter = "all".into();
     with_book(&mut m);
     for t in m.library.tracks.iter_mut().filter(|t| t.book) {
         t.artwork = true;
@@ -9733,15 +9741,15 @@ fn home_menu_moves_a_place_and_home_follows_its_order() {
         m.navigation.modal.is_none(),
         "no menu: the place is carried"
     );
-    for _ in 0..11 {
+    for _ in 0..12 {
         ui.model_action(&mut m, Action::WheelClockwise(1));
     }
     assert_eq!(
-        keys(&ui, &m)[11],
+        keys(&ui, &m)[12],
         "home_show:music",
         "drawn at its new place"
     );
-    assert_eq!(m.navigation.focus, 11);
+    assert_eq!(m.navigation.focus, 12);
     let Effect::SetHomeOrder(order) = ui.model_action(&mut m, Action::Select) else {
         panic!("Select places it");
     };
@@ -10143,13 +10151,17 @@ fn films_have_their_own_place_and_never_stand_among_the_songs() {
     m.navigation.focus = home.iter().position(|r| r.key == "videos").unwrap();
     ui.action(&mut m, &tracks, Action::Select);
     assert_eq!(m.screen, Screen::Videos);
+    assert_eq!(select_key(&mut ui, &mut m, "shelf:all"), Effect::None);
     let rows = ui.rows(&m, &tracks);
     assert_eq!(rows.len(), 1);
     assert_eq!(
         (rows[0].label.as_str(), rows[0].key.as_str()),
         ("Holiday", "track:0")
     );
-    assert_eq!(rows[0].secondary, "2 min");
+    assert_eq!(
+        rows[0].secondary, "album0",
+        "the folder; its length stands beside it"
+    );
     // Select plays the film at once and shows it, with the other films as
     // its collection in the list's order: Next is the film below (#128).
     // A second film comes with a new library, as a scan publishes it.
@@ -10160,6 +10172,9 @@ fn films_have_their_own_place_and_never_stand_among_the_songs() {
     let rows = ui.rows(&m, &tracks);
     let keys: Vec<&str> = rows.iter().map(|r| r.key.as_str()).collect();
     assert_eq!(keys, ["track:2", "track:0"]);
+    // Nothing plays: the film playing would go on instead.
+    m.queue.clear();
+    m.queue_entry_ids.clear();
     m.navigation.focus = 1;
     match ui.action(&mut m, &tracks, Action::Select) {
         Effect::PlayCollection {
@@ -10180,13 +10195,14 @@ fn films_have_their_own_place_and_never_stand_among_the_songs() {
 fn the_videos_list_is_kept_until_the_library_changes() {
     let ui = radios();
     let mut m = app(Screen::Videos);
+    m.navigation.filter = "all".into();
     for t in &mut m.library.tracks[..2] {
         t.codec = "h264/aac".into();
     }
     let tracks = m.library.tracks.clone();
     assert_eq!(ui.row_count(&m, &tracks), 2);
     // A mark in the kept rows: rows made again would lose it.
-    if let Some((_, rows)) = ui.video_rows.borrow_mut().as_mut() {
+    if let Some((_, rows)) = ui.shelf_rows.borrow_mut().as_mut() {
         rows[0].label = "Kept".into();
     }
     let label = |rows: Vec<Item>| rows.first().map(|r| r.label.clone());

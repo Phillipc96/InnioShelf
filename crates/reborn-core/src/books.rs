@@ -17,6 +17,10 @@
 //! MVNM, or grouping) tag, or else the folder that holds them below the
 //! Audiobooks folder (`Audiobooks/<Series>/<Book>/`, `Audiobooks/<Series>/*.m4b`).
 //! A series plays in the tagged order (SERIES-PART, MVIN), then by title.
+//!
+//! Podcast episodes are books of one file each (same resume, speed and chapters) that a folder named
+//! Podcasts holds or whose genre says Podcast. Their series is the show: the first folder below
+//! Podcasts. They stand in a place of their own, not among the audiobooks.
 use crate::{sort::fold, Track};
 use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, collections::HashMap, path::Path};
@@ -49,6 +53,10 @@ const GENRES: [&str; 10] = [
     "audio drama",
 ];
 
+/// Folder names (folded) that hold podcasts, and genres that mark an episode.
+const PODCAST_FOLDERS: [&str; 2] = ["podcasts", "podcast"];
+const PODCAST_GENRES: [&str; 2] = ["podcast", "podcasts"];
+
 fn is_m4b(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("m4b"))
@@ -56,10 +64,23 @@ fn is_m4b(path: &Path) -> bool {
 
 /// Where the Audiobooks folder is among `path`'s folders (component index).
 fn marker(path: &Path) -> Option<usize> {
-    let parent = path.parent()?;
-    parent
+    named_folder(path, &FOLDERS)
+}
+
+/// Where the first folder with one of `names` (folded) is among `path`'s folders.
+pub fn named_folder(path: &Path, names: &[&str]) -> Option<usize> {
+    path.parent()?
         .components()
-        .position(|c| FOLDERS.contains(&fold(&c.as_os_str().to_string_lossy()).as_str()))
+        .position(|c| names.contains(&fold(&c.as_os_str().to_string_lossy()).as_str()))
+}
+
+/// Where the folder is that a spoken file's own place starts at (Podcasts, or Audiobooks).
+pub fn shelf_folder(path: &Path, podcast: bool) -> Option<usize> {
+    if podcast {
+        named_folder(path, &PODCAST_FOLDERS)
+    } else {
+        marker(path)
+    }
 }
 
 /// `Disc 2`, `CD1`, `Part 3`, `Vol. 1`, `Side A` and the like.
@@ -83,7 +104,23 @@ pub(crate) fn subdivision(name: &str) -> bool {
             || (name == "side" && number.len() == 1))
 }
 
-/// Whether `track` is a book (computed once when the library loads).
+/// Whether `track` is a podcast episode. An Audiobooks folder wins: people who kept their podcasts
+/// there find them where they were.
+pub fn is_podcast(track: &Track) -> bool {
+    !track.is_radio()
+        && !track.is_video()
+        && marker(&track.path).is_none()
+        && (named_folder(&track.path, &PODCAST_FOLDERS).is_some()
+            || PODCAST_GENRES.contains(&fold(&track.genre).as_str()))
+}
+
+/// Sets what `track` is (once, when the library loads).
+pub fn mark(track: &mut Track) {
+    track.podcast = is_podcast(track);
+    track.book = track.podcast || is_book(track);
+}
+
+/// Whether `track` is a part of an audiobook.
 pub fn is_book(track: &Track) -> bool {
     !track.is_radio()
         && (marker(&track.path).is_some()
@@ -104,6 +141,10 @@ fn series_folder(track: &Track, dir: &Path, shared_dir: bool) -> Option<std::pat
 /// and whether the file alone is the book (then its title names it).
 fn identity(track: &Track) -> (String, std::path::PathBuf, bool) {
     let parent = track.path.parent().unwrap_or(Path::new("")).to_path_buf();
+    if track.podcast {
+        let key = format!("{}|{}", track.source_id, track.path.display());
+        return (key, parent, true);
+    }
     let mark = marker(&track.path);
     let depth = parent.components().count();
     // Directly in the Audiobooks folder: a book of its own.
@@ -154,8 +195,14 @@ pub struct Book {
     pub duration_ms: u64,
     /// A part with a cover, for the book's picture.
     pub art: Option<usize>,
-    /// The series it belongs to, when another book shares it.
+    /// The series it belongs to, when another book shares it; an episode's show.
     pub series: Option<Series>,
+    /// A podcast episode.
+    pub podcast: bool,
+    /// The folder it stands in, for browsing by folder: the one that holds its file or its folder.
+    pub place: std::path::PathBuf,
+    /// When its newest file was made (unix seconds), for Recently Added and a show's order.
+    pub added: i64,
 }
 
 /// A book's series (Y2Linux #144).
@@ -166,6 +213,49 @@ pub struct Series {
     pub name: String,
     /// The tagged place in thousandths (`2.5` is 2500); `None` untagged.
     pub part: Option<u64>,
+}
+
+/// A podcast episode's show: the first folder below Podcasts, else what its tags say.
+fn show(track: &Track) -> Series {
+    let folders: Vec<_> = track
+        .path
+        .parent()
+        .map(|p| p.components().collect())
+        .unwrap_or_default();
+    let folder = named_folder(&track.path, &PODCAST_FOLDERS)
+        .and_then(|at| folders.get(at + 1))
+        .map(|c| c.as_os_str().to_string_lossy().into_owned());
+    let tagged = [&track.album, &track.album_artist, &track.artist]
+        .into_iter()
+        .find(|t| !t.is_empty())
+        .cloned();
+    let name = folder.or(tagged).unwrap_or_else(|| "Other Episodes".into());
+    Series {
+        key: format!("show:{}", fold(&name)),
+        name,
+        part: None,
+    }
+}
+
+/// A show's episodes: the newest file first; files copied together (one time for all) by name,
+/// the highest number first.
+pub fn episodes<'a>(books: &'a [Book], tracks: &[Track], key: &str) -> Vec<&'a Book> {
+    let mut list: Vec<&Book> = books
+        .iter()
+        .filter(|b| b.podcast && b.series.as_ref().is_some_and(|s| s.key == key))
+        .collect();
+    newest_first(&mut list, tracks);
+    list
+}
+
+/// Newest file first, then by file name from the highest number down.
+pub fn newest_first(list: &mut [&Book], tracks: &[Track]) {
+    let name = |b: &Book| b.parts.first().map_or("", |&i| tracks[i].filename.as_str());
+    list.sort_by(|a, b| {
+        b.added
+            .cmp(&a.added)
+            .then_with(|| natural(name(b), name(a)))
+    });
 }
 
 /// The first number in a series-part tag ("3", "2.5", "3/10", "Book 4") in
@@ -213,6 +303,9 @@ fn keep_shared_series(books: &mut [Book]) {
         seen.entry(s.key.clone()).or_insert((0, s.name.clone())).0 += 1;
     }
     for b in books {
+        if b.podcast {
+            continue;
+        }
         match b.series.as_mut().map(|s| (&seen[&s.key], s)) {
             Some(((count, _), _)) if *count < 2 => b.series = None,
             Some(((_, name), s)) => s.name.clone_from(name),
@@ -296,7 +389,23 @@ pub fn books(tracks: &[Track]) -> Vec<Book> {
                 all().map(|t| t.duration_ms).sum()
             };
             let art = parts.iter().copied().find(|&i| tracks[i].artwork);
-            let series = candidate(tracks, &parts, folder.as_deref());
+            let podcast = tracks[parts[0]].podcast;
+            let series = if podcast {
+                Some(show(&tracks[parts[0]]))
+            } else {
+                candidate(tracks, &parts, folder.as_deref())
+            };
+            let place = if alone || is_m4b(&tracks[parts[0]].path) {
+                dir
+            } else {
+                dir.parent().map_or_else(|| dir.clone(), Path::to_path_buf)
+            };
+            let added = parts.iter().map(|&i| tracks[i].mtime).max().unwrap_or(0);
+            // An episode is named by itself and its show, not by its album.
+            let (title, author) = match &series {
+                Some(show) if podcast => (episode_title(&tracks[parts[0]]), show.name.clone()),
+                _ => (title, author),
+            };
             Book {
                 key,
                 title,
@@ -305,12 +414,26 @@ pub fn books(tracks: &[Track]) -> Vec<Book> {
                 duration_ms,
                 art,
                 series,
+                podcast,
+                place,
+                added,
             }
         })
         .collect();
     books.sort_by_cached_key(|b| (fold(&b.title), fold(&b.author), b.key.clone()));
     keep_shared_series(&mut books);
     books
+}
+
+fn episode_title(track: &Track) -> String {
+    if track.title.is_empty() {
+        Path::new(&track.filename)
+            .file_stem()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    } else {
+        track.title.clone()
+    }
 }
 
 /// `Audiobooks/<Author>/<Book>`: the folder between, when there is one.
@@ -783,6 +906,46 @@ mod tests {
         };
         t.book = is_book(&t);
         t
+    }
+    #[test]
+    fn podcasts_are_shows_of_single_episodes_apart_from_the_audiobooks() {
+        let mut tracks: Vec<Track> = [
+            "/m/Podcasts/Daily News/Episode 2.mp3",
+            "/m/Podcasts/Daily News/Episode 10.mp3",
+            "/sd/Podcasts/daily news/2026/Episode 11.mp3",
+            "/m/Podcasts/Loose.mp3",
+            "/m/Audiobooks/My Podcasts/Podcasts/1.mp3",
+            "/m/Music/Talk.mp3",
+        ]
+        .into_iter()
+        .map(file)
+        .collect();
+        tracks[5].genre = "Podcast".into();
+        tracks[5].artist = "Someone".into();
+        tracks[2].mtime = 5;
+        for t in &mut tracks {
+            super::mark(t);
+        }
+        let podcasts: Vec<bool> = tracks.iter().map(|t| t.podcast).collect();
+        assert_eq!(podcasts, [true, true, true, true, false, true]);
+        assert!(tracks.iter().all(|t| t.book && !t.is_music()));
+        let all = books(&tracks);
+        assert_eq!(all.len(), 6, "every episode by itself");
+        let titles: Vec<&str> = episodes(&all, &tracks, "show:daily news")
+            .iter()
+            .map(|b| b.title.as_str())
+            .collect();
+        assert_eq!(titles, ["Episode 11", "Episode 10", "Episode 2"]);
+        let show = |title: &str| {
+            let b = all.iter().find(|b| b.title == title).unwrap();
+            b.series.as_ref().unwrap().name.clone()
+        };
+        assert_eq!(show("Loose"), "Other Episodes");
+        assert_eq!(show("Talk"), "Someone");
+        // A film among the podcasts stays a film.
+        let mut film = file("/m/Podcasts/Show/1.mp4");
+        film.codec = "h264/aac".into();
+        assert!(!is_podcast(&film));
     }
     fn keys(tracks: &[Track]) -> Vec<(String, Vec<String>)> {
         books(tracks)

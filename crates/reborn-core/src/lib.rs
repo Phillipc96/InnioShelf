@@ -9,6 +9,7 @@ pub mod clock;
 mod countries;
 pub mod eq;
 pub mod fast_scroll;
+pub mod films;
 pub use fast_scroll::FastScroll;
 pub mod home;
 pub use home::{HOME_HIDEABLE, HOME_PINNABLE};
@@ -481,6 +482,9 @@ pub struct Track {
     /// stored, so the rule can change without a rescan.
     #[serde(default)]
     pub book: bool,
+    /// A book part that is a podcast episode (`books::is_podcast`). Set when the library loads.
+    #[serde(skip)]
+    pub podcast: bool,
     /// The song's own Album Artist tag when `album_artist` holds its album's
     /// (`albums::unify_album_artists`, #45): set when the library loads, never
     /// stored in the library. None: `album_artist` is the song's own.
@@ -867,6 +871,9 @@ pub struct LibraryState {
     /// the session and the library database).
     #[serde(skip)]
     pub shelf: books::Shelf,
+    /// Where every film was left (`state/videos.json`, `state/videos-seen.json`).
+    #[serde(skip)]
+    pub films: films::Films,
     /// Chapter marks read from book files, by path (filled in the background).
     #[serde(skip)]
     pub chapters: HashMap<PathBuf, Vec<books::ChapterMark>>,
@@ -1725,6 +1732,10 @@ pub enum Effect {
     SetBookFinished(String, bool),
     /// Forget where the book was left.
     ForgetBook(String),
+    /// Mark the film with this path watched (it starts over) or not.
+    SetFilmWatched(String, bool),
+    /// Forget where the film was left.
+    ForgetFilm(String),
     /// Read the chapter marks of this book's files (its page opened).
     LoadChapters(String),
     SetAudiobooksOnHome(bool),

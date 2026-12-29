@@ -6,7 +6,7 @@ use crate::{
     components,
     text::{self, Face},
     theme::{color, HEIGHT, WIDTH},
-    Item, Ui,
+    Ui,
 };
 use reborn_core::{AppModel, PlaybackState, Track};
 use reborn_graphics::{Quad, Tex};
@@ -19,18 +19,6 @@ pub struct VideoPicture {
     pub height: u32,
     /// The subtitle shown now (lines separated by '\n'), empty for none.
     pub subtitle: String,
-}
-
-/// The library's films by title: the Videos list's order, and the order Next and Previous
-/// follow while a film plays (Y2Reborn #128).
-pub(crate) fn films(tracks: &[Track]) -> Vec<usize> {
-    let mut films: Vec<(usize, &Track)> = tracks
-        .iter()
-        .enumerate()
-        .filter(|(_, t)| t.online && t.is_video())
-        .collect();
-    films.sort_by_cached_key(|(_, t)| crate::track_title(t).to_lowercase());
-    films.into_iter().map(|(i, _)| i).collect()
 }
 
 /// A film whose picture the player cannot show, named by its format.
@@ -50,49 +38,6 @@ pub(crate) fn unplayable_message(t: &Track) -> String {
         "{}. Convert it to H.264 MP4 to watch it here.",
         unplayable_note(t).replace("Can't play · ", "This film is ")
     )
-}
-
-/// The Videos rows with the library they were made from (its address and length).
-pub(crate) type RowsCache = ((usize, usize), Vec<Item>);
-
-impl Ui {
-    /// The Videos rows, made once per library.
-    pub(crate) fn with_video_rows<R>(
-        &self,
-        tracks: &[Track],
-        read: impl FnOnce(&[Item]) -> R,
-    ) -> R {
-        let library = crate::library_stamp(tracks);
-        if self
-            .video_rows
-            .borrow()
-            .as_ref()
-            .is_none_or(|(seen, _)| *seen != library)
-        {
-            *self.video_rows.borrow_mut() = Some((library, rows(tracks)));
-        }
-        let cache = self.video_rows.borrow();
-        read(cache.as_ref().map_or(&[][..], |(_, rows)| rows.as_slice()))
-    }
-}
-
-/// Every film of the library by title, each with its length; Select plays it.
-fn rows(tracks: &[Track]) -> Vec<Item> {
-    films(tracks)
-        .into_iter()
-        .map(|i| {
-            let t = &tracks[i];
-            let secondary = if t.video_playable() {
-                crate::views_books::length(t.duration_ms)
-            } else {
-                unplayable_note(t)
-            };
-            let mut item =
-                Item::new(crate::track_title(t), format!("track:{i}")).with_secondary(secondary);
-            item.art = Some(i);
-            item
-        })
-        .collect()
 }
 
 /// Where a `width` x `height` picture stands on the screen: as large as fits, centred.

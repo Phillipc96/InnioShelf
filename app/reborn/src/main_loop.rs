@@ -280,6 +280,7 @@ pub(crate) fn run() -> Result<(), String> {
         zone_lookup_again: false,
         chapter_reader: chapter_reader(headless),
         chapters_asked: HashSet::new(),
+        films_written: 0,
         shelf_written: Default::default(),
         paused_at: None,
         scan_asked: false,
@@ -401,6 +402,7 @@ pub(crate) fn run() -> Result<(), String> {
     };
     rt.model.library.shelf = books::load_shelf(&root.join("state/books.json"));
     rt.shelf_written = rt.model.library.shelf.clone();
+    rt.model.library.films = video::load_films(&root.join("state"));
     rt.ui.radio.favorites = rt
         .radio_favorites
         .iter()

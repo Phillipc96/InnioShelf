@@ -12,8 +12,9 @@ pub const HOME_PINNABLE: [(&str, &str); 5] = [
 ];
 /// Home's own places that can be taken off Home, in Home's order: (key,
 /// label). Music stands first, the others after the pinned lists.
-pub const HOME_HIDEABLE: [(&str, &str); 6] = [
+pub const HOME_HIDEABLE: [(&str, &str); 7] = [
     ("music", "Music"),
+    ("podcasts", "Podcasts"),
     ("videos", "Videos"),
     ("playlists", "Playlists"),
     ("radio", "Radio"),
@@ -22,9 +23,10 @@ pub const HOME_HIDEABLE: [(&str, &str); 6] = [
 ];
 
 /// Every place Home can show between Now Playing and Settings, in the standard order: (key, label).
-pub const HOME_PLACES: [(&str, &str); 12] = [
+pub const HOME_PLACES: [(&str, &str); 13] = [
     ("music", "Music"),
     ("audiobooks", "Audiobooks"),
+    ("podcasts", "Podcasts"),
     ("videos", "Videos"),
     ("artists", "Artists"),
     ("albums", "Albums"),
@@ -66,6 +68,7 @@ pub fn moved<T: Clone>(items: &[T], from: usize, to: usize) -> Vec<T> {
 pub struct Shelves {
     /// A book (whether Audiobooks stands there also takes its switch).
     pub books: bool,
+    pub podcasts: bool,
     pub videos: bool,
     /// An app, or a folder in Apps.
     pub apps: bool,
@@ -74,7 +77,8 @@ pub struct Shelves {
 /// The library's part of [`Shelves`].
 pub fn library_shelves(tracks: &[Track]) -> Shelves {
     Shelves {
-        books: tracks.iter().any(|t| t.book && t.online),
+        books: tracks.iter().any(|t| t.book && !t.podcast && t.online),
+        podcasts: tracks.iter().any(|t| t.podcast && t.online),
         videos: tracks.iter().any(|t| t.online && t.is_video()),
         apps: false,
     }
@@ -94,6 +98,8 @@ impl Settings {
     pub fn home_place_shown(&self, key: &str, shelves: Shelves) -> bool {
         if key == "audiobooks" {
             self.audiobooks_on_home && shelves.books
+        } else if key == "podcasts" {
+            shelves.podcasts && self.home_shows(key)
         } else if key == "videos" {
             shelves.videos && self.home_shows(key)
         } else if key == "apps" {
@@ -127,6 +133,7 @@ mod tests {
                 "radio",
                 "music",
                 "audiobooks",
+                "podcasts",
                 "videos",
                 "artists",
                 "albums",

@@ -33,6 +33,9 @@ impl Ui {
         if let Some((book, _)) = m.book_part() {
             return playing_book_rows(m, book);
         }
+        if current.is_video() {
+            return playing_film_rows(m);
+        }
         // The song after this one, named where Up Next opens.
         let next = m
             .queue
@@ -74,9 +77,10 @@ impl Ui {
             | Screen::Search => self.catalog_rows(m, tracks),
             Screen::Queue => self.queue_rows(m, tracks),
             Screen::Playlists | Screen::Playlist => self.playlist_rows(m, tracks),
-            Screen::Audiobooks => self.with_book_rows(m, tracks, <[Item]>::to_vec),
+            Screen::Audiobooks | Screen::Videos => {
+                self.with_shelf_rows(m, tracks, <[Item]>::to_vec)
+            }
             Screen::Book => views_books::page_rows(self, m, tracks),
-            Screen::Videos => self.with_video_rows(tracks, <[Item]>::to_vec),
             Screen::Diagnostics => diagnostics::root(m),
             Screen::DiagnosticSection => diagnostics::section_rows(m, &m.navigation.filter),
             // A "more about" page offers the way back to how the setting came (Settings v2).
@@ -159,10 +163,8 @@ impl Ui {
             self.up_next(m, tracks).len()
         } else if matches!(m.screen, Screen::Playlists | Screen::Playlist) {
             self.with_playlist_rows(m, tracks, <[Item]>::len)
-        } else if m.screen == Screen::Audiobooks {
-            self.with_book_rows(m, tracks, <[Item]>::len)
-        } else if m.screen == Screen::Videos {
-            self.with_video_rows(tracks, <[Item]>::len)
+        } else if Self::is_shelf(m.screen) {
+            self.with_shelf_rows(m, tracks, <[Item]>::len)
         } else if m.screen == Screen::Book {
             views_books::page_len(self, m, tracks)
         } else {
@@ -184,6 +186,11 @@ impl Ui {
                     | Screen::Book
                     | Screen::Videos
             )
+    }
+
+    /// Audiobooks, Podcasts and Videos (`shelves`).
+    pub(crate) fn is_shelf(s: Screen) -> bool {
+        matches!(s, Screen::Audiobooks | Screen::Videos)
     }
 
     pub(crate) fn is_catalog(s: Screen) -> bool {
@@ -219,10 +226,8 @@ impl Ui {
             self.up_next_item(m, tracks, &self.up_next(m, tracks), index)
         } else if matches!(m.screen, Screen::Playlists | Screen::Playlist) {
             self.with_playlist_rows(m, tracks, |rows| rows.get(index).cloned())
-        } else if m.screen == Screen::Audiobooks {
-            self.with_book_rows(m, tracks, |rows| rows.get(index).cloned())
-        } else if m.screen == Screen::Videos {
-            self.with_video_rows(tracks, |rows| rows.get(index).cloned())
+        } else if Self::is_shelf(m.screen) {
+            self.with_shelf_rows(m, tracks, |rows| rows.get(index).cloned())
         } else if m.screen == Screen::Book {
             views_books::page_window(self, m, tracks, index, 1).pop()
         } else {
@@ -244,16 +249,12 @@ impl Ui {
             self.with_playlist_rows(m, tracks, |rows| {
                 rows.iter().skip(offset).take(count).cloned().collect()
             })
-        } else if m.screen == Screen::Audiobooks {
-            self.with_book_rows(m, tracks, |rows| {
+        } else if Self::is_shelf(m.screen) {
+            self.with_shelf_rows(m, tracks, |rows| {
                 rows.iter().skip(offset).take(count).cloned().collect()
             })
         } else if m.screen == Screen::Book {
             views_books::page_window(self, m, tracks, offset, count)
-        } else if m.screen == Screen::Videos {
-            self.with_video_rows(tracks, |rows| {
-                rows.iter().skip(offset).take(count).cloned().collect()
-            })
         } else {
             self.rows(m, tracks)
                 .into_iter()
@@ -351,8 +352,10 @@ impl Ui {
         {
             return self.playlist_context_rows(m, key.unwrap_or(""));
         }
-        // A series row opens its books; it has no menu of its own.
-        if key.is_some_and(|k| k.starts_with(crate::views_books::SERIES)) {
+        // Continue has the menu of what it goes on with.
+        let key = key.map(|k| k.strip_prefix(shelves::CONTINUE).unwrap_or(k));
+        // A series, a folder or a view opens its page; it has no menu of its own.
+        if key.is_some_and(|k| k.starts_with(views_books::SERIES) || k.starts_with(shelves::PAGE)) {
             return vec![];
         }
         if let Some(book) = key
@@ -366,6 +369,9 @@ impl Ui {
             .and_then(|key| key.strip_prefix("track:"))
             .and_then(|i| i.parse::<usize>().ok())
         {
+            if let Some(film) = tracks.get(index).filter(|t| t.is_video()) {
+                return film_context_rows(m, film);
+            }
             // Every song menu reads the same (8.36): Play Next, Add to Queue,
             // what this list can change, keep it, go to it, then many songs.
             let mut rows = vec![
@@ -666,4 +672,50 @@ fn playing_book_rows(m: &AppModel, book: &reborn_core::books::Listening) -> Vec<
         Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, true)),
         Item::new("Up Next", "show_queue"),
     ]
+}
+
+/// Now Playing's hold menu for a film: no Shuffle (films play in their folder's order), Lyrics,
+/// album or artist.
+fn playing_film_rows(m: &AppModel) -> Vec<Item> {
+    vec![
+        Item::new("Up Next", "show_queue"),
+        Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, false)),
+        Item::new("Repeat", "cycle_repeat").with_secondary(repeat_label(m.settings.repeat)),
+        Item::new("Start Over", "film_restart"),
+        Item::new("Go to Folder", "film_folder"),
+    ]
+}
+
+/// A film's hold menu, in a book's words and order.
+fn film_context_rows(m: &AppModel, film: &Track) -> Vec<Item> {
+    let path = film.path.to_string_lossy();
+    let films = &m.library.films;
+    let (begun, watched) = (films.place(&path).is_some(), films.watched(&path));
+    let mut rows = vec![];
+    if film.video_playable() {
+        rows.push(Item::new(
+            if begun { "Continue" } else { "Play" },
+            "film_play",
+        ));
+        if begun {
+            rows.push(Item::new("Start Over", "film_restart"));
+        }
+    }
+    if !matches!(shelves::of(m), Some((_, shelves::View::Folder(_)))) {
+        rows.push(Item::new("Go to Folder", "film_folder"));
+    }
+    if film.video_playable() {
+        rows.push(Item::new(
+            if watched {
+                "Mark as Not Watched"
+            } else {
+                "Mark as Watched"
+            },
+            "film_watched",
+        ));
+        if begun {
+            rows.push(Item::new("Forget Progress", "film_forget"));
+        }
+    }
+    rows
 }

@@ -50,6 +50,8 @@ pub enum Section {
     Albums,
     Playlists,
     Audiobooks,
+    Podcasts,
+    Videos,
     Songs,
 }
 impl Section {
@@ -59,6 +61,8 @@ impl Section {
             Self::Albums => "albums",
             Self::Playlists => "playlists",
             Self::Audiobooks => "audiobooks",
+            Self::Podcasts => "podcasts",
+            Self::Videos => "videos",
             Self::Songs => "songs",
         }
     }
@@ -68,6 +72,8 @@ impl Section {
             Self::Albums => "Albums",
             Self::Playlists => "Playlists",
             Self::Audiobooks => "Audiobooks",
+            Self::Podcasts => "Podcasts",
+            Self::Videos => "Videos",
             Self::Songs => "Songs",
         }
     }
@@ -77,6 +83,8 @@ impl Section {
             Self::Albums,
             Self::Playlists,
             Self::Audiobooks,
+            Self::Podcasts,
+            Self::Videos,
             Self::Songs,
         ]
         .into_iter()
@@ -188,7 +196,7 @@ type WholeKey = (
 );
 impl Catalog {
     /// The search page (Beta 8.32): the field, then each kind of result
-    /// under its heading — artists, albums, playlists, audiobooks, then songs
+    /// under its heading — artists, albums, playlists, audiobooks, podcasts, videos, then songs
     /// with Play All. Each section shows its first results and See All; See
     /// All shows one section whole (#44). The keyboard's preview shows the
     /// first results of these rows.
@@ -209,6 +217,15 @@ impl Catalog {
                 .filter(|b| named(&format!("{} {}", b.title, b.author)))
                 .collect()
         };
+        let (episodes, books): (Vec<_>, Vec<_>) = books.into_iter().partition(|b| b.podcast);
+        let videos: Vec<usize> = if blank {
+            vec![]
+        } else {
+            crate::shelves::films(tracks)
+                .into_iter()
+                .filter(|&i| named(crate::track_title(&tracks[i])))
+                .collect()
+        };
         let playlists: Vec<Item> = if blank {
             vec![]
         } else {
@@ -223,6 +240,8 @@ impl Catalog {
             (results.albums.len(), "album", "albums"),
             (playlists.len(), "playlist", "playlists"),
             (books.len(), "audiobook", "audiobooks"),
+            (episodes.len(), "episode", "episodes"),
+            (videos.len(), "video", "videos"),
             (results.songs.len(), "song", "songs"),
         ]
         .into_iter()
@@ -233,6 +252,8 @@ impl Catalog {
             + results.albums.len()
             + playlists.len()
             + books.len()
+            + episodes.len()
+            + videos.len()
             + results.songs.len();
         self.summary = if parts.is_empty() {
             "No matches".into()
@@ -267,20 +288,25 @@ impl Catalog {
             playlists.into_iter().map(Row::Item).collect(),
             None,
         );
-        let books = books
-            .into_iter()
-            .map(|book| {
-                let mut item = Item::new(book.title.clone(), format!("book:{}", book.key))
-                    .with_secondary(if book.author.is_empty() {
-                        "Audiobook".to_owned()
-                    } else {
-                        book.author.clone()
-                    });
-                item.art = book.art;
-                Row::Item(item)
-            })
-            .collect();
+        let spoken = |book: reborn_core::books::Book| {
+            let mut item = Item::new(book.title.clone(), format!("book:{}", book.key))
+                .with_secondary(if book.author.is_empty() {
+                    "Audiobook".to_owned()
+                } else {
+                    book.author.clone()
+                });
+            item.art = book.art;
+            Row::Item(item)
+        };
+        let books = books.into_iter().map(spoken).collect();
         self.section(only, Section::Audiobooks, books, None);
+        let episodes = episodes.into_iter().map(spoken).collect();
+        self.section(only, Section::Podcasts, episodes, None);
+        let videos = videos
+            .into_iter()
+            .map(|i| Row::Item(crate::shelves::film_item(m, tracks, i, false)))
+            .collect();
+        self.section(only, Section::Videos, videos, None);
         let play_all = (results.songs.len() > 1).then(|| {
             Item::new("Play All", SEARCH_PLAY_ALL).with_secondary(crate::components::count(
                 results.songs.len(),
@@ -757,29 +783,40 @@ impl Catalog {
         screen: Screen,
         by_artist: bool,
     ) -> Option<usize> {
-        let letter = |c: &mut Self, i: usize| c.letter(tracks, i, screen, by_artist);
-        let here = letter(self, from)?;
-        if forward {
-            let mut i = from + 1;
-            while i < self.rows.len() && letter(self, i) == Some(here) {
-                i += 1;
-            }
-            return Some(i.min(self.rows.len() - 1));
-        }
-        let mut first = from;
-        while first > 0 && letter(self, first - 1) == Some(here) {
-            first -= 1;
-        }
-        if first < from || first == 0 {
-            return Some(first);
-        }
-        let before = letter(self, first - 1);
-        let mut i = first - 1;
-        while i > 0 && letter(self, i - 1) == before {
-            i -= 1;
-        }
-        Some(i)
+        letter_jump(self.rows.len(), from, forward, |i| {
+            self.letter(tracks, i, screen, by_artist)
+        })
     }
+}
+
+/// `Catalog::letter_jump` over any list of `len` rows whose letters `letter` tells.
+pub(crate) fn letter_jump(
+    len: usize,
+    from: usize,
+    forward: bool,
+    mut letter: impl FnMut(usize) -> Option<char>,
+) -> Option<usize> {
+    let here = letter(from)?;
+    if forward {
+        let mut i = from + 1;
+        while i < len && letter(i) == Some(here) {
+            i += 1;
+        }
+        return Some(i.min(len - 1));
+    }
+    let mut first = from;
+    while first > 0 && letter(first - 1) == Some(here) {
+        first -= 1;
+    }
+    if first < from || first == 0 {
+        return Some(first);
+    }
+    let before = letter(first - 1);
+    let mut i = first - 1;
+    while i > 0 && letter(i - 1) == before {
+        i -= 1;
+    }
+    Some(i)
 }
 /// A file or folder name's place in Folders (`natural_key`); the name
 /// itself breaks ties.

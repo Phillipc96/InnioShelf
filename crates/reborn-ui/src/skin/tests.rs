@@ -1245,7 +1245,8 @@ fn an_empty_audiobook_shelf_shows_its_empty_state_not_an_empty_cover_flow() {
     let mut books = library(1);
     books[0].path = "/data/music/Hörbücher/Momo/01.mp3".into();
     books[0].book = reborn_core::books::is_book(&books[0]);
-    let m = model(Screen::Audiobooks);
+    let mut m = model(Screen::Audiobooks);
+    m.navigation.filter = "all".into();
     assert!(crate::cover_flow(&m));
     assert_eq!(layout(&m, &books), Some("cover_flow"));
     for screen in [Screen::Albums, Screen::Audiobooks] {

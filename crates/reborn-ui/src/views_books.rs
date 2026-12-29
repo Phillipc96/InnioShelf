@@ -18,22 +18,6 @@ use std::{borrow::Cow, cell::Ref, ops::Deref};
 /// address and length).
 pub(crate) type BookCache = ((usize, usize), Vec<Book>);
 
-/// What the Audiobooks rows were made from: the library, every book's
-/// progress, how many files' chapters are known and the playing book.
-#[derive(PartialEq)]
-pub(crate) struct RowsStamp {
-    library: (usize, usize),
-    /// The page: all books, or one series (`series_filter`), and whether series group.
-    filter: String,
-    series: bool,
-    shelf: books::Shelf,
-    chapters: usize,
-    playing: Option<String>,
-}
-
-/// The Audiobooks rows with what they were made from.
-pub(crate) type BookRowsCache = (RowsStamp, Vec<Item>);
-
 /// The chapters of the book page open now, with the library, the book and the number of files whose
 /// chapters are known they were made from.
 pub(crate) type PageCache = ((usize, usize), String, usize, Listening);
@@ -74,7 +58,7 @@ impl Ui {
     pub(crate) fn book(&self, tracks: &[Track], key: &str) -> Option<Book> {
         self.with_books(tracks, |books| books.iter().find(|b| b.key == key).cloned())
     }
-    fn with_books<R>(&self, tracks: &[Track], read: impl FnOnce(&[Book]) -> R) -> R {
+    pub(crate) fn with_books<R>(&self, tracks: &[Track], read: impl FnOnce(&[Book]) -> R) -> R {
         let stamp = crate::library_stamp(tracks);
         let mut cache = self.books.borrow_mut();
         let books = match cache.take() {
@@ -105,54 +89,6 @@ impl Ui {
             *self.book_page.borrow_mut() = (library, book.key.clone(), known, made);
         }
         PageChapters::Kept(Ref::map(self.book_page.borrow(), |page| &page.3))
-    }
-
-    /// The Audiobooks rows, built again only when what they show changed; the
-    /// playing book's place moves with the sound, so its row is refreshed.
-    pub(crate) fn with_book_rows<R>(
-        &self,
-        m: &AppModel,
-        tracks: &[Track],
-        read: impl FnOnce(&[Item]) -> R,
-    ) -> R {
-        let playing = m.book.as_ref().map(|l| l.key.clone());
-        let fresh = matches!(&*self.book_rows.borrow(), Some((s, _))
-            if s.library == crate::library_stamp(tracks)
-                && s.filter == m.navigation.filter
-                && s.series == m.settings.audiobook_series
-                && s.shelf == m.library.shelf
-                && s.chapters == m.library.chapters.len()
-                && s.playing == playing);
-        if !fresh {
-            let stamp = RowsStamp {
-                library: crate::library_stamp(tracks),
-                filter: m.navigation.filter.clone(),
-                series: m.settings.audiobook_series,
-                shelf: m.library.shelf.clone(),
-                chapters: m.library.chapters.len(),
-                playing: playing.clone(),
-            };
-            *self.book_rows.borrow_mut() = Some((stamp, book_rows(self, m, tracks)));
-        } else if let Some(key) = playing {
-            let mut cache = self.book_rows.borrow_mut();
-            let wanted = format!("book:{key}");
-            let row = cache
-                .as_mut()
-                .and_then(|(_, rows)| rows.iter_mut().find(|r| r.key == wanted));
-            // Every count and window of a frame comes here: the book is read where it is kept,
-            // not copied.
-            let line = |books: &[Book]| {
-                let book = books.iter().find(|b| b.key == key)?;
-                Some(status(m, tracks, book))
-            };
-            if let Some(row) = row {
-                if let Some(line) = self.with_books(tracks, line) {
-                    row.secondary = line;
-                }
-            }
-        }
-        let cache = self.book_rows.borrow();
-        read(cache.as_ref().map_or(&[][..], |(_, rows)| rows.as_slice()))
     }
 }
 
@@ -205,10 +141,33 @@ pub(crate) fn status(m: &AppModel, tracks: &[Track], book: &Book) -> String {
     place_line(book, &listening(m, tracks, book), place(m, tracks, book))
 }
 
+/// How far the listener is in `book`, in thousandths; none for a new or finished one.
+pub(crate) fn done(m: &AppModel, tracks: &[Track], book: &Book) -> Option<u16> {
+    let (part, position) = place(m, tracks, book)?;
+    let (done, total) = listening(m, tracks, book).progress(part, position)?;
+    Some(crate::shelves::per_mille(done, total))
+}
+
+/// "58 h 20 min left" of a book in progress whose length is known.
+pub(crate) fn left(m: &AppModel, tracks: &[Track], book: &Book) -> Option<String> {
+    let (part, position) = place(m, tracks, book)?;
+    let (done, total) = listening(m, tracks, book)
+        .progress(part, position)
+        .filter(|(done, total)| total > done)?;
+    Some(format!("{} left", length(total - done)))
+}
+
 /// What `status` says of a book not finished: where the listener is in its
 /// chapters `l`, else its author and length.
 fn place_line(book: &Book, l: &Listening, at: Option<(usize, u64)>) -> String {
     match at {
+        // One piece (an episode, a book without chapters): what is left says more.
+        Some((part, position)) if l.chapters.len() <= 1 => l
+            .progress(part, position)
+            .filter(|(done, total)| total > done)
+            .map_or_else(String::new, |(done, total)| {
+                format!("{} left", length(total - done))
+            }),
         Some((part, position)) => {
             let chapter = l.chapter_at(part, position).map_or(1, |c| c + 1);
             let mut s = format!("Chapter {chapter} of {}", l.chapters.len());
@@ -240,7 +199,7 @@ pub(crate) const SERIES: &str = "series:";
 
 /// A series' row key and its page's filter: the key, then its name for the
 /// page's title.
-fn series_filter(s: &books::Series) -> String {
+pub(crate) fn series_filter(s: &books::Series) -> String {
     format!("{SERIES}{}\u{1f}{}", s.key, s.name)
 }
 
@@ -251,7 +210,7 @@ pub(crate) fn parse_series(filter: &str) -> Option<(&str, &str)> {
 
 /// Where a book stands: 0 in progress (with when it was last heard), 1 new,
 /// 2 finished.
-fn standing(m: &AppModel, tracks: &[Track], b: &Book) -> (u8, i64) {
+pub(crate) fn standing(m: &AppModel, tracks: &[Track], b: &Book) -> (u8, i64) {
     let saved = m.library.shelf.find(b, tracks).map(|(_, p)| p.clone());
     let playing = m.book.as_ref().is_some_and(|l| l.key == b.key);
     match saved {
@@ -262,10 +221,11 @@ fn standing(m: &AppModel, tracks: &[Track], b: &Book) -> (u8, i64) {
     }
 }
 
-fn book_item(m: &AppModel, tracks: &[Track], b: &Book) -> Item {
+pub(crate) fn book_item(m: &AppModel, tracks: &[Track], b: &Book) -> Item {
     let mut item =
         Item::new(b.title.clone(), format!("book:{}", b.key)).with_secondary(status(m, tracks, b));
     item.art = b.art;
+    item.progress = done(m, tracks, b);
     item
 }
 
@@ -273,18 +233,11 @@ fn book_item(m: &AppModel, tracks: &[Track], b: &Book) -> Item {
 /// new ones A to Z, finished books last. A series (Y2Linux #144) is one row,
 /// standing where its most recently heard (else its first new) book would;
 /// its page lists its books in series order.
-pub(crate) fn book_rows(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
-    let all = ui.books(tracks);
-    if let Some((key, _)) = parse_series(&m.navigation.filter) {
-        return books::series_books(&all, key)
-            .into_iter()
-            .map(|b| book_item(m, tracks, b))
-            .collect();
-    }
+pub(crate) fn book_rows(m: &AppModel, tracks: &[Track], all: &[Book]) -> Vec<Item> {
     let grouped = m.settings.audiobook_series;
     let mut rows: Vec<((u8, i64, String), Item)> = vec![];
     let mut series: std::collections::HashMap<&str, usize> = Default::default();
-    for b in &all {
+    for b in all {
         let (group, recent) = standing(m, tracks, b);
         let order = (group, -recent, String::new());
         match b.series.as_ref().filter(|_| grouped) {
@@ -299,27 +252,7 @@ pub(crate) fn book_rows(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
         }
     }
     for (key, &at) in &series {
-        let members = books::series_books(&all, key);
-        let item = &mut rows[at].1;
-        item.art = members.iter().find_map(|b| b.art);
-        let author = members
-            .iter()
-            .map(|b| b.author.as_str())
-            .try_fold(None, |seen: Option<&str>, a| match seen {
-                Some(s) if s != a => Err(()),
-                _ => Ok(Some(a)),
-            })
-            .ok()
-            .flatten()
-            .filter(|a| !a.is_empty());
-        item.secondary = [
-            Some(components::count(members.len(), "book", "books")),
-            author.map(str::to_owned),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ");
+        describe_series(&mut rows[at].1, all, key);
     }
     // A new series stands among the new books A to Z by its name.
     for (order, item) in &mut rows {
@@ -329,6 +262,48 @@ pub(crate) fn book_rows(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
     }
     rows.sort_by(|a, b| a.0.cmp(&b.0));
     rows.into_iter().map(|(_, item)| item).collect()
+}
+
+/// A series' cover, how many books it has and their author when they share one.
+fn describe_series(item: &mut Item, all: &[Book], key: &str) {
+    let members = books::series_books(all, key);
+    item.art = members.iter().find_map(|b| b.art);
+    let author = members
+        .iter()
+        .map(|b| b.author.as_str())
+        .try_fold(None, |seen: Option<&str>, a| match seen {
+            Some(s) if s != a => Err(()),
+            _ => Ok(Some(a)),
+        })
+        .ok()
+        .flatten()
+        .filter(|a| !a.is_empty());
+    item.secondary = [
+        Some(components::count(members.len(), "book", "books")),
+        author.map(str::to_owned),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ");
+}
+
+/// Every series A to Z.
+pub(crate) fn series_rows(all: &[Book]) -> Vec<Item> {
+    let mut series: std::collections::BTreeMap<&str, &books::Series> = Default::default();
+    for s in all.iter().filter_map(|b| b.series.as_ref()) {
+        series.entry(&s.key).or_insert(s);
+    }
+    let mut rows: Vec<Item> = series
+        .into_iter()
+        .map(|(key, s)| {
+            let mut item = Item::new(s.name.clone(), series_filter(s));
+            describe_series(&mut item, all, key);
+            item
+        })
+        .collect();
+    rows.sort_by_cached_key(|r| crate::catalog::name_key(&r.label));
+    rows
 }
 
 /// A book's page: Continue (or Play) and Start Over, then its chapters.

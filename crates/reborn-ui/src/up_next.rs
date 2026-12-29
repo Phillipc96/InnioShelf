@@ -740,6 +740,16 @@ impl Ui {
             let n = self.selecting(m).map_or(0, |s| s.keys.len());
             return Some((crate::components::count(n, "Song", "Songs"), String::new()));
         }
+        let key = key.strip_prefix(crate::shelves::CONTINUE).unwrap_or(key);
+        if let Some(book) = key.strip_prefix("book:") {
+            return self.book(tracks, book).map(|b| (b.title, b.author));
+        }
+        if let Some(film) = key
+            .strip_prefix("track:")
+            .and_then(|i| tracks.get(i.parse::<usize>().ok()?))
+        {
+            return Some((track_title(film).to_owned(), film_line(m, film)));
+        }
         if Self::group_key(key) {
             // Counted once per menu, not on every frame it is drawn. The
             // search's Play All has one key for every search: its count is
@@ -797,6 +807,15 @@ impl Ui {
         }
         let index = m.entry_index(Self::entry_of(m, key)?)?;
         self.library_index(tracks, &m.queue[index])
+    }
+}
+
+/// The line under a film's name in its menu: its place and length.
+fn film_line(m: &AppModel, film: &Track) -> String {
+    let length = crate::views_books::length(film.duration_ms);
+    match crate::shelves::film_status(m, film, "") {
+        status if status.is_empty() => length,
+        status => format!("{status} · {length}"),
     }
 }
 

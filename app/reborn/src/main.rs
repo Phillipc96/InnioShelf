@@ -274,6 +274,8 @@ struct Runtime {
     chapter_reader: Option<books::ChapterReader>,
     /// Book files whose chapter marks were asked for (each once).
     chapters_asked: HashSet<PathBuf>,
+    /// The films' places (`Films::generation`) as last written.
+    films_written: u64,
     /// The audiobook shelf as last written to `state/books.json`.
     shelf_written: reborn_core::books::Shelf,
     /// When playback was last paused (a book rewinds after a long pause).

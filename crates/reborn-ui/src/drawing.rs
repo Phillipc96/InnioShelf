@@ -97,6 +97,6 @@ impl Ui {
                 let (key, _, _) = screens::skin_layout(skin, self, m, tracks)?;
                 skin.list_rows(key)
             })
-            .unwrap_or_else(|| screens::visible_rows_for(m.screen))
+            .unwrap_or_else(|| screens::visible_rows(m))
     }
 }

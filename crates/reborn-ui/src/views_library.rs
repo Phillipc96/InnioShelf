@@ -194,7 +194,7 @@ const MUSIC_H: f32 = 56.;
 pub(crate) const MUSIC_ROWS: usize = 5;
 
 pub fn music(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bool) {
-    components::status_bar(c, ui, m, "Music", true);
+    components::status_bar(c, ui, m, &screen_title(m), true);
     let rows = ui.rows(m, tracks);
     let focus = m.navigation.focus.min(rows.len().saturating_sub(1));
     let first = components::list_window(m, focus, MUSIC_ROWS);
@@ -208,6 +208,7 @@ pub fn music(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
             "list:recent:added" => (0xFFC14DFF, Icon::Plus),
             "list:recent:played" => (0xFF6FAEFF, Icon::Refresh),
             "list:most:played" => (0xFF5C7AFF, Icon::Trend),
+            key if crate::Ui::is_shelf(m.screen) => shelf_mark(key, m.screen == Screen::Videos),
             _ => (0x5CCB7AFF, Icon::Folder),
         };
         let y = 42. + (i - first) as f32 * MUSIC_H;
@@ -223,6 +224,21 @@ pub fn music(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
     });
     let height = MUSIC_ROWS as f32 * MUSIC_H - 8.;
     components::scroll_rail(c, 46., height, first, rows.len(), MUSIC_ROWS, ui.accent());
+}
+
+/// The colour and sign of a start page's row, as Music's rows of the same meaning.
+fn shelf_mark(key: &str, videos: bool) -> (u32, Icon) {
+    if key.starts_with(crate::shelves::CONTINUE) {
+        return (0xFF7A59FF, Icon::Play);
+    }
+    match key.rsplit(':').next().unwrap_or(key) {
+        "all" if videos => (0x38C9B4FF, Icon::Eye),
+        "all" => (0x38C9B4FF, Icon::Book),
+        "authors" => (0x6EA0FFFF, Icon::Person),
+        "series" => (0xA07BFFFF, Icon::Vinyl),
+        "recent" => (0xFFC14DFF, Icon::Plus),
+        _ => (0x5CCB7AFF, Icon::Folder),
+    }
 }
 
 fn recently_added(c: &mut Canvas, ui: &Ui, tracks: &[Track]) {
@@ -259,6 +275,9 @@ pub fn browse(
     if count == 0 {
         components::status_bar(c, ui, m, &screen_title(m), true);
         return empty(c, ui, m, interactive);
+    }
+    if crate::shelves::is_start(m) {
+        return music(c, ui, m, tracks, interactive);
     }
     match m.screen {
         Screen::Albums | Screen::Audiobooks if crate::cover_flow(m) => {
@@ -318,6 +337,9 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
                 Icon::Shuffle
             };
             c.icon(icon, 39., y + 26., 24., accent);
+        } else if row.key.starts_with(crate::shelves::PAGE) && row.art.is_none() {
+            // A folder, or a show without a cover.
+            c.icon(Icon::Folder, 39., y + 26., 24., 0x6EA0FFFF);
         } else if artists {
             // Artists are round.
             cover(c, ui, art_track, 20., y + 7., 38.);
@@ -337,7 +359,8 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
         };
         c.text_mid(
             70.,
-            y + 18.,
+            // A row without a second line stands in the middle.
+            y + if row.secondary.is_empty() { 26. } else { 18. },
             340. - tail_w,
             &row.label,
             title_face,
@@ -350,6 +373,9 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
         };
         let sub_color = if playing { accent } else { color::MUTED };
         c.text_mid(70., y + 36., 340. - tail_w, &sub, Face::R11, sub_color);
+        if let Some(done) = row.progress {
+            place_line(c, 70., y + 46., 340. - tail_w, done, accent);
+        }
         if let Some(on) = mark {
             components::select_mark(c, WIDTH - 50., y + 26., on, accent);
         } else if let Some(t) = song {
@@ -373,9 +399,16 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
     if count > visible {
         components::scroll_rail(c, 44., 286., scroll, count, visible, accent);
     }
-    if m.screen == Screen::Tracks || m.screen == Screen::Artists {
+    if matches!(m.screen, Screen::Tracks | Screen::Artists) || crate::shelves::lettered(m) {
         letter_bubble(c, ui, m, tracks, focus);
     }
+}
+
+/// How far a book, an episode or a film was heard or seen, under its row.
+fn place_line(c: &mut Canvas, x: f32, y: f32, w: f32, per_mille: u16, accent: u32) {
+    c.rrect(x, y, w, 2., 1., alpha(color::TEXT, 0x28));
+    let done = w * f32::from(per_mille.min(1000)) / 1000.;
+    c.rrect(x, y, done.max(2.), 2., 1., accent);
 }
 
 /// The large letter shown while a long list is scrolling fast; while it
@@ -911,6 +944,8 @@ pub(crate) fn empty(c: &mut Canvas, ui: &Ui, m: &AppModel, interactive: bool) {
 
 /// The empty library's one button; Select on the empty list presses it.
 pub(crate) const SCAN_FOR_MUSIC: &str = "Scan for Music";
+/// The same button on an empty Audiobooks, Podcasts or Videos.
+pub(crate) const SCAN_FOR_FILES: &str = "Scan for New Files";
 
 pub(crate) fn empty_copy(m: &AppModel) -> (&'static str, &'static str, Option<&'static str>) {
     if m.screen == Screen::Queue {
@@ -940,6 +975,10 @@ pub(crate) fn empty_copy(m: &AppModel) -> (&'static str, &'static str, Option<&'
             "Your existing music was kept. Scan again to finish.",
             Some(SCAN_FOR_MUSIC),
         );
+    }
+    if let Some((shelf, _)) = crate::shelves::of(m) {
+        let (title, body) = crate::shelves::empty_copy(shelf);
+        return (title, body, Some(SCAN_FOR_FILES));
     }
     let filter = m.navigation.filter.as_str();
     if m.screen == Screen::Tracks

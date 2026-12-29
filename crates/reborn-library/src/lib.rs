@@ -348,10 +348,11 @@ fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         series: r.get(21)?,
         series_part: r.get(22)?,
         book: false,
+        podcast: false,
         own_album_artist: None,
         shared_folder: false,
     };
-    track.book = reborn_core::books::is_book(&track);
+    reborn_core::books::mark(&mut track);
     Ok(track)
 }
 const SELECT:&str="SELECT t.id,t.source_id,t.path,t.filename,t.size,t.mtime,t.title,t.artist,t.album,t.album_artist,t.track,t.disc,t.duration_ms,t.codec,t.sample_rate,t.channels,t.bitrate,t.artwork,s.online,t.genre,t.year,t.series,t.series_part FROM tracks t JOIN sources s ON s.id=t.source_id";
@@ -1752,6 +1753,7 @@ impl ScanBatch<'_> {
                     series_part: m.series_part.trim().to_owned(),
                     // Not stored: `from_row` derives it when the catalog loads.
                     book: false,
+                    podcast: false,
                     own_album_artist: None,
                     shared_folder: false,
                 }

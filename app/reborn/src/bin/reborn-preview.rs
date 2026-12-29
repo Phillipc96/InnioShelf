@@ -385,6 +385,63 @@ fn ui_book_key(_ui: &Ui, tracks: &[Track], title: &str) -> String {
         .unwrap_or_default()
 }
 
+/// `books_at` with podcasts and films: a show with an episode in progress, a series of films in a
+/// folder, one half seen, one watched and one the player cannot show.
+fn shelves_at(screen: Screen, filter: &str) -> AppModel {
+    let mut m = books_at(screen, filter);
+    let base = m.library.tracks[0].clone();
+    let mut files = vec![];
+    for n in [1, 2, 9, 10] {
+        files.push((
+            format!("/data/music/Podcasts/Science Hour/Episode {n}.mp3"),
+            "mp3",
+        ));
+        files.push((
+            format!("/data/music/Videos/Harbour Lights/Episode {n}.mp4"),
+            "h264/aac",
+        ));
+    }
+    files.push((
+        "/data/music/Podcasts/Morning Notes/Monday.mp3".into(),
+        "mp3",
+    ));
+    files.push(("/data/music/Videos/Holiday.mp4".into(), "h264/aac"));
+    files.push(("/data/music/Videos/Birthday.mp4".into(), "h264/aac"));
+    files.push(("/data/music/Videos/Concert.mkv".into(), "hevc/aac"));
+    for (n, (path, codec)) in files.into_iter().enumerate() {
+        let filename = path.rsplit('/').next().unwrap_or_default().to_owned();
+        let mut t = Track {
+            id: 1000 + n as i64,
+            title: filename[..filename.len() - 4].into(),
+            path: path.into(),
+            filename,
+            codec: codec.into(),
+            album: String::new(),
+            artist: String::new(),
+            album_artist: String::new(),
+            genre: String::new(),
+            artwork: false,
+            duration_ms: 2_700_000,
+            size: 90_000_000,
+            ..base.clone()
+        };
+        reborn_core::books::mark(&mut t);
+        m.library.tracks.push(t);
+    }
+    let films = &mut m.library.films;
+    let folder = "/data/music/Videos";
+    films.record(&format!("{folder}/Holiday.mp4"), 2_700_000, 1_100_000, 20);
+    films.set_watched(&format!("{folder}/Harbour Lights/Episode 1.mp4"), true, 10);
+    let all = reborn_core::books::books(&m.library.tracks);
+    if let Some(episode) = all.iter().find(|b| b.title == "Episode 2") {
+        let library = &mut m.library;
+        library
+            .shelf
+            .record(episode, &library.tracks, 0, 900_000, 1., 30);
+    }
+    m
+}
+
 /// `at` with three audiobooks: "Momo" (three parts, the middle one half
 /// heard), "Dune" (one 21-hour M4B with chapter marks, playing at 1.25x
 /// from chapter 3) and "The Hobbit" (finished).
@@ -687,6 +744,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     );
     case!("b2-audiobooks", books_at(Screen::Audiobooks, ""));
+    case!("b2b-audiobooks-books", books_at(Screen::Audiobooks, "all"));
+    case!(
+        "b2c-audiobooks-authors",
+        books_at(Screen::Audiobooks, "authors")
+    );
+    case!(
+        "b2d-audiobooks-folders",
+        books_at(Screen::Audiobooks, "folders")
+    );
+    // Podcasts and Videos
+    case!("p1-podcasts", shelves_at(Screen::Audiobooks, "podcasts"));
+    case!(
+        "p2-podcasts-shows",
+        shelves_at(Screen::Audiobooks, "podcasts:series")
+    );
+    case!(
+        "p3-podcasts-show",
+        shelves_at(
+            Screen::Audiobooks,
+            "podcasts:series:show:science hour\u{1f}Science Hour"
+        )
+    );
+    case!("v1-videos", shelves_at(Screen::Videos, ""));
+    case!("v2-videos-all", shelves_at(Screen::Videos, "all"));
+    case!("v3-videos-folders", shelves_at(Screen::Videos, "folders"));
+    case!(
+        "v4-videos-hold",
+        shelves_at(Screen::Videos, "all"),
+        |ui, m| {
+            ui.model_action(m, Action::ContextMenu);
+        }
+    );
+    case!("v5-videos-empty", at(Screen::Videos, ""));
+    case!("v6-storage-all-kinds", shelves_at(Screen::Storage, ""));
     case!("b3-book-momo", books_at(Screen::Book, ""), |ui, m| {
         let tracks = m.library.tracks.clone();
         m.navigation.filter = ui_book_key(ui, &tracks, "Momo");
@@ -707,9 +798,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui.accent = orange;
         }
     );
-    case!("b6-book-hold", books_at(Screen::Audiobooks, ""), |ui, m| {
-        ui.model_action(m, Action::ContextMenu);
-    });
+    case!(
+        "b6-book-hold",
+        books_at(Screen::Audiobooks, "all"),
+        |ui, m| {
+            ui.model_action(m, Action::ContextMenu);
+        }
+    );
     // Home, library
     case!("04-home-playing", at(Screen::Home, ""), move |ui, _| ui
         .accent =

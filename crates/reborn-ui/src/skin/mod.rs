@@ -723,6 +723,8 @@ pub const LAYOUTS: &[&str] = &[
     "display",
     "customize",
     "audiobooks",
+    "podcasts",
+    "videos",
     "book",
     "service",
     "battery",

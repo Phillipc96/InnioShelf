@@ -150,15 +150,31 @@ impl Ui {
                 "book_menu_resume",
             ),
             Item::new("Start Over", "book_menu_restart"),
-            Item::new(
-                if saved == Some(true) {
-                    "Mark as Not Finished"
-                } else {
-                    "Mark as Finished"
-                },
-                "book_menu_finish",
-            ),
         ];
+        // Where it stands, unless that page is the one on screen.
+        let view = shelves::of(m).map(|(_, view)| view);
+        if !book.author.is_empty()
+            && !matches!(view, Some(shelves::View::Author(_)))
+            && !(book.podcast && matches!(view, Some(shelves::View::Group(..))))
+        {
+            let label = if book.podcast {
+                "Go to Show"
+            } else {
+                "Go to Author"
+            };
+            rows.push(Item::new(label, "book_menu_author"));
+        }
+        if !matches!(view, Some(shelves::View::Folder(_))) {
+            rows.push(Item::new("Go to Folder", "book_menu_folder"));
+        }
+        rows.push(Item::new(
+            if saved == Some(true) {
+                "Mark as Not Finished"
+            } else {
+                "Mark as Finished"
+            },
+            "book_menu_finish",
+        ));
         if saved == Some(false) {
             rows.push(Item::new("Forget Progress", "book_menu_forget"));
         }
@@ -245,6 +261,13 @@ impl Ui {
         if menu_key.starts_with("sel_") {
             return self.selection_effect(m, tracks, menu_key);
         }
+        // Continue's menu is that of what it goes on with.
+        let source_key = source_key
+            .strip_prefix(shelves::CONTINUE)
+            .map_or(source_key.clone(), str::to_owned);
+        if menu_key.starts_with("film_") {
+            return self.film_action(m, tracks, &source_key, menu_key);
+        }
         if menu_key.starts_with("group_") {
             return self.group_effect(m, tracks, &source_key, menu_key);
         }
@@ -286,6 +309,7 @@ impl Ui {
                 }
                 "finish" => Effect::SetBookFinished(book, !finished),
                 "forget" => Effect::ForgetBook(book),
+                "author" | "folder" => self.go_to_book_place(m, tracks, &book, action),
                 _ => Effect::None,
             };
         }
@@ -637,6 +661,7 @@ impl Ui {
                 "Go to Playlist"
             }
             Screen::Folders => "Go to Folder",
+            Screen::Videos => "Go to Videos",
             Screen::Search => "Go to Search",
             Screen::Tracks if origin.filter.starts_with("genre:") => "Go to Genre",
             Screen::Tracks if origin.filter.is_empty() => "Go to Songs",
@@ -677,6 +702,9 @@ impl Ui {
             let mut c = self.catalog.borrow_mut();
             self.ensure_catalog(&mut c, m, tracks);
             c.rows.iter().position(|r| r.track() == Some(current))
+        } else if Self::is_shelf(m.screen) {
+            let key = format!("track:{current}");
+            self.with_shelf_rows(m, tracks, |rows| rows.iter().position(|r| r.key == key))
         } else {
             None
         };
