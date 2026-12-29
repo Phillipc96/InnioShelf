@@ -43,7 +43,7 @@ pub(crate) const FAVORITE: &str = "Favorite · ";
 pub const SEARCH_PLAY_ALL: &str = "search_play_all";
 /// "See All 24 Songs": `search_all:songs` opens that section alone (#44).
 pub const SEARCH_SEE_ALL: &str = "search_all:";
-const HEADING: &str = "heading:";
+pub(crate) const HEADING: &str = "heading:";
 /// Results each section shows on the whole search page; See All shows the rest.
 pub const SECTION_PREVIEW: usize = 4;
 
@@ -314,7 +314,9 @@ impl Catalog {
         );
         let spoken = |book: reborn_core::books::Book| {
             let mut item = Item::new(book.title.clone(), format!("book:{}", book.key))
-                .with_secondary(if book.author.is_empty() {
+                .with_secondary(if book.author.is_empty() && book.podcast {
+                    "Podcast".to_owned()
+                } else if book.author.is_empty() {
                     "Audiobook".to_owned()
                 } else {
                     book.author.clone()

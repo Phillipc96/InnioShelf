@@ -366,7 +366,34 @@ fn a_film_without_tags_is_named_by_its_file_and_folder() {
     film.path = "/int/Videos/Summer/Trip vol. 2.mp4".into();
     assert_eq!(crate::track_title(&film), "Trip vol. 2");
     assert_eq!(crate::track_by(&film), "Summer");
+    film.title = film.filename.clone(); // As the scan stores it.
+    assert_eq!(crate::track_title(&film), "Trip vol. 2");
     film.codec = "mp3".into();
     assert_eq!(crate::track_title(&film), "Trip vol. 2.mp4");
     assert_eq!(crate::track_by(&film), "Unknown");
+    film.podcast = true;
+    assert_eq!(crate::track_by(&film), "Summer", "an episode's show");
+}
+
+#[test]
+fn the_search_preview_says_podcast_and_video() {
+    let ui = Ui::default();
+    let mut m = model(Screen::Search, "talk");
+    let mut talk = m.library.tracks[0].clone();
+    talk.codec = "mp3".into();
+    talk.title = "Talk".into();
+    talk.album = "Talk".into();
+    talk.artist = "Host".into();
+    talk.path = "/int/Podcasts/Show/Talk.mp3".into();
+    reborn_core::books::mark(&mut talk);
+    let mut film = m.library.tracks[0].clone();
+    assert!(film.is_video());
+    film.title = "Talk On Film".into();
+    m.library.tracks = vec![talk, film];
+    let found = ui.search_preview(&m, &m.library.tracks, 3);
+    let kinds: Vec<_> = found
+        .iter()
+        .map(|r| r.secondary.split(" · ").next().unwrap_or_default())
+        .collect();
+    assert_eq!(kinds, ["Podcast", "Video"]);
 }

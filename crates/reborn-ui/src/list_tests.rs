@@ -347,3 +347,49 @@ fn back_stops_at_save_while_button_changes_are_not_saved() {
     ui.model_action(&mut m, Action::Back);
     assert_eq!(m.screen, Screen::Settings, "never shut in");
 }
+
+#[test]
+fn a_row_scrolled_out_leaves_nothing_over_the_title() {
+    let mut ui = Ui {
+        ui_motion: true,
+        ..Default::default()
+    };
+    let mut m = model(Screen::Artists, "");
+    m.library.tracks = (0..20)
+        .map(|i| song(i, "Song", &format!("Artist {i:02}"), "Album", "", "Pop"))
+        .collect();
+    let tracks = m.library.tracks.clone();
+    let title = |ui: &Ui, m: &AppModel| {
+        let top = |q: &&reborn_graphics::Quad| q.y < 37. && q.x < 200. && q.color & 0xFF != 0;
+        ui.draw(m, &tracks, false).iter().filter(top).count()
+    };
+    let at_the_top = title(&ui, &m);
+    assert!(at_the_top > 0);
+    for _ in 0..19 {
+        ui.action(&mut m, &tracks, Action::NavigateDown);
+    }
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    ui.draw(&m, &tracks, false);
+    while ui.motion.settling() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        ui.draw(&m, &tracks, false);
+    }
+    assert!(!ui.motion.settling());
+    assert_eq!(title(&ui, &m), at_the_top);
+}
+
+#[test]
+fn an_episode_of_one_piece_is_named_once_and_offers_no_chapters() {
+    use reborn_core::books::{books, Listening};
+    let mut ui = Ui::default();
+    let mut m = model(Screen::NowPlaying, "");
+    let mut talk = song(9, "Talk", "Host", "Talk", "Host", "");
+    talk.path = "/int/Podcasts/Show/Talk.mp3".into();
+    reborn_core::books::mark(&mut talk);
+    m.library.tracks = vec![talk.clone()];
+    let tracks = m.library.tracks.clone();
+    m.replace_queue(vec![talk], 0).unwrap();
+    m.book = Some(Listening::new(&books(&tracks)[0], &tracks, 1.0));
+    ui.model_action(&mut m, Action::ContextMenu);
+    assert_eq!(menu(&ui, &m), ["Speed", "Sleep Timer", "Up Next"]);
+}

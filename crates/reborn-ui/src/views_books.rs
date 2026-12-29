@@ -479,7 +479,9 @@ pub(crate) fn book_page(
         let mut line = match at {
             None if !is_finished => {
                 let parts = components::count(l.chapters.len(), "chapter", "chapters");
-                if book.duration_ms > 0 {
+                if book.duration_ms > 0 && l.chapters.len() < 2 {
+                    length(book.duration_ms)
+                } else if book.duration_ms > 0 {
                     format!("{} · {parts}", length(book.duration_ms))
                 } else {
                     parts

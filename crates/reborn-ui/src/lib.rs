@@ -1038,8 +1038,8 @@ pub fn atlases() -> reborn_graphics::Atlases<'static> {
 }
 
 pub(crate) fn track_title(t: &Track) -> &str {
-    if t.title.is_empty() && t.is_video() {
-        // Most films have no title; how the file ends says nothing to a viewer.
+    if t.is_video() && (t.title.is_empty() || t.title == t.filename) {
+        // Most films have no title (the scan puts the file's name there); how the file ends says nothing to a viewer.
         t.filename
             .rsplit_once('.')
             .map_or(&t.filename, |(name, _)| name)
@@ -1049,11 +1049,13 @@ pub(crate) fn track_title(t: &Track) -> &str {
         &t.title
     }
 }
-/// Who a song is by; for a film without that, the folder it lies in.
+/// Who a song is by; for a film or an episode without that, the folder it lies in.
 pub(crate) fn track_by(t: &Track) -> std::borrow::Cow<'_, str> {
     let folder = t.path.parent().and_then(|p| p.file_name());
     match folder {
-        Some(folder) if t.is_video() && t.artist.is_empty() => folder.to_string_lossy(),
+        Some(folder) if (t.is_video() || t.podcast) && t.artist.is_empty() => {
+            folder.to_string_lossy()
+        }
         _ => names_or_unknown(&t.artist),
     }
 }

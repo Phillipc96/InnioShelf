@@ -239,3 +239,7 @@ presses; and features that exist aren't found (film resume, video folders on bot
   that keeps its cover as a picture track stood among the films; a film without tags showed its file's ending and
   "Unknown"; an album emptied by a delete said to copy music. Scrub Track (L#208) works, but a button change is lost
   when Back is pressed before Save Changes, which is below the rows in view: Back stops there first.
+- **Second round on the player:** a list of artists at rest left the round corners of the row above it over the page
+  title (in every release so far: the corners were given their colour again after the row was hidden). Films still
+  showed the file's ending, because the scan stores the file's name as the title. An episode of one piece had its name
+  twice on Now Playing, chapter rows in its menu and "Unknown" on Home.
