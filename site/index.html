@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reborn · a music player for the Innioasis Y2</title>
-<meta name="description" content="Reborn is a free, open music player for the Innioasis Y2: made for the click wheel, with Cover Flow, Bluetooth, internet radio, audiobooks, videos, lyrics and skins.">
-<meta property="og:title" content="Reborn · a music player for the Innioasis Y2">
-<meta property="og:description" content="Made for the click wheel: Cover Flow, Bluetooth, internet radio, audiobooks, videos, lyrics and skins.">
+<title>Reborn and Y2Linux · an open platform and music player for the Innioasis Y2</title>
+<meta name="description" content="Reborn is a music player made for the click wheel. It runs on Y2Linux, an open platform for the Innioasis Y2 with an SDK, an app store and a skin store.">
+<meta property="og:title" content="Reborn and Y2Linux · an open platform and music player for the Innioasis Y2">
+<meta property="og:description" content="A music player made for the click wheel, on an open platform with an SDK, an app store and a skin store.">
 <meta property="og:image" content="https://schulzcode.github.io/Y2Reborn/img/now-playing.png">
 <meta name="theme-color" content="#06070a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306070a'/%3E%3Cpath d='M5 17c3-5 5 5 8 0s5 5 8 0 4 3 6 0' fill='none' stroke='%236ea0ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -21,12 +21,12 @@
     <svg viewBox="0 0 44 16" aria-hidden="true"><path d="M2 8c4-7 7 7 11 0s7 7 11 0 7 7 11 0 5 3 7 0"/></svg>
     <span>Reborn</span>
   </a>
-  <nav aria-label="Sections">
-    <a href="#music">Music</a>
-    <a href="#video">Videos</a>
-    <a href="#skins">Skins</a>
-    <a href="#make">Make a skin</a>
-    <a href="#apps">Apps</a>
+  <nav aria-label="Site">
+    <a href="#music">Player</a>
+    <a href="#platform">Platform</a>
+    <a class="keep" href="skins/">Skins</a>
+    <a class="keep" href="apps/">Apps</a>
+    <a href="#make">Make your own</a>
     <a href="#new">What's new</a>
     <a href="#install">Install</a>
   </nav>
@@ -44,7 +44,7 @@
       <a class="button" href="https://github.com/SchulzCode/Y2Linux/releases/latest">Download the latest release</a>
       <a class="button ghost" href="https://github.com/SchulzCode/Y2Reborn">Source code</a>
     </div>
-    <p class="note"><strong>Public beta.</strong> Reborn comes with Y2Linux, a new system for the player. You can go back to the original software at any time.</p>
+    <p class="note"><strong>Public beta.</strong> Reborn runs on <a href="#platform">Y2Linux</a>, an open platform that takes the place of the player's software. You can go back to the original software at any time.</p>
   </div>
 
   <div class="player" id="player">
@@ -78,8 +78,10 @@
   <a class="card" href="#wireless"><h3>Bluetooth and Wi-Fi</h3><p>SBC, AAC and LDAC; updates and Last.fm over Wi-Fi.</p></a>
   <a class="card" href="#more"><h3>Radio and audiobooks</h3><p>Internet stations, FM on Y2s that receive it, and books that keep their place.</p></a>
   <a class="card" href="#video"><h3>Videos <span class="tag">new</span></h3><p>Films on the Y2, decoded by its own video chip.</p></a>
-  <a class="card" href="#skins"><h3>Skins</h3><p>From Classic to Pixel Quest, or make your own.</p></a>
-  <a class="card" href="#apps"><h3>Apps <span class="tag">new</span></h3><p>Other programs beside the music, or one of your own.</p></a>
+  <a class="card" href="skins/"><h3>Skins</h3><p>The skin store: every look with its pictures.</p></a>
+  <a class="card" href="apps/"><h3>Apps <span class="tag">new</span></h3><p>The app store: games and tools beside the music.</p></a>
+  <a class="card" href="#platform"><h3>Y2Linux <span class="tag">platform</span></h3><p>What all of it runs on, with an SDK for your own apps.</p></a>
+  <a class="card" href="#take-part"><h3>Take part</h3><p>Make a skin, an app, or the player itself better.</p></a>
 </section>
 
 <section class="tour" id="tour" aria-label="A tour through Reborn">
@@ -219,6 +221,47 @@
   </div>
 </section>
 
+<section class="platform" id="platform">
+  <p class="eyebrow">The platform</p>
+  <h2>Y2Linux underneath, everything else on top.</h2>
+  <p class="lead">Y2Linux is a small Linux system made for the Innioasis Y2. It runs the hardware and keeps itself up to date. Reborn is the first program on it, and with the SDK anyone can write the next one.</p>
+  <div class="layers">
+    <div class="layer three">
+      <div><h3>Reborn</h3><p>The music player that comes with Y2Linux. Skins change how it looks.</p></div>
+      <div><h3>Apps</h3><p>From the store, or your own. Each one runs by itself.</p></div>
+      <div><h3>Start screens</h3><p>In place of Reborn, if you want one. You install these from a folder, not from the store.</p></div>
+    </div>
+    <div class="layer sdk"><div><h3>The SDK</h3><p>How programs reach the player: screen, wheel and buttons, sound, internet, files and vibration. It keeps growing.</p></div></div>
+    <div class="layer base"><div><h3>Y2Linux</h3><p>Sleep and battery, Bluetooth, Wi-Fi, storage, updates over Wi-Fi, permissions, and drivers written for this player.</p></div></div>
+  </div>
+  <div class="actions">
+    <a class="button" href="https://github.com/SchulzCode/Y2Linux">Y2Linux on GitHub</a>
+    <a class="button ghost" href="https://github.com/SchulzCode/Y2Reborn">Reborn on GitHub</a>
+  </div>
+</section>
+
+<section class="feature flip" id="apps">
+  <div class="copy">
+    <p class="eyebrow">Apps</p>
+    <h2>More than a music player.</h2>
+    <p>Hold Back on Home and your apps are there. Turn the wheel, press Select, and the app opens; hold Back and you are out of it. Music stops while an app is open, and your queue waits where you left it.</p>
+    <ul>
+      <li><strong>Get Apps</strong> on the player is the store. It has <strong>Pinwork</strong>, a game about music boxes, and <strong>Cartridge</strong>, which plays your own Game Boy games. It is young: more come as people make them.</li>
+      <li><strong>Locked in.</strong> An app gets only what it asked for: sound, the internet, reading your files, vibration. You see that before you install it.</li>
+      <li><strong>Read by a person.</strong> Every app in the store is built from public source code that somebody has looked at.</li>
+    </ul>
+    <div class="actions">
+      <a class="button" href="apps/">Open the app store</a>
+      <a class="button ghost" href="apps/submit.html">Make an app</a>
+    </div>
+  </div>
+  <div class="shots three">
+    <figure><img loading="lazy" src="img/apps.png" width="480" height="360" alt="The app drawer: Reborn, Cartridge, Pinwork, Get Apps and Manage"><figcaption>Hold Back: your apps</figcaption></figure>
+    <figure><img loading="lazy" src="img/app-store.png" width="480" height="360" alt="Get Apps on the player with Cartridge and Pinwork"><figcaption>Get Apps</figcaption></figure>
+    <figure><img loading="lazy" src="img/app-pinwork.png" width="480" height="360" alt="Pinwork: a music box whose rings are turned with the wheel"><figcaption>Pinwork</figcaption></figure>
+  </div>
+</section>
+
 <section class="skins" id="skins">
   <p class="eyebrow">Making it yours</p>
   <h2>One player, many looks.</h2>
@@ -228,7 +271,7 @@
   </div>
   <div class="chips" id="chips" role="group" aria-label="Skins"></div>
   <div class="actions">
-    <a class="button" href="skins/">See all skins</a>
+    <a class="button" href="skins/">Open the skin store</a>
     <a class="button ghost" href="skins/submit.html">Submit yours</a>
   </div>
   <ul class="plain">
@@ -238,7 +281,38 @@
   </ul>
 </section>
 
-<section class="feature make" id="make">
+<section class="making" id="make">
+  <p class="eyebrow">Make your own</p>
+  <h2>From your computer onto every player.</h2>
+  <p class="lead">Skins and apps go the same way into their stores. You need a free GitHub account, and nobody's permission to start.</p>
+  <div class="ways two">
+    <article class="way">
+      <h3>A skin</h3>
+      <p>Pictures, fonts and a text file. No programming.</p>
+      <ol>
+        <li><strong>Make it</strong> with a text editor, and try it from the <code>Skins</code> folder on the player.</li>
+        <li><strong>Drop it</strong> on the submit page. It is checked on your computer and packed.</li>
+        <li><strong>Send the form.</strong> Pictures of its screens are taken by themselves, and a person looks at it.</li>
+        <li><strong>It is signed</strong> and appears here and under Get Skins on the players.</li>
+      </ol>
+      <p><a href="https://github.com/SchulzCode/Y2Reborn/blob/main/docs/skins.md">Skin guide</a> · <a href="skins/submit.html">Submit a skin</a></p>
+    </article>
+    <article class="way">
+      <h3>An app</h3>
+      <p>A small C or C++ program, made with Y2Linux's SDK.</p>
+      <ol>
+        <li><strong>Start</strong> with <code>y2app new "My App"</code> and see it in a window with <code>y2app sim my-app</code>.</li>
+        <li><strong>Publish the source</strong> on GitHub, GitLab or Codeberg, and send the form.</li>
+        <li><strong>It is built and tried</strong> by itself, and a person reads the code.</li>
+        <li><strong>It is built once more</strong> from that source, signed, and appears here and under Get Apps.</li>
+      </ol>
+      <p><a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md">App guide</a> · <a href="apps/submit.html">Submit an app</a></p>
+    </article>
+  </div>
+  <p class="note">The SDK gets more functions over time. An app that is finished goes on working; build it again to use what is new.</p>
+</section>
+
+<section class="feature make" id="make-skin">
   <div class="copy">
     <p class="eyebrow">For skin makers</p>
     <h2>A text file and a few pictures.</h2>
@@ -272,30 +346,6 @@
   </div>
 </section>
 
-<section class="feature flip" id="apps">
-  <div class="copy">
-    <p class="eyebrow">Apps · new</p>
-    <h2>More than a music player.</h2>
-    <p>Hold Back on Home, or in any app, and your apps are there. Turn the wheel, press Select, and the app opens; hold Back again and you are out of it. One program runs at a time, so music stops while an app is open. Your queue waits where you left it.</p>
-    <ul>
-      <li><strong>Locked in.</strong> An app sees only what it asked for: sound, the internet, reading your files, vibration. You read that before you install it.</li>
-      <li><strong>Get Apps</strong> on the player is the store. Every app in it is built from public source code that a person has read. The first two are Pinwork, a game about music boxes, and Cartridge, which plays your own Game Boy games.</li>
-      <li><strong>Make one yourself</strong> in C or C++. A small app works in a window on your computer after two commands, no player needed.</li>
-    </ul>
-    <div class="actions">
-      <a class="button" href="apps/submit.html">Make and submit an app</a>
-      <a class="button ghost" href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md">Read the app guide</a>
-      <a class="button ghost" href="apps/">The app store</a>
-    </div>
-  </div>
-  <div class="shots two">
-    <figure><img loading="lazy" src="img/apps.png" width="480" height="360" alt="The apps on a new player: Reborn, Get Apps and Manage"><figcaption>Hold Back: your apps</figcaption></figure>
-    <pre class="code" aria-label="From nothing to a working app"><code>y2app new <b>"My App"</b>
-y2app sim my-app
-y2app check my-app</code></pre>
-  </div>
-</section>
-
 <section class="news" id="new">
   <p class="eyebrow">What's new</p>
   <h2>The newest versions, in short.</h2>
@@ -309,7 +359,7 @@ y2app check my-app</code></pre>
 <section class="install" id="install">
   <p class="eyebrow">Install</p>
   <h2>On your Y2 in a few minutes.</h2>
-  <p class="lead">Reborn has no installer of its own: it comes with <a href="https://github.com/SchulzCode/Y2Linux">Y2Linux</a>, the system it runs on. Installing replaces the player's software. Your way back to the original software stays open.</p>
+  <p class="lead">Reborn has no installer of its own: it comes with <a href="#platform">Y2Linux</a>, the platform it runs on. Installing replaces the player's software. Your way back to the original software stays open.</p>
 
   <div class="ways">
     <article class="way">
@@ -361,6 +411,16 @@ y2app check my-app</code></pre>
   <details><summary>Which players does it run on?</summary><p>The Innioasis Y2 only.</p></details>
 </section>
 
+<section class="take-part" id="take-part">
+  <p class="eyebrow">Take part</p>
+  <h2>It gets better with every hand.</h2>
+  <div class="cards three">
+    <a class="card" href="#make"><h3>Make a skin or an app</h3><p>It stays yours, and everyone with a Y2 can have it.</p></a>
+    <a class="card" href="https://github.com/SchulzCode/Y2Linux/issues/new/choose"><h3>Report a problem, or suggest something for the SDK</h3><p>Say what happened, or what you would like to build.</p></a>
+    <a class="card" href="https://github.com/SchulzCode/Y2Linux/blob/main/CONTRIBUTING.md"><h3>Work on the code</h3><p>Y2Linux, the SDK or Reborn: agree on a change in an issue, then send one small pull request.</p></a>
+  </div>
+</section>
+
 <section class="open" id="open">
   <div class="pillar"><h3>Open source</h3><p>Reborn and Y2Linux are public on GitHub, down to the drivers written for this player. Read it, change it, build it yourself.</p></div>
   <div class="pillar"><h3>No account, no tracking</h3><p>The player goes online only for what you ask of it: radio, updates, the clock, Last.fm if you sign in, and an error report when you send one.</p></div>
@@ -371,7 +431,7 @@ y2app check my-app</code></pre>
 
 <footer>
   <p><a href="https://github.com/SchulzCode/Y2Reborn">Y2Reborn</a> and <a href="https://github.com/SchulzCode/Y2Linux">Y2Linux</a> on GitHub · Reborn is MIT licensed · Open Sans is under the SIL Open Font Licence.</p>
-  <p>Beta software: use at your own risk. Not affiliated with Innioasis, MediaTek, Last.fm, AutoEq or any maker whose product a skin resembles. Pictures come from Reborn's own drawing code with sample music; the two video pictures are captures from a player.</p>
+  <p>Beta software: use at your own risk. Not affiliated with Innioasis, MediaTek, Last.fm, AutoEq or any maker whose product a skin resembles. Pictures come from Reborn's own drawing code with sample music; the pictures of videos and apps are captures from a player.</p>
 </footer>
 
 <script src="site.js"></script>
