@@ -11,8 +11,11 @@ a person reads that source.
 
 ## What an app has to be
 
+- Something Reborn doesn't do already. **No music players:** playing the library is Reborn's own job, and an app ends when
+  it is left and can't use Bluetooth headphones.
 - Made with the SDK, in C or C++, and built by `y2app build` alone. A `Makefile` or a finished program in it is ignored or
-  refused; libraries you use go in as source.
+  refused; libraries you use go in as source. Libraries found on the player, such as its FFmpeg, are not part of the SDK
+  and can change with any update: an app may not load them.
 - `"api": 2`, `"role": "app"`, a `description`, and no `full_access`.
 - Source in a public repository on GitHub, GitLab or Codeberg, under one of the form's licences.
 - Only the permissions it needs. With `network`, the form says which servers it talks to and what it sends there.

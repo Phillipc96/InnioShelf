@@ -48,10 +48,11 @@ y2app sim my-app</code></pre>
 
   <h2>Get it ready</h2>
   <ul class="ticks">
+    <li>It does something Reborn doesn't do already. Music players are not accepted: playing your music is what Reborn is for.</li>
     <li>A <code>description</code> in <code>manifest.json</code> that says in a sentence what it does.</li>
     <li>An <code>icon.png</code>: square, 160 pixels wide is best, at most 256 KB.</li>
     <li>A <code>screenshots.txt</code> with at least one <code>shot</code>. The store takes the pictures of your app itself, <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md#9-pictures-without-a-window">with these steps</a>.</li>
-    <li>Libraries you use are there as source. Finished programs are refused, and a <code>Makefile</code> is not used.</li>
+    <li>Libraries you use are there as source. Don't load the ones on the player, such as its FFmpeg: they can change with any update. Finished programs are refused, and a <code>Makefile</code> is not used.</li>
     <li>Your own work, or work you may share: no copied logos, pictures or music, and no secret keys in the code.</li>
     <li>At most 8 MB packed, and no <code>full_access</code>.</li>
   </ul>
