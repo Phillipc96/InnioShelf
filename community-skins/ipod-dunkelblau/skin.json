@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "name": "iPod Dunkelblau",
+  "name": "Dunkelblau",
   "author": "BeniBasti57",
   "version": "1.3",
   "description": "Dark blue iPod classic theme with X11 fonts.",
@@ -1261,7 +1261,7 @@
         "y": 0,
         "w": 88,
         "h": 30,
-        "text": "iPod",
+        "text": "Reborn",
         "font": "title"
       }
     ],

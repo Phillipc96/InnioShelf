@@ -1,7 +1,7 @@
-y2reborn-skins/1 skins-2026-a 52b7602109e1359f084b1b050cf25dfed026517cc798107389a199612ce4cabe29e47ee80a17e40b3373db556993211dd5f8a398cbd0f013dbc0b56a4c76d504
+y2reborn-skins/1 skins-2026-a 297ee2c2f1a1fc72be048ac65a2bcbd974b9035789e42e82726c9c67db7f4cfc3c9abb329c6f07b5c4ee5ca16a9ddeabfc81972d1a796e4cb06d19f305310f0e
 {
  "schema": 1,
- "serial": 1798497735,
+ "serial": 1798546793,
  "skins": [
   {
    "id": "adwaita-blue",
@@ -469,6 +469,57 @@ y2reborn-skins/1 skins-2026-a 52b7602109e1359f084b1b050cf25dfed026517cc798107389
    ]
   },
   {
+   "id": "cassette-deck",
+   "revision": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "cassette-deck/1-skin-550f8099.tar.gz",
+   "sha256": "550f809922ca1d4b5e9ba288028a97845ee4728d09a5f9f6620ef7cde308a43b",
+   "size": 339918,
+   "unpacked": 600284,
+   "zip": "cassette-deck/1-skin-24f0ef40.zip",
+   "pictures": [
+    {
+     "path": "cassette-deck/1-now-playing-f7aa59c0.webp",
+     "sha256": "f7aa59c06ed44ec9f2061ef102de50f3ad80ab23dc8a3373ebb84cabc2c399fe",
+     "label": "Now Playing"
+    },
+    {
+     "path": "cassette-deck/1-home-8e3a7dee.webp",
+     "sha256": "8e3a7dee06b93ef551f059785e221b2cf5ab21c259590547731c81e0a6db5b87",
+     "label": "Home"
+    },
+    {
+     "path": "cassette-deck/1-songs-73a8c7e7.webp",
+     "sha256": "73a8c7e72b8f4600653016dcac17cfde212d237300834f952db060a351ceed79",
+     "label": "Songs"
+    },
+    {
+     "path": "cassette-deck/1-cover-flow-2e660a18.webp",
+     "sha256": "2e660a1836a7e05696c9989003bfaf7611f3a1d709e5b8deb261333736dc4f93",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "cassette-deck/1-settings-e7a44329.webp",
+     "sha256": "e7a44329035ac665aef1bbde482a1c79b20fe9a50ad4cc020eee62df4df080de",
+     "label": "Settings"
+    }
+   ],
+   "name": "Cassette Deck",
+   "author": "BorderPrimary and Claude",
+   "description": "Cassette deck: wood, VU meters, paper labels and mechanical keys.",
+   "version": "1.0",
+   "license": "CC-BY-4.0, fonts OFL-1.1",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#1B1917",
+    "#6EA0FF"
+   ]
+  },
+  {
    "id": "cde-motif",
    "revision": 1,
    "added": "2026-12-28",
@@ -881,6 +932,108 @@ y2reborn-skins/1 skins-2026-a 52b7602109e1359f084b1b050cf25dfed026517cc798107389
    "swatch": [
     "#0E2208",
     "#8EE032"
+   ]
+  },
+  {
+   "id": "ipod-dunkelblau",
+   "revision": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "ipod-dunkelblau/1-skin-32d4f607.tar.gz",
+   "sha256": "32d4f6070d7403a297bc7352aa3965c71d2b94ae82d6e95dced3e4724f490d2e",
+   "size": 63866,
+   "unpacked": 287283,
+   "zip": "ipod-dunkelblau/1-skin-e859b0e4.zip",
+   "pictures": [
+    {
+     "path": "ipod-dunkelblau/1-now-playing-7cc2b81b.webp",
+     "sha256": "7cc2b81bd9118dba464b20f492502533f49974f1e3e7ebc39d61a76eabcd3037",
+     "label": "Now Playing"
+    },
+    {
+     "path": "ipod-dunkelblau/1-home-19523bad.webp",
+     "sha256": "19523bad0a6eebcba77c8425999c78bf8b29c9ef39200cfa4699c8c4f3183543",
+     "label": "Home"
+    },
+    {
+     "path": "ipod-dunkelblau/1-songs-15a2a09e.webp",
+     "sha256": "15a2a09ed0c37103ee2ad49362657a766933ae799ecebfebb092ae3ee4347ef8",
+     "label": "Songs"
+    },
+    {
+     "path": "ipod-dunkelblau/1-cover-flow-5cb34d5e.webp",
+     "sha256": "5cb34d5e9112a7a70cc779fb2d78603a3e3eb6ddb3005c8d18305935a9309222",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "ipod-dunkelblau/1-settings-558208e4.webp",
+     "sha256": "558208e488c6f3dc5f8821572280325e308bcbf32d35804ecc073cc106ebba58",
+     "label": "Settings"
+    }
+   ],
+   "name": "Dunkelblau",
+   "author": "BeniBasti57",
+   "description": "Dark blue iPod classic theme with X11 fonts.",
+   "version": "1.3",
+   "license": "CC-BY-4.0, based on y2k (MIT), fonts X11",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#0A192F",
+    "#2563EB"
+   ]
+  },
+  {
+   "id": "ipod-retro",
+   "revision": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "ipod-retro/1-skin-23c4bc72.tar.gz",
+   "sha256": "23c4bc72feefe808494ac2d4ba332ad11cac78ebdcdda7b12e031bbedb35fd05",
+   "size": 25090,
+   "unpacked": 85281,
+   "zip": "ipod-retro/1-skin-212db2fc.zip",
+   "pictures": [
+    {
+     "path": "ipod-retro/1-now-playing-dbef9335.webp",
+     "sha256": "dbef9335f4831029717a76c01764b3d08805fc34a95e38024f4053bec4e49d49",
+     "label": "Now Playing"
+    },
+    {
+     "path": "ipod-retro/1-home-354aa0c3.webp",
+     "sha256": "354aa0c3e9ac2bed364da17361bbdd482acd17b0dfb2f198063f2076f65b037e",
+     "label": "Home"
+    },
+    {
+     "path": "ipod-retro/1-songs-efc47763.webp",
+     "sha256": "efc47763182057cae2de9204994d59b08ca716c5ff0cd7d7ca5d1af48d82fd20",
+     "label": "Songs"
+    },
+    {
+     "path": "ipod-retro/1-cover-flow-2987e90f.webp",
+     "sha256": "2987e90f12164611e55c50958c383312a62eab1878a296031f20c0d3d8e962b7",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "ipod-retro/1-settings-332eac20.webp",
+     "sha256": "332eac202250692c38d43676babb39ee8cfd5b4ace432965196b51cc8fe462ba",
+     "label": "Settings"
+    }
+   ],
+   "name": "Click Wheel Retro",
+   "author": "By Adyaan using Gemini",
+   "description": "Full-width 1st-4th Gen iPod look with full-screen sheet menu, no scrollbars, queue counter on top-left, ordered icons on top-right, larger album text, scaled full-height Now Playing layout, wider header title slot, and pill volume bar.",
+   "version": "1.14",
+   "license": "CC-BY-4.0, font public domain",
+   "needs": "",
+   "tags": [
+    "light"
+   ],
+   "swatch": [
+    "#C8CDC0",
+    "#232722"
    ]
   },
   {
