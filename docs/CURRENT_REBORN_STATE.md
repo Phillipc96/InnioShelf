@@ -1,6 +1,6 @@
 # Current Reborn state on the Y2
 
-## Apps, Skins and Settings redesign (for Beta 10; on the owner's player since 2026-12-29 as 9.3.86, not published)
+## Apps, Skins and Settings redesign (Beta 10)
 
 - **Drawer**: pages of eight (top row, bottom row, next page), the listener's order (`Settings::app_order`, Move), a
   menu on hold, updates marked, apps on a storage dimmed, Manage (`apps_page::manage`: Update All, Start Screen,
@@ -10,7 +10,7 @@
 - **Update All** (`runtime/app_store.rs`): one after another; an update that asks for more than was granted is left out
   and has its own row.
 - **Settings**: nine places (`pages::PLACES`) with a panel beside them (`views_places`); pages of at most five rows.
-  Skins and Home & Lists are places; Battery is part of Display & Battery. Keys and filters are unchanged.
+  The settings pages under them stand in the same two halves (`views_places::halves`). Skins and Home & Lists are places; Battery is part of Display & Battery. Keys and filters are unchanged.
 - **Skins**: a gallery with pictures (`views_store::gallery`, `Ui::skin_pictures`, `skin-pictures/`).
 
 ## Apps: drawer, store, opening and coming back (Beta 9.3.80; the drawer and Manage changed since, above)
