@@ -1,7 +1,6 @@
 # Reborn: the app drawer on its own, Skins up front, Settings with room
 
-<!-- knowledge-base-scope: planning -->
-> **Planning scope.** Owner request, 2026-12-29, approved the same day with every recommendation; section "As built" at the
+> **In releases since Beta 10.** Owner request, 2026-12-29, approved the same day with every recommendation; section "As built" at the
 > end says where the result differs. Read at Reborn `abeb5a44` (Beta 9.3.82), with today's screens drawn by `reborn-preview`. The pictures here
 > are mockups at the player's 480 × 360, not renders of real code.
 

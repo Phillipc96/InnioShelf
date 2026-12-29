@@ -1,4 +1,6 @@
-# Wi-Fi Share: plan
+# Wi-Fi Share
+
+In releases since Beta 9.3.27.
 
 Owner request 2026-11-12 (after Y2Linux #115: an iPhone cannot open the player over a cable): copy music onto
 the player over Wi-Fi, from any phone or computer, through a web page that works like a file browser for

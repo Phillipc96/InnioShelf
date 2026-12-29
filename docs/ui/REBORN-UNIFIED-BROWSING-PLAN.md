@@ -1,10 +1,10 @@
-# Reborn: one way to browse every kind of media (plan)
+# Reborn: one way to browse every kind of media
 
 Owner request, 2026-12-29: people complain that videos and podcasts can't be browsed the way music can (no
 folder view and so on). Make every kind of media look and behave the same, and collect what the open issues
 of both repositories say about UI and UX.
 
-**Approved by the owner on 2026-12-29**, all of it and before 1.0. What was built differently from the plan is in
+**In releases since Beta 10.** Approved by the owner on 2026-12-29. What was built differently from the plan is in
 [section 8](#8-as-built). The state described in section 2 was read at Reborn `42f5ba05` and Y2Linux `d947179e` (Beta 9.3.81);
 issues read on 2026-12-29 (46 open in Y2Reborn, 13 in Y2Linux). "Rendered" means drawn with
 `reborn-preview` from fixture data on the computer, not seen on a player.

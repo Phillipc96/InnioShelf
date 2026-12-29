@@ -1470,7 +1470,7 @@ fn storage(m: &AppModel) -> Page {
         );
     }
     // The SD card as a drive on a computer instead of a second Music Transfer storage
-    // (Y2Linux docs/planning/SD-DISK-MODE-PLAN.md); only on a platform that has it.
+    // (Y2Linux docs/design/sd-card-usb-drive.md); only on a platform that has it.
     if let Some(on) = s.sd_disk {
         page.rows
             .push(row("SD Card as a USB Stick", "sd_disk", "").with_kind(RowKind::Toggle(on)));

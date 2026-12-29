@@ -1,15 +1,10 @@
 # Boot progress and display hand-off
 
-<!-- knowledge-base-scope: source-contract -->
-> **Source contract, software-validated only.** Not flashed. The first boot of
-> a build containing it is the only way to measure splash-visible, first-frame
-> and fade times on the device.
-
 ## Ownership and boot order
 
 The early splash (Y2Linux `tools/graphics/reborn-splash.c`, started from the
 initramfs) owns the display from early boot until Reborn has rendered its
-**first complete UI frame**. Reborn starts **last** (`S90reborn`), after the
+**first complete UI frame**. Reborn starts **last** (`S90y2-session`), after the
 platform services, the system bus and, when the user has them enabled, the
 radios are up (`/usr/libexec/y2/boot-gate`, bounded to 45 s, never a fixed
 delay). So the first frame is a complete system: Wi-Fi, Bluetooth, audio and
@@ -127,5 +122,4 @@ cannot show on a lit panel.
 - Y2Linux `tests/test_reborn_splash.py` (milestone mapping, no regression,
   missing/failed milestones, pixel identity with Reborn, hand-off timing, idle
   without wake-ups) and `tests/test_platform_power_contract.py`.
-- Previews: `docs/ui/previews/boot/contact-sheet.png`, made by Y2Linux
-  `tools/graphics/boot-previews.py`.
+- The pictures and layouts in `docs/ui/previews/v3/` are the reference for those tests, drawn by `reborn-preview`.

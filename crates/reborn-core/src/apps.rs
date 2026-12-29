@@ -1,4 +1,4 @@
-//! Apps: other programs of the player (Y2Linux docs/planning/PROGRAMS-PLAN.md), which the platform
+//! Apps: other programs of the player (Y2Linux docs/design/programs.md), which the platform
 //! installs, opens and removes. One program is in front: Reborn ends when an app opens and starts
 //! again after it.
 

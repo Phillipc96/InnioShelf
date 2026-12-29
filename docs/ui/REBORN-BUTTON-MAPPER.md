@@ -1,10 +1,10 @@
-# Button Mapper: plan
+# Button Mapper
 
 Owner request 2026-11-13: a custom button mapper with an animated UI. Any button the Y2 has can be given any
 action Reborn has, in two stages (**screen on** and **screen off**). Presets, with **Reborn Default** (how the
 buttons work today) always there to go back to. Above all, nobody may lock themselves out of the player.
 
-Status: **phases 0-2 and most of 3 built (2026-11-13), owner test build; not published.** Assessed against
+In releases since Beta 9.3.29. Assessed against
 Beta 9.3.28. The owner left every decision in section 7 to the proposals ("do all as you think it is best").
 What was built differs from the first draft where section 8 says so.
 
