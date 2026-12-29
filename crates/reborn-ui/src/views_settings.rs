@@ -17,26 +17,16 @@ pub fn screen(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
     let focus = m.navigation.focus.min(page.rows.len().saturating_sub(1));
     match m.screen {
         Screen::Settings => crate::views_places::root(c, ui, m, tracks, &page, interactive),
-        Screen::Wifi => radio(c, ui, m, &page, focus, interactive, Radio::Wifi),
-        Screen::Bluetooth if m.navigation.filter == pages::BT_CODECS => {
-            group_page(c, ui, m, &page, focus, interactive, 38.)
+        _ if crate::views_places::in_halves(m, &page) => {
+            crate::views_places::halves(c, ui, m, &page, interactive)
         }
+        Screen::Wifi => radio(c, ui, m, &page, focus, interactive, Radio::Wifi),
         Screen::Bluetooth => radio(c, ui, m, &page, focus, interactive, Radio::Bluetooth),
-        Screen::Output => output(c, ui, &page, focus, interactive),
         Screen::Equalizer if m.navigation.filter.is_empty() => {
             equalizer(c, ui, m, &page, focus, interactive)
         }
         Screen::Equalizer => group_page(c, ui, m, &page, focus, interactive, 38.),
-        Screen::Crossfade | Screen::ScreenTimeout | Screen::HeadphoneLevel | Screen::DacFilter
-            if page.hero.is_none() =>
-        {
-            picker(c, ui, &page, focus, interactive)
-        }
         Screen::Theme => crate::views_store::screen(c, ui, m, &page, focus, interactive),
-        Screen::SettingsDisplay if m.navigation.filter == crate::BATTERY_SAVER => {
-            picker(c, ui, &page, focus, interactive)
-        }
-        Screen::SettingsDisplay => display(c, ui, m, &page, focus, interactive),
         Screen::Storage => {
             crate::views_storage::screen(c, ui, m, tracks, &page, focus, interactive)
         }
@@ -49,9 +39,6 @@ pub fn screen(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
         }
         Screen::SettingsLibrary if !ui.share.address.is_empty() => {
             share_code(c, ui, &page, focus, interactive)
-        }
-        Screen::Customize if m.navigation.filter == crate::fast_scrolling::FAST_SCROLLING => {
-            crate::fast_scrolling::draw(c, ui, m, &page, focus, interactive)
         }
         Screen::Customize if crate::buttons_page::face(m).is_some() => {
             crate::views_buttons::face(c, ui, m, &page, focus, interactive)
@@ -576,61 +563,6 @@ fn radio(
 
 // -------------------------------------------------------------- sound etc.
 
-/// The Output page: the outputs (current one checked), then the headphone
-/// jack's level and DAC filter. With many Bluetooth outputs the jack group
-/// does not fit under them: once the focus reaches it the outputs scroll
-/// away, as on Display.
-fn output(c: &mut Canvas, ui: &Ui, page: &Page, focus: usize, interactive: bool) {
-    let jack = page.rows.len().saturating_sub(2);
-    let fits = 38. + jack as f32 * 50. + 4. + 34. + 104. <= HEIGHT - 4.;
-    let top = if fits || focus < jack {
-        group(c, ui, &page.rows[..jack], 0, focus, interactive, 38.) + 10.
-    } else {
-        28.
-    };
-    if fits || focus >= jack {
-        components::section_label(c, 28., top + 14., "Headphone Jack");
-        let bottom = group(
-            c,
-            ui,
-            &page.rows[jack..],
-            jack,
-            focus,
-            interactive,
-            top + 28.,
-        );
-        // The line under the page where the jack group leaves room for it.
-        if bottom + hint_height(page) <= HEIGHT - 4. {
-            hint(c, page);
-        }
-    }
-}
-
-fn picker(c: &mut Canvas, ui: &Ui, page: &Page, focus: usize, interactive: bool) {
-    let accent = ui.accent();
-    let pitch = if page.rows.len() > 5 { 43. } else { 47. };
-    for (i, row) in page.rows.iter().enumerate() {
-        let y = 38. + i as f32 * pitch;
-        let selected = interactive && i == focus;
-        if selected {
-            components::focus_row(c, 10., y, WIDTH - 20., pitch - 4.);
-        }
-        let face = if selected { Face::S15 } else { Face::R15 };
-        c.text_mid(
-            26.,
-            y + (pitch - 4.) / 2.,
-            340.,
-            &row.label,
-            face,
-            color::TEXT,
-        );
-        if row.kind == RowKind::Check(true) {
-            components::check(c, WIDTH - 32., y + (pitch - 4.) / 2., accent);
-        }
-    }
-    hint(c, page);
-}
-
 fn equalizer(c: &mut Canvas, ui: &Ui, m: &AppModel, page: &Page, focus: usize, interactive: bool) {
     let accent = ui.accent();
     // Six rows (presets, Custom, Headphone Profile) above the curve card.
@@ -692,112 +624,6 @@ fn line(c: &mut Canvas, x0: f32, y0: f32, x1: f32, y1: f32, tint: u32) {
         let (x, y) = (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
         c.rect(x.round(), (y - 1.).round(), 2., 2.5, tint);
     }
-}
-
-fn display(c: &mut Canvas, ui: &Ui, m: &AppModel, page: &Page, focus: usize, interactive: bool) {
-    let mut cards = 0;
-    let mut y = 38.;
-    // The brightness card stays; the rows under it scroll as every list
-    // (8.37: the card vanished once the focus passed the rows under it).
-    if m.platform.brightness_available {
-        slider_card(
-            c,
-            ui,
-            y,
-            SliderCard {
-                label: "Brightness",
-                value: &format!("{}%", m.settings.brightness),
-                fraction: f32::from(m.settings.brightness) / 100.,
-                focused: interactive && focus == 0,
-                adjusting: ui.adjusting_brightness,
-            },
-        );
-        cards = 1;
-        y += 92.;
-    }
-    rows_under_cards(c, ui, m, page, focus, interactive, (cards, y));
-}
-
-/// A setting's card with a slider (Brightness, Fast Scrolling's two).
-pub(crate) struct SliderCard<'a> {
-    pub label: &'a str,
-    pub value: &'a str,
-    /// Where the knob stands, 0 to 1.
-    pub fraction: f32,
-    pub focused: bool,
-    /// The wheel moves it (Select on the card): the value and the bar take the accent.
-    pub adjusting: bool,
-}
-
-/// A slider card at `y`: its name and value above the bar.
-pub(crate) fn slider_card(c: &mut Canvas, ui: &Ui, y: f32, card: SliderCard) {
-    let SliderCard {
-        label,
-        value,
-        fraction,
-        focused,
-        adjusting,
-    } = card;
-    components::card(c, 10., y, WIDTH - 20., 78.);
-    if focused {
-        components::focus_row(c, 14., y + 4., WIDTH - 28., 70.);
-    }
-    c.text_mid(28., y + 24., 250., label, Face::S15, color::TEXT);
-    let (ink, bar) = if adjusting {
-        (ui.accent(), ui.accent())
-    } else {
-        (color::MUTED, color::TEXT)
-    };
-    c.text_mid_right(WIDTH - 28., y + 24., value, Face::R11, ink);
-    components::slider(c, 28., y + 54., WIDTH - 56., fraction, bar, true);
-}
-
-/// The rows of a page under its first `cards` rows, drawn as slider cards above `y`: they scroll
-/// as every list, with the line about the row in focus under them.
-pub(crate) fn rows_under_cards(
-    c: &mut Canvas,
-    ui: &Ui,
-    m: &AppModel,
-    page: &Page,
-    focus: usize,
-    interactive: bool,
-    (cards, y): (usize, f32),
-) {
-    let rows = page.rows.len().saturating_sub(cards);
-    if rows == 0 {
-        return;
-    }
-    let visible = (((HEIGHT - 8. - hint_height(page) - y) / 50.).floor() as usize).clamp(1, rows);
-    hint(c, page);
-    let start = ui.group_window(m, focus.saturating_sub(cards), visible, rows);
-    let rows_at = c.draw.len();
-    let from = cards + start;
-    group(
-        c,
-        ui,
-        &page.rows[from..from + visible],
-        from,
-        focus,
-        interactive,
-        y,
-    );
-    c.mark_moving(Moving::List {
-        start: rows_at,
-        end: c.draw.len(),
-        top: y,
-        bottom: y + visible as f32 * 50. + 4.,
-        row_h: 50.,
-        first: start,
-    });
-    components::scroll_rail(
-        c,
-        y + 4.,
-        visible as f32 * 50. - 4.,
-        start,
-        rows,
-        visible,
-        ui.accent(),
-    );
 }
 
 /// Where the update is: Download, Check, Install (the restart). Steps done

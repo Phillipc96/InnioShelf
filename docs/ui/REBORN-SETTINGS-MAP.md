@@ -25,7 +25,7 @@
    "Timing"); its value on the right says what it is now ("Normal", "2 buttons changed", not "On").
 5. **Use the matching control.** On/off: a switch. Two named choices: Select steps them, the value shows
    which. Three or more: a picker page with a check mark on the current choice. A level or a time: a picker
-   or a card with a slider.
+   or a slider in the panel.
 6. **Explain it.** Every settings row has an entry in `settings_help::HELP`: the line under its page
    (two lines at most, one on the root) and, where there is more to say, the longer text that holding Select
    on the row shows, with "Out of the box" and Restore Default for a setting with a default
@@ -70,13 +70,13 @@ Settings                     (beside the places: what stands on the one in focus
 │  └ Sorting                 Sort Albums · Artist's Albums › · Sort Genres · Ignore “The” and “A” · Audiobook Series
 ├ Music & Storage            Scan for Music · Storage › · Wi-Fi Share › · Last.fm ›
 │  └ Files Not Read          the files a scan could not read (under Scan for Music, only while there are any)
-├ Display & Battery          Brightness card · Screen Off After › · Battery Saver ›
+├ Display & Battery          Brightness · Screen Off After › · Battery Saver ›
 ├ Buttons & Wheel            Buttons › · Hold Time › · Scrolling › · Wheel Click · Haptics ›
 │  ├ Buttons                 Layout › · In Menus › · On Now Playing › · Screen Off › · Save/Discard
 │  │                         (or Delete This Layout) (each layer: the player drawn, a button's page,
 │  │                         its command picker)
 │  └ Scrolling               Letters › · Lists Wrap Around › · Smooth Scrolling
-│     └ Letters              Letters Start card · Letters Stay card · Letters in Album Views
+│     └ Letters              Letters Start · Letters Stay · Letters in Album Views
 └ System                     Software Update › · Date & Time › · Error Reports › · Reset & Maintenance › · About ›
    (This Player's Name on Bluetooth: typed on the keyboard, #217; shown only when the platform tells it)
    (Date & Time: Time Zone › first, then the date and the time)
@@ -87,6 +87,16 @@ Settings                     (beside the places: what stands on the one in focus
 the place in focus and how they are set (`pages::place`, the same rows the page itself shows, so the panel can't
 say something else), and what the place is for. Skins shows a picture of the skin in use. A skin that draws
 Settings itself shows each place's value in its row instead.
+
+The list has no scroll bar: with more rows below, the last one fades into the screen's edge, as on Home.
+
+**The pages under it** stand in the same two halves (`views_places::halves`, for the pages `in_halves` names): the
+settings with their values, switches or checks on the left; on the right the one in focus, large, with its slider
+(Brightness, Letters Start, Letters Stay), what it does, and how it came while it is set otherwise. A row that opens
+another page of settings shows what stands there (`pages::inside`), a choice says what it means. A new setting needs
+nothing for this but its entry in `settings_help::HELP`. Pages of another kind keep the whole width: Bluetooth's and
+Wi-Fi's devices, the equalizer, Balance, the buttons, Home Menu, Storage, Software Update, Date & Time, Last.fm,
+Error Reports and About.
 
 **Skins** (`Screen::Theme`, `views_store::gallery`) is drawn by Reborn in every skin's colours. The skin that was in
 use when it opened comes first after Get Skins and keeps that place while others are tried (`Ui::gallery_lead`).
@@ -129,8 +139,8 @@ with the wheel (`Screen::WhatsNew`). **Show What's New After Updates** (off by d
 start of a new version, on Home or Now Playing; anywhere else a toast says where they are.
 
 **Letters** (Fast Scrolling until Beta 10; Buttons & Wheel › Scrolling, Y2Reborn #256 and #171; `Screen::Customize` with "fast_scrolling",
-`crates/reborn-ui/src/fast_scrolling.rs`) has two slider cards drawn as the Brightness card
-(`views_settings::slider_card`): Select on a card lets the wheel move it and the setting follows at once, Select or
+`crates/reborn-ui/src/fast_scrolling.rs`) has two sliders drawn as Brightness's
+(`views_places::halves`): Select on one lets the wheel move it and the setting follows at once, Select or
 Back ends. **Letters Start** (Easiest, -5 … -1, Normal, +1 … +5, Hardest: thirteen levels) sets the spin the
 wheel driver needs before it suggests letters (`FastScroll::gate`, `InputManager::set_letter_gate`; Normal = six
 detents at a spin speed of 54 ms or less, the mean of the middle three of the last five gaps; levels from spins

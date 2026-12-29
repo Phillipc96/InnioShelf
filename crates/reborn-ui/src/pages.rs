@@ -253,16 +253,7 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         }
         Screen::Theme => theme(ui, m),
         // Sound > Playback: how one song leads to the next (Shuffle and Repeat are on Now Playing).
-        Screen::SettingsPlayback => Page::rows(vec![
-            row("Gapless Playback", "gapless", "")
-                .with_kind(RowKind::Toggle(m.settings.gapless_enabled)),
-            row(
-                "Crossfade",
-                "crossfade",
-                crate::crossfade_label(m.settings.crossfade_ms),
-            )
-            .with_kind(RowKind::Chevron),
-        ]),
+        Screen::SettingsPlayback => Page::rows(playback_rows(m)),
         Screen::SettingsLibrary => library::page(ui, m, tracks),
         Screen::SettingsDisplay if m.navigation.filter == crate::BATTERY_SAVER => battery_saver(m),
         Screen::SettingsDisplay => Page::rows(display_rows(m)),
@@ -441,6 +432,33 @@ pub(crate) fn place(ui: &Ui, m: &AppModel, tracks: &[Track], key: &str) -> Page 
         "display" => Page::rows(display_rows(m)),
         "update" => system_menu(ui, m),
         _ => Page::default(),
+    }
+}
+
+/// Sound > Playback's rows.
+fn playback_rows(m: &AppModel) -> Vec<Item> {
+    vec![
+        row("Gapless Playback", "gapless", "")
+            .with_kind(RowKind::Toggle(m.settings.gapless_enabled)),
+        row(
+            "Crossfade",
+            "crossfade",
+            crate::crossfade_label(m.settings.crossfade_ms),
+        )
+        .with_kind(RowKind::Chevron),
+    ]
+}
+
+/// What stands on the page of settings that the row `key` opens, for the panel beside the row;
+/// none for a row that is a setting itself, or opens a page of another kind.
+pub(crate) fn inside(ui: &Ui, m: &AppModel, key: &str) -> Vec<Item> {
+    match key {
+        "playback" => playback_rows(m),
+        "output_page" => output(ui, m).rows,
+        "customize:sorting" => crate::customize::rows(m, crate::customize::SORTING),
+        "customize:scrolling" => crate::customize::rows(m, crate::customize::SCROLLING),
+        crate::fast_scrolling::OPEN => crate::fast_scrolling::rows(m).rows,
+        _ => vec![],
     }
 }
 
@@ -717,7 +735,7 @@ fn screen_timeout(m: &AppModel) -> Page {
             .collect(),
     );
     page.status = Some(
-        if m.settings.screen_timeout_seconds == 0 {
+        if labels.get(m.navigation.focus).is_some_and(|(s, _)| *s == 0) {
             "Never keeps the screen on while music plays and drains the battery faster."
         } else {
             "The screen turns off after this long without a button press."
@@ -739,7 +757,12 @@ fn battery_saver(m: &AppModel) -> Page {
             .collect(),
     );
     page.status = Some(
-        match m.settings.battery_saver {
+        // What the choice in focus means.
+        match reborn_core::BatterySaver::ALL
+            .get(m.navigation.focus)
+            .copied()
+            .unwrap_or(m.settings.battery_saver)
+        {
             reborn_core::BatterySaver::Off => "The screen and animations stay as you set them.",
             reborn_core::BatterySaver::Automatic => {
                 "Turns on by itself at 15 % on the battery: a dimmer screen, off after 15 s."

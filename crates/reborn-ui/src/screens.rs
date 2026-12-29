@@ -125,16 +125,15 @@ fn native_screen(
         | Screen::Storage
         | Screen::LastFm
         | Screen::ErrorReports
+        | Screen::SettingsLibrary
+        | Screen::SettingsPlayback
+        | Screen::Maintenance
         | Screen::Update => views_settings::screen(c, ui, m, tracks, interactive),
         Screen::Playlists | Screen::Playlist => {
             crate::views_playlists::screen(c, ui, m, tracks, has_art, interactive)
         }
         Screen::Radio | Screen::RadioStations | Screen::RadioCategories | Screen::RadioInfo => {
             crate::views_radio::screen(c, ui, m, tracks, interactive)
-        }
-        // Wi-Fi Share's address and code: a page with a QR code, like the Last.fm sign-in.
-        Screen::SettingsLibrary if !ui.share.address.is_empty() => {
-            views_settings::screen(c, ui, m, tracks, interactive)
         }
         Screen::SettingsSystem if crate::apps_page::is_page(&m.navigation.filter) => {
             crate::views_apps::screen(c, ui, m, interactive)

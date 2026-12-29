@@ -1231,6 +1231,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     case!("20j-scrolling", at(Screen::Customize, "scrolling"));
     case!("20k-sorting", at(Screen::Customize, "sorting"));
+    case!("20l-playback", at(Screen::SettingsPlayback, ""));
+    case!("20m-maintenance", at(Screen::Maintenance, ""));
+    case!(
+        "20n-battery-saver",
+        at(Screen::SettingsDisplay, "battery_saver")
+    );
+    case!("20o-changed", at(Screen::SettingsAudio, ""), |_, m| {
+        m.settings.replay_gain = reborn_core::ReplayGainMode::Track;
+        m.navigation.focus = 1;
+    });
+    case!(
+        "20p-sound-playback",
+        at(Screen::SettingsAudio, ""),
+        |_, m| {
+            m.navigation.focus = 3;
+        }
+    );
+    case!("20q-brightness", at(Screen::SettingsDisplay, ""), |_, m| {
+        m.platform.brightness_available = true;
+    });
     case!(
         "21-bluetooth-pairing",
         at(Screen::Bluetooth, ""),

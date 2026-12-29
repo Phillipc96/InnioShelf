@@ -456,6 +456,11 @@ pub(crate) fn hint(key: &str) -> Option<&'static str> {
     find(key).map(|h| h.hint)
 }
 
+/// The longer text about the row `key`, where there is one.
+pub(crate) fn longer(key: &str) -> Option<&'static str> {
+    find(key).map(|h| h.more).filter(|more| !more.is_empty())
+}
+
 /// What holding Select on the row `key` explains: the longer text, or the hint when that says it
 /// all, and the setting's default (`None` for rows that are no setting of their own).
 /// The Install ID row's key on Error Reports (selecting it asks for a new ID).
@@ -482,7 +487,7 @@ pub(crate) fn more(key: &str) -> Option<String> {
 }
 
 /// How the setting behind `key` came, in words.
-fn default_label(key: &str) -> Option<String> {
+pub(crate) fn default_label(key: &str) -> Option<String> {
     let d = &Settings::default();
     let on_off = |on: bool| if on { "On" } else { "Off" }.to_owned();
     Some(match key {
