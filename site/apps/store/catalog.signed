@@ -1,7 +1,7 @@
-y2reborn-apps/1 apps-2026-a 6454d76cd8015e314c780749c7116d8f9a23983e14419ced64eb04be3f9fb148b081b1cc70f964e590df5392cc06e67223aba09d2f5e055cabda12c06874060a
+y2reborn-apps/1 apps-2026-a 2bc7ba2a8f2cfd5efbb893e040b197aba84f613b72e8cc2fed66da3589bc9a137e681326fae310274218cc51bb9a0fccda8d7d253fb77ecd02d0dc916442260c
 {
  "schema": 1,
- "serial": 1798551488,
+ "serial": 1798570441,
  "apps": [
   {
    "id": "cartridge",
@@ -29,6 +29,30 @@ y2reborn-apps/1 apps-2026-a 6454d76cd8015e314c780749c7116d8f9a23983e14419ced64eb
    ],
    "repository": "https://github.com/SchulzCode/Y2Reborn",
    "commit": ""
+  },
+  {
+   "id": "frike-snake",
+   "revision": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "frike-snake/1-app-6fe74609.tar.gz",
+   "sha256": "6fe74609b3b7158fc78db11f1cafbed2553427cd8f2e8b18d094459b30a41f8e",
+   "size": 87829,
+   "unpacked": 164456,
+   "zip": "frike-snake/1-app-85c9f0ce.zip",
+   "pictures": [
+    "frike-snake/1-01-title-c76917bc.webp",
+    "frike-snake/1-02-play-7f992b73.webp"
+   ],
+   "name": "Snake",
+   "author": "frike",
+   "description": "Eat fruit, wrap around the edges and steer through six gardens. Game by A.Smalko.",
+   "version": "1.1",
+   "license": "MIT",
+   "api": 2,
+   "permissions": [],
+   "repository": "https://github.com/frike/y2-apps",
+   "commit": "9329a38832eeacdff2a4ceaae8b760aff8b45a7f"
   },
   {
    "id": "pinwork",
