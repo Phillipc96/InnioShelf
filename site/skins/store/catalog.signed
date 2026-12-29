@@ -1,7 +1,7 @@
-y2reborn-skins/1 skins-2026-a 8fc1030151c08723fa4b0d3aebb64deee45e739fdca9c2ecf0e4c7eb5ba946d477ef837aa57a5251a1c89d2f9f860b5548ef20945153d67cddc719ab73eee505
+y2reborn-skins/1 skins-2026-a 5f7b0848883b6a78d02a881d644f79f421beff9c7a6e391f2210f3718a9480a2a829c30d66751e5340a3faf4d860dc6d652398bf25a58286102f562ffb20850f
 {
  "schema": 1,
- "serial": 1798552057,
+ "serial": 1798552662,
  "skins": [
   {
    "id": "adwaita-blue",
@@ -211,38 +211,38 @@ y2reborn-skins/1 skins-2026-a 8fc1030151c08723fa4b0d3aebb64deee45e739fdca9c2ecf0
   },
   {
    "id": "breeze-plasma-dark",
-   "revision": 1,
+   "revision": 2,
    "added": "2026-12-28",
-   "updated": "2026-12-28",
-   "package": "breeze-plasma-dark/1-skin-963d6933.tar.gz",
-   "sha256": "963d69337887dbe8ddf0837754f081943fadfc1ae1ccb4db48bb6ff39e35f0cb",
-   "size": 397087,
-   "unpacked": 828750,
-   "zip": "breeze-plasma-dark/1-skin-30f9a677.zip",
+   "updated": "2026-12-29",
+   "package": "breeze-plasma-dark/2-skin-b549214b.tar.gz",
+   "sha256": "b549214b0e0cd923d2a7983cfaa3e03e9169e274e9e6e4bef06f688a3a3e5655",
+   "size": 398061,
+   "unpacked": 842313,
+   "zip": "breeze-plasma-dark/2-skin-635b899c.zip",
    "pictures": [
     {
-     "path": "breeze-plasma-dark/1-now-playing-8d7d0f3b.webp",
-     "sha256": "8d7d0f3b66fd3d80c3f61ebabfa633fdfff74fa94c3c7323f76e3d87082520bf",
+     "path": "breeze-plasma-dark/2-now-playing-b97ab376.webp",
+     "sha256": "b97ab3764563fee1b16dce6d7722706d19455e252c9933f3969e179ec637631c",
      "label": "Now Playing"
     },
     {
-     "path": "breeze-plasma-dark/1-home-64322c8e.webp",
-     "sha256": "64322c8e6c143444afff1c01e8610a8caa03ef10d58991c483fddb3cfe9e4c67",
+     "path": "breeze-plasma-dark/2-home-b8bdda27.webp",
+     "sha256": "b8bdda27a2b8885690c8260515bb6bed60aaf996e2453d887f60a76eceee80dc",
      "label": "Home"
     },
     {
-     "path": "breeze-plasma-dark/1-songs-cd58771a.webp",
-     "sha256": "cd58771a8b0d12b541dc6f45fd1175d8953fb1a32b278a20ae00be30bd3aad1d",
+     "path": "breeze-plasma-dark/2-songs-b9415aac.webp",
+     "sha256": "b9415aac78b46527cd872d8f4831d42a6f85358f84d129653f2b03d85bf2f33d",
      "label": "Songs"
     },
     {
-     "path": "breeze-plasma-dark/1-cover-flow-d49a5790.webp",
-     "sha256": "d49a5790e617c3b3b208890e03cf001a4c818a4d602acc689988292610454bf8",
+     "path": "breeze-plasma-dark/2-cover-flow-009554ad.webp",
+     "sha256": "009554adf9e10fe81daf50b1d1b4f2e5bc55560028c5fa04e9adb329a9bb93c6",
      "label": "Cover Flow"
     },
     {
-     "path": "breeze-plasma-dark/1-settings-69c59cbe.webp",
-     "sha256": "69c59cbeccca822bae910852dedd7b650cbb7f2ae33d1a271444a478e323fcf5",
+     "path": "breeze-plasma-dark/2-settings-57099c88.webp",
+     "sha256": "57099c88ae93f7b79c651fb554247ed6fee117e9ff88f7d7ac62328a7400f7ac",
      "label": "Settings"
     }
    ],
