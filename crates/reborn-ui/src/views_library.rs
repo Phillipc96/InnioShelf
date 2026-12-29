@@ -49,7 +49,7 @@ pub fn home(
         );
         let sub = format!(
             "{}  ·  {} / {}",
-            crate::names_or_unknown(&t.artist),
+            crate::track_by(t),
             components::time(m.position_ms),
             components::time(t.duration_ms)
         );

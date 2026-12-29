@@ -322,7 +322,11 @@ pub(crate) fn apply(ui: &crate::Ui, m: &AppModel, c: &mut Canvas) {
             off,
         } = *mark
         {
-            for q in &mut c.draw[start..end] {
+            // Those of a row outside the list stay hidden: they stood over the title.
+            for q in c.draw[start..end]
+                .iter_mut()
+                .filter(|q| q.color & 0xFF != 0)
+            {
                 let mid = q.y + q.h / 2.;
                 let covered = pill.is_some_and(|(top, bottom)| mid > top && mid < bottom);
                 q.color = if covered { on } else { off };

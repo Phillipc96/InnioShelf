@@ -366,7 +366,11 @@ fn a_film_without_tags_is_named_by_its_file_and_folder() {
     film.path = "/int/Videos/Summer/Trip vol. 2.mp4".into();
     assert_eq!(crate::track_title(&film), "Trip vol. 2");
     assert_eq!(crate::track_by(&film), "Summer");
+    film.title = film.filename.clone(); // As the scan stores it.
+    assert_eq!(crate::track_title(&film), "Trip vol. 2");
     film.codec = "mp3".into();
     assert_eq!(crate::track_title(&film), "Trip vol. 2.mp4");
     assert_eq!(crate::track_by(&film), "Unknown");
+    film.podcast = true;
+    assert_eq!(crate::track_by(&film), "Summer", "an episode's show");
 }

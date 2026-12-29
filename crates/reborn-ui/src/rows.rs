@@ -682,16 +682,20 @@ impl Ui {
     }
 }
 
-/// Now Playing's hold menu for a book (Previous/Next Chapter: Y2Linux #103).
+/// Now Playing's hold menu for a book (Previous/Next Chapter: Y2Linux #103). One of a single
+/// piece, as most episodes are, has no chapters to go to.
 fn playing_book_rows(m: &AppModel, book: &reborn_core::books::Listening) -> Vec<Item> {
-    vec![
-        Item::new("Chapters", "book_chapters"),
-        Item::new("Previous Chapter", "book_chapter_previous"),
-        Item::new("Next Chapter", "book_chapter_next"),
-        Item::new("Speed", "book_speed").with_secondary(format!("{}×", speed_label(book.speed))),
-        Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, true)),
-        Item::new("Up Next", "show_queue"),
-    ]
+    let mut rows = Vec::new();
+    if book.chapters.len() > 1 {
+        rows.push(Item::new("Chapters", "book_chapters"));
+        rows.push(Item::new("Previous Chapter", "book_chapter_previous"));
+        rows.push(Item::new("Next Chapter", "book_chapter_next"));
+    }
+    let speed = format!("{}×", speed_label(book.speed));
+    rows.push(Item::new("Speed", "book_speed").with_secondary(speed));
+    rows.push(Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, true)));
+    rows.push(Item::new("Up Next", "show_queue"));
+    rows
 }
 
 /// Now Playing's hold menu for a film: no Shuffle (films play in their folder's order), Lyrics,
