@@ -57,7 +57,7 @@ const GENRES: [&str; 10] = [
 const PODCAST_FOLDERS: [&str; 2] = ["podcasts", "podcast"];
 const PODCAST_GENRES: [&str; 2] = ["podcast", "podcasts"];
 
-fn is_m4b(path: &Path) -> bool {
+pub(crate) fn is_m4b(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("m4b"))
 }

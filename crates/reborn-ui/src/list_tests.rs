@@ -311,3 +311,39 @@ fn a_books_chapters_can_be_hidden() {
         Effect::SetBookChapters(key, true)
     );
 }
+
+#[test]
+fn a_page_emptied_by_a_delete_goes_back() {
+    let ui = Ui::default();
+    let mut m = model(Screen::Artist, "artist:Ann");
+    Ui::go(&mut m, Screen::Album, "album:Ann; Cleo\u{1f}First");
+    let mut tracks = m.library.tracks.clone();
+    ui.leave_empty_page(&mut m, &tracks);
+    assert_eq!(m.screen, Screen::Album, "its song is still there");
+    tracks.remove(0);
+    ui.invalidate_catalog();
+    m.navigation.history[0].screen = Screen::Artists;
+    m.navigation.history[0].filter.clear();
+    ui.leave_empty_page(&mut m, &tracks);
+    assert_eq!(m.screen, Screen::Artists);
+}
+
+#[test]
+fn back_stops_at_save_while_button_changes_are_not_saved() {
+    let mut ui = Ui::default();
+    let mut m = model(Screen::Settings, "");
+    Ui::go(&mut m, Screen::Customize, crate::buttons_page::BUTTONS);
+    let mut layout = m.settings.buttons.layout();
+    layout.set(
+        reborn_core::buttons::Layer::NowPlaying,
+        reborn_core::buttons::Control::Select,
+        reborn_core::buttons::Gesture::Press,
+        Some(reborn_core::buttons::Command::Scrub),
+    );
+    ui.buttons.draft = Some(layout);
+    ui.model_action(&mut m, Action::Back);
+    assert_eq!(m.screen, Screen::Customize);
+    assert_eq!(rows(&ui, &m)[m.navigation.focus].key, "btn_save");
+    ui.model_action(&mut m, Action::Back);
+    assert_eq!(m.screen, Screen::Settings, "never shut in");
+}

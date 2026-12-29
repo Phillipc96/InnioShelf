@@ -176,6 +176,20 @@ pub fn albums(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
             c.text_center(x, y + face.mid_offset(), &line, face, fade(colour, shown));
         }
     }
+    // Selecting: whether the album in the middle is one of those chosen, on its corner.
+    if let Some(on) = ui
+        .row_at(m, tracks, focus)
+        .and_then(|row| ui.selection_mark(m, &row.key))
+    {
+        let half = flow::SIZE / 2.;
+        components::select_mark(
+            c,
+            x + half - 18.,
+            flow::CENTRE_Y - half + 18.,
+            on,
+            ui.accent(),
+        );
+    }
     // Once the row rests, ask for the centre cover at full resolution.
     if let Some((at, t)) = ui
         .row_at(m, tracks, focus)

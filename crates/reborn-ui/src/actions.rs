@@ -203,6 +203,9 @@ impl Ui {
                     self.open_library_search(m, tracks);
                     return Effect::None;
                 }
+                if self.stops_at_save(m) {
+                    return Effect::None;
+                }
                 Self::back(m);
                 return Effect::None;
             }

@@ -236,7 +236,7 @@ impl Ui {
         let song = |index: usize| {
             let t = &m.queue[index];
             let mut item = Item::new(track_title(t), Self::entry_key(m, index))
-                .with_secondary(crate::names_or_unknown(&t.artist));
+                .with_secondary(crate::track_by(t));
             item.art = self.library_index(tracks, t);
             item
         };
@@ -247,7 +247,7 @@ impl Ui {
             Row::History(lib) => {
                 let t = &tracks[lib];
                 let mut item = Item::new(track_title(t), format!("hist:{lib}"))
-                    .with_secondary(crate::names_or_unknown(&t.artist));
+                    .with_secondary(crate::track_by(t));
                 item.art = Some(lib);
                 item
             }
@@ -824,7 +824,7 @@ impl Ui {
         };
         Some((
             track_title(song).to_owned(),
-            crate::names_or_unknown(&song.artist).into_owned(),
+            crate::track_by(song).into_owned(),
         ))
     }
 

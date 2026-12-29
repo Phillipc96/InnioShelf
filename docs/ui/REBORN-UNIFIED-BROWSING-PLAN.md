@@ -235,3 +235,7 @@ presses; and features that exist aren't found (film resume, video folders on bot
   a Sorting page; Play and Shuffle All can be left out. A book with chapters inside its files can hide them.
 - **Left out:** the full release date (R#255) needs a new column in the library and every file's tags read again, so
   it waits for a change that rereads them anyway. L#190 needs the reporter's skin.
+- **Found on the player:** Podcasts on Home opened nothing (every place on Home is opened by a test now); an `.m4b`
+  that keeps its cover as a picture track stood among the films; a film without tags showed its file's ending and
+  "Unknown"; an album emptied by a delete said to copy music. Scrub Track (L#208) works, but a button change is lost
+  when Back is pressed before Save Changes, which is below the rows in view: Back stops there first.

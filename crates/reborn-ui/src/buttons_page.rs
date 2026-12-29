@@ -314,6 +314,25 @@ impl Ui {
         self.buttons.draft = (draft != m.settings.buttons.layout()).then_some(draft);
     }
 
+    /// Back on Buttons with changes not saved: it goes to Save Changes first, which is below the
+    /// rows in view; from there Back leaves (Y2Linux #208: the change was thought to do nothing).
+    pub(crate) fn stops_at_save(&mut self, m: &mut AppModel) -> bool {
+        let here = m.screen == Screen::Customize
+            && m.navigation.filter == BUTTONS
+            && m.navigation.modal.is_none();
+        if !here || self.buttons.draft.is_none() {
+            return false;
+        }
+        let rows = self.main_page(m).0;
+        let save = rows.iter().position(|r| r.key == "btn_save");
+        let Some(save) = save.filter(|&save| m.navigation.focus < save) else {
+            return false;
+        };
+        m.navigation.focus = save;
+        self.flash("Your changes aren't saved yet");
+        true
+    }
+
     /// Save: the check, the walk through the menus, then the new layout on trial.
     fn save_buttons(&mut self, m: &mut AppModel) -> Effect {
         let Some(draft) = self.buttons.draft.clone() else {

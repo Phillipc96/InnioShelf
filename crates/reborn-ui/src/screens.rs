@@ -744,7 +744,7 @@ pub(crate) fn context_song(ui: &Ui, m: &AppModel, tracks: &[Track]) -> (Option<S
     match song {
         Some(t) => (
             Some(crate::track_title(t).to_owned()),
-            crate::names_or_unknown(&t.artist).into_owned(),
+            crate::track_by(t).into_owned(),
         ),
         None => (None, String::new()),
     }
