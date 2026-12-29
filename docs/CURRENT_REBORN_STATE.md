@@ -1,6 +1,6 @@
 # Current Reborn state on the Y2
 
-## Apps, Skins and Settings redesign (for Beta 10; not on a player yet)
+## Apps, Skins and Settings redesign (for Beta 10; on the owner's player since 2026-12-29 as 9.3.86, not published)
 
 - **Drawer**: pages of eight (top row, bottom row, next page), the listener's order (`Settings::app_order`, Move), a
   menu on hold, updates marked, apps on a storage dimmed, Manage (`apps_page::manage`: Update All, Start Screen,
