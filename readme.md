@@ -22,12 +22,14 @@ skins. Written in Rust, it decodes with FFmpeg, draws with OpenGL ES on the Y2's
   grid; covers from the album folder (`cover.jpg`, `folder.jpg`, …) or from the file.
 - Fast scrolling: turn the wheel quickly and long lists move several rows at a time; spin it and they jump letter
   by letter.
-- **Search** with results while you type, across artists, albums, songs and playlists, with See All per section.
+- **Search** with results while you type, across artists, albums, songs, playlists, podcasts and videos, with See All per section.
 - **Up Next**: Play Next and Add to Queue for songs, albums, artists, genres and folders; move or remove songs; the
   songs you heard before stay in the list.
+- **Videos and podcasts** browse like music: Continue, folders, and how much is left on every row.
+- **Delete…** removes a song, film, episode or book from the player, after asking.
 - **Playlists** (`.m3u`/`.m3u8`) made and changed on the player or copied from a computer, and Favorites with a
   heart. Changes are written back into the playlist file.
-- **Wi-Fi Share**: copy music without a cable. Settings → Library → Wi-Fi Share shows a QR code; a phone (an
+- **Wi-Fi Share**: copy music without a cable. Settings → Music & Storage → Wi-Fi Share shows a QR code; a phone (an
   iPhone too), tablet or computer on the same Wi-Fi then has a file browser for Internal Storage and the SD card
   in its browser ([guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/WIFI-SHARE.md)).
 
@@ -54,14 +56,15 @@ skins. Written in Rust, it decodes with FFmpeg, draws with OpenGL ES on the Y2's
   Cassette, Neon Night, Lowercase, Bunny Bow, Pixel Quest, Gilded Grove, Luna XP and five Mini colours), and more from the community in
   **Get Skins** on the player or in the [gallery](https://schulzcode.github.io/Y2Reborn/skins/). Copying a folder into `Skins`
   works too ([how to make one](docs/skins.md), [how the store works](docs/SKIN-STORE.md)).
-- Settings in eight places that say what they hold, a line under every page that explains the setting in focus,
-  and a longer explanation with Restore Default when you hold the centre button on it.
+- **Settings in two halves**: the settings on the left, and beside them how the one in focus is set and what it does;
+  holding the centre button on it offers Restore Default. **Skins** is a place of its own, with a picture of every look.
 - Cover Flow on or off, how albums are sorted, lists that wrap around, a wheel click, haptic ticks, and Buttons:
   give any button, hold or turn of the wheel any command, in the menus, on Now Playing and with the screen off,
   saved as layouts with Reborn Default always there to go back to.
-- **Apps**: other programs beside Reborn. Hold **Back** on Home or in an app for all of them in two rows; **Get Apps** is the
-  [app store](https://schulzcode.github.io/Y2Reborn/apps/), new and still empty. An app gets only what it asked for, and
-  music stops while one is open ([guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/APPS.md)).
+- **Apps**: other programs beside Reborn. Hold **Back** on Home or in an app for the drawer with all of them; **Get Apps** is the
+  [app store](https://schulzcode.github.io/Y2Reborn/apps/), with the game Pinwork and the Game Boy emulator Cartridge as
+  its first two. An app gets only what it asked for, and music stops while one is open
+  ([guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/APPS.md)).
   **[Make one and submit it](https://schulzcode.github.io/Y2Reborn/apps/submit.html)**.
 - A status bar with the clock, Wi-Fi, Bluetooth, a computer connection and the battery, and short messages when
   something happens.
@@ -77,8 +80,13 @@ skins. Written in Rust, it decodes with FFmpeg, draws with OpenGL ES on the Y2's
 </p>
 
 <p align="center">
-  <img src="docs/images/reborn-settings.png" alt="Settings, the sound output page and a software update downloading" width="100%">
-  <br><em>Settings, where the sound goes, and an update over Wi-Fi</em>
+  <img src="docs/images/reborn-settings.png" alt="Settings with its panel, the Sound page and the Skins gallery" width="100%">
+  <br><em>Settings, Sound and the Skins gallery</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/reborn-apps.png" alt="The app drawer, Get Apps and the game Pinwork" width="100%">
+  <br><em>The app drawer, Get Apps and Pinwork</em>
 </p>
 
 <p align="center">
@@ -86,7 +94,7 @@ skins. Written in Rust, it decodes with FFmpeg, draws with OpenGL ES on the Y2's
   <br><em>Now Playing in eight of the twenty-two skins</em>
 </p>
 
-*The pictures come from Reborn's own drawing code with sample music (`reborn-preview`, 1.0 Beta 9.2.13).*
+*The pictures come from Reborn's own drawing code with sample music (`reborn-preview`); the apps are from the player (1.0 Beta 10).*
 
 What is known not to work yet is listed in Y2Linux's
 [known issues](https://github.com/SchulzCode/Y2Linux/blob/main/readme.md#known-issues) and in
