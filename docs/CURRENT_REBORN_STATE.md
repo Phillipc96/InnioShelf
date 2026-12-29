@@ -9,7 +9,7 @@ number. This page is rewritten at every release. Older versions: [changelog](htt
 | Area | State |
 | --- | --- |
 | Library | Music from Internal Storage and the SD card, quick scan at every start, up to 120,000 songs. Artists, albums, songs, genres, folders, search, playlists, Favorites, Recently Added, Recently Played, Most Played |
-| Playback | FLAC, ALAC, MP3, AAC, Opus, Vorbis, WAV, AIFF, APE, WavPack through FFmpeg 9.0.2. Gapless, crossfade, Up Next, sleep timer, lyrics |
+| Playback | FLAC, ALAC, MP3, AAC, Opus, Vorbis, WAV, AIFF, APE, WavPack through FFmpeg 9.0.3. Gapless, crossfade, Up Next, sleep timer, lyrics |
 | Sound | Equalizer and headphone profile for each output, ReplayGain, balance, three headphone levels, safe-volume warning. Output is 16-bit at 44.1 kHz |
 | Shelves | Videos, audiobooks and podcasts from storage, each with a start page, folders and places ([how](ui/REBORN-UNIFIED-BROWSING-PLAN.md)) |
 | Radio | Internet radio, FM on units that receive it |

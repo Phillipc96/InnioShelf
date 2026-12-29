@@ -1,9 +1,9 @@
 # Audio: one path through FFmpeg
 
-FFmpeg 9.0.2 decodes, filters and resamples; the [live volume](live-volume.md) is applied after it.
+FFmpeg 9.0.3 decodes, filters and resamples; the [live volume](live-volume.md) is applied after it.
 
 Reborn has one media path. `reborn-media` opens the local file with FFmpeg
-9.0.2 `libavformat` and `libavcodec`, converts decoder output once to stereo
+9.0.3 `libavformat` and `libavcodec`, converts decoder output once to stereo
 `AV_SAMPLE_FMT_FLTP`, runs an optional `libavfilter` graph, and uses
 `libswresample` for the final sink rate and sample format. Rust owns only the
 opaque context, cancellation, bounded scheduling and diagnostics. The only
