@@ -1,7 +1,7 @@
-y2reborn-skins/1 skins-2026-a 297ee2c2f1a1fc72be048ac65a2bcbd974b9035789e42e82726c9c67db7f4cfc3c9abb329c6f07b5c4ee5ca16a9ddeabfc81972d1a796e4cb06d19f305310f0e
+y2reborn-skins/1 skins-2026-a 8fc1030151c08723fa4b0d3aebb64deee45e739fdca9c2ecf0e4c7eb5ba946d477ef837aa57a5251a1c89d2f9f860b5548ef20945153d67cddc719ab73eee505
 {
  "schema": 1,
- "serial": 1798546793,
+ "serial": 1798552057,
  "skins": [
   {
    "id": "adwaita-blue",
@@ -932,6 +932,108 @@ y2reborn-skins/1 skins-2026-a 297ee2c2f1a1fc72be048ac65a2bcbd974b9035789e42e8272
    "swatch": [
     "#0E2208",
     "#8EE032"
+   ]
+  },
+  {
+   "id": "ipod-classic",
+   "revision": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "ipod-classic/1-skin-08d7ed64.tar.gz",
+   "sha256": "08d7ed648b23c5fd6149f5203f8803dea7100387b3d774d51663e701c0cc2359",
+   "size": 170421,
+   "unpacked": 389706,
+   "zip": "ipod-classic/1-skin-3d85a56a.zip",
+   "pictures": [
+    {
+     "path": "ipod-classic/1-now-playing-4f150f32.webp",
+     "sha256": "4f150f329c3327d1ff652bccf655a2607573f27200a69563da33ecc09e0abba1",
+     "label": "Now Playing"
+    },
+    {
+     "path": "ipod-classic/1-home-0da4724b.webp",
+     "sha256": "0da4724bd988853489a1d0ba3be055b1becfc82c833fd52fb2f6455f595b1c04",
+     "label": "Home"
+    },
+    {
+     "path": "ipod-classic/1-songs-3a195655.webp",
+     "sha256": "3a1956557354dec5efda102f355e97379b1501db790529521e4e037b0b686f2c",
+     "label": "Songs"
+    },
+    {
+     "path": "ipod-classic/1-cover-flow-e40b9772.webp",
+     "sha256": "e40b97722aa892e0a3e0b8c2059090ae94bf418eba69cde1dc11605532e0489b",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "ipod-classic/1-settings-678c7a68.webp",
+     "sha256": "678c7a6818e28b17158d7ec1fbab7f85d0b7a32a37a0087f1c84ebd66ad55d05",
+     "label": "Settings"
+    }
+   ],
+   "name": "Click Wheel Classic",
+   "author": "Reborn, Monty Anderson (y2k)",
+   "description": "Silver title bars, crisp Now Playing text, blue selections and split-screen artwork in the spirit of the classic click-wheel players.",
+   "version": "2.4",
+   "license": "CC-BY-4.0, based on y2k (MIT), font OFL-1.1",
+   "needs": "",
+   "tags": [
+    "light"
+   ],
+   "swatch": [
+    "#FFFFFF",
+    "#2A7BE4"
+   ]
+  },
+  {
+   "id": "ipod-classic-dark",
+   "revision": 1,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "ipod-classic-dark/1-skin-eb97cbbb.tar.gz",
+   "sha256": "eb97cbbbe5dcc605b89078aed7ccf0f4c1c373f7745cc78a0761a71b60b049f9",
+   "size": 170296,
+   "unpacked": 390447,
+   "zip": "ipod-classic-dark/1-skin-8b0e23b3.zip",
+   "pictures": [
+    {
+     "path": "ipod-classic-dark/1-now-playing-f809507d.webp",
+     "sha256": "f809507da7721a74aa07ff4ca3cc8945e199e720756de0091b8679a37613dc0e",
+     "label": "Now Playing"
+    },
+    {
+     "path": "ipod-classic-dark/1-home-a54010f2.webp",
+     "sha256": "a54010f2da0142af1083e2beddb3f73ced1af915dfa1dcb796c677437e6e2622",
+     "label": "Home"
+    },
+    {
+     "path": "ipod-classic-dark/1-songs-94327144.webp",
+     "sha256": "9432714418754dcd4bd7188f2353b2800c39453b9c6e4c048174c49a5b48f4be",
+     "label": "Songs"
+    },
+    {
+     "path": "ipod-classic-dark/1-cover-flow-41d6d662.webp",
+     "sha256": "41d6d66264c71915e9e6a1956bb10454dc3bc683127cf65f39416db53a9dbe10",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "ipod-classic-dark/1-settings-3e1b2458.webp",
+     "sha256": "3e1b2458a3f8a2f898cb2204ecb98dda47eb83cbb1c3eedd81b4a8cb00dc90b0",
+     "label": "Settings"
+    }
+   ],
+   "name": "Click Wheel Classic Dark",
+   "author": "Reborn, Monty Anderson (y2k)",
+   "description": "Pure #000000 OLED surfaces, graphite gradient title bars, crisp Now Playing text, blue selections and split-screen artwork.",
+   "version": "2.4",
+   "license": "CC-BY-4.0, based on y2k (MIT), font OFL-1.1",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#000000",
+    "#4B9BFF"
    ]
   },
   {
