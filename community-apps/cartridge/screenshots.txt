@@ -1,0 +1,8 @@
+wait 500
+shot 1-your-games
+select
+wait 300
+select
+wait 300
+shot 2-buttons
+end

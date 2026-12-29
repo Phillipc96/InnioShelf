@@ -1,28 +1,55 @@
-y2reborn-apps/1 apps-2026-a fb1fd36d2240d7026774624028fea51338f4c712a2ab90f3b15e8f85b0fecc1395f9ed4f40345568e87115ece69028c765c6c6f8cac5eaf539ecc10834cea803
+y2reborn-apps/1 apps-2026-a 6454d76cd8015e314c780749c7116d8f9a23983e14419ced64eb04be3f9fb148b081b1cc70f964e590df5392cc06e67223aba09d2f5e055cabda12c06874060a
 {
  "schema": 1,
- "serial": 1798549076,
+ "serial": 1798551488,
  "apps": [
   {
-   "id": "pinwork",
+   "id": "cartridge",
    "revision": 1,
    "added": "2026-12-29",
    "updated": "2026-12-29",
-   "package": "pinwork/1-app-bf20a145.tar.gz",
-   "sha256": "bf20a145c2be5481483be0e5e269412210721db2e8f9831c2dc534af953e4089",
-   "size": 91405,
-   "unpacked": 352621,
-   "zip": "pinwork/1-app-74ac4268.zip",
+   "package": "cartridge/1-app-ea2e8291.tar.gz",
+   "sha256": "ea2e829136f23360b9f96132394ee128bb3d6ad5fc9708ae7911702817d3575a",
+   "size": 227331,
+   "unpacked": 615559,
+   "zip": "cartridge/1-app-90aed5d6.zip",
    "pictures": [
-    "pinwork/1-1-bench-27bb2894.webp",
-    "pinwork/1-2-repaired-81b91ce3.webp",
-    "pinwork/1-3-humming-42350ccd.webp",
-    "pinwork/1-4-shelf-6fc81863.webp"
+    "cartridge/1-1-your-games-39a26da5.webp",
+    "cartridge/1-2-buttons-9465ecad.webp"
+   ],
+   "name": "Cartridge",
+   "author": "SchulzCode",
+   "description": "Plays your own Game Boy and Game Boy Color games from the SD card or Internal Storage. Comes without games.",
+   "version": "1",
+   "license": "GPL-2.0-only",
+   "api": 2,
+   "permissions": [
+    "files",
+    "sound"
+   ],
+   "repository": "https://github.com/SchulzCode/Y2Reborn",
+   "commit": ""
+  },
+  {
+   "id": "pinwork",
+   "revision": 2,
+   "added": "2026-12-29",
+   "updated": "2026-12-29",
+   "package": "pinwork/2-app-b6b2c315.tar.gz",
+   "sha256": "b6b2c315e774c54cfc03c85c970fc0667d852961e99b5d2e1675548f54bcd19b",
+   "size": 91481,
+   "unpacked": 352621,
+   "zip": "pinwork/2-app-4c149891.zip",
+   "pictures": [
+    "pinwork/2-1-bench-7e077746.webp",
+    "pinwork/2-2-repaired-36b8fddd.webp",
+    "pinwork/2-3-humming-0d818482.webp",
+    "pinwork/2-4-shelf-6fc81863.webp"
    ],
    "name": "Pinwork",
    "author": "SchulzCode",
    "description": "Repair music boxes: turn the rings with the wheel until the voices of the tune fit together again.",
-   "version": "1",
+   "version": "2",
    "license": "MIT",
    "api": 2,
    "permissions": [
