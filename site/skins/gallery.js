@@ -55,9 +55,9 @@ function detail(skin) {
         make('h2', { id: 'detail-name' }, skin.name),
         make('p', {}, skin.description),
         make('dl', {}, ...facts.flatMap(([name, value]) => [make('dt', {}, name), make('dd', {}, value)])),
-        make('p', { className: 'note' }, `On the player: Get Skins → ${skin.name}.`),
-        make('a', { className: 'button', href: STORE + skin.zip, download: `${skin.id}.zip` }, 'Download the zip'),
-        make('p', { className: 'note' }, 'Unpack it and copy the folder into Skins on the player.'))));
+        make('p', { className: 'note' }, `Settings → Skins → Get Skins → ${skin.name}`),
+        make('a', { className: 'button', href: STORE + skin.zip, download: `${skin.id}.zip` }, 'Download ZIP'),
+        make('p', { className: 'note' }, 'Extract the ZIP and copy the folder into Skins on your Y2.'))));
   if (!box.open) box.showModal();
 }
 
@@ -71,7 +71,7 @@ function card(skin, index) {
 function draw() {
   const shown = choose(state.skins, state);
   $('gallery').replaceChildren(...shown.map((skin, index) => card(skin, index)));
-  $('count').textContent = shown.length ? `${shown.length} ${shown.length === 1 ? 'skin' : 'skins'}` : 'No skin fits this search.';
+  $('count').textContent = shown.length ? `${shown.length} ${shown.length === 1 ? 'skin' : 'skins'}` : 'No matching skins. Try another name or filter.';
 }
 
 function filters() {
