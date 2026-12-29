@@ -78,11 +78,11 @@ pub(crate) fn home_rows(s: &Settings, shelves: Shelves) -> Vec<Item> {
 }
 
 /// Customize > Home Menu: every place Home can show, in Home's order, each switched on or off; hold
-/// Select to move one (Y2Reborn #53). Audiobooks, Videos and Apps say when Home leaves them out for an
+/// Select to move one (Y2Reborn #53). Audiobooks, Podcasts and Videos say when Home leaves them out for an
 /// empty shelf, so a switch that is on does not look broken (Y2Reborn #195).
 fn home_menu(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     let carried = ui.home_moving.map(|c| c.to);
-    let shelves = ui.home_shelves(m, tracks);
+    let shelves = ui.home_shelves(tracks);
     let rows = ui
         .home_menu_places(m)
         .into_iter()
@@ -103,7 +103,6 @@ fn home_menu(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
                 "audiobooks" if !shelves.books => "No books yet",
                 "podcasts" if !shelves.podcasts => "No podcasts yet",
                 "videos" if !shelves.videos => "No videos yet",
-                "apps" if !shelves.apps => "No apps yet",
                 _ => "",
             };
             row(label, &row_key, note).with_kind(RowKind::Toggle(on))
@@ -220,7 +219,7 @@ pub fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
 
 fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     match m.screen {
-        Screen::Home => Page::rows(home_rows(&m.settings, ui.home_shelves(m, tracks))),
+        Screen::Home => Page::rows(home_rows(&m.settings, ui.home_shelves(tracks))),
         Screen::Music => Page::rows(music(ui, m, tracks)),
         Screen::HomeMenu => home_menu(ui, m, tracks),
         Screen::NowPlaying if m.current().is_none() => Page::hero(
@@ -232,7 +231,7 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         Screen::TrackInfo => track_info(m, tracks),
         Screen::Settings => settings(ui, m, tracks),
         Screen::Wifi => radio_firmware(m, "Wi-Fi").unwrap_or_else(|| wifi(ui)),
-        Screen::Radio => radio::radio_menu(ui, m.navigation.filter == crate::RADIO_INTERNET),
+        Screen::Radio => radio::radio_menu(ui, m, m.navigation.filter == crate::RADIO_INTERNET),
         Screen::RadioStations => radio::radio_stations(ui),
         Screen::RadioCategories => radio::radio_categories(ui),
         Screen::RadioInfo => radio::radio_info(ui),
@@ -266,31 +265,7 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         ]),
         Screen::SettingsLibrary => library::page(ui, m, tracks),
         Screen::SettingsDisplay if m.navigation.filter == crate::BATTERY_SAVER => battery_saver(m),
-        Screen::SettingsDisplay => {
-            let mut rows = vec![];
-            if m.platform.brightness_available {
-                rows.push(row(
-                    "Brightness",
-                    "brightness",
-                    format!("{}%", m.settings.brightness),
-                ));
-            }
-            rows.push(
-                row(
-                    "Screen Off After",
-                    "screen_timeout",
-                    crate::timeout_label(m.settings.screen_timeout_seconds),
-                )
-                .with_kind(RowKind::Chevron),
-            );
-            // Settings v2: the look lives with the screen (Skin was a place of its own).
-            rows.push(row("Skin", "theme", skin_name(ui)).with_kind(RowKind::Chevron));
-            rows.push(
-                row("Smooth Scrolling", "smooth_scrolling", "")
-                    .with_kind(RowKind::Toggle(m.settings.smooth_scrolling)),
-            );
-            Page::rows(rows)
-        }
+        Screen::SettingsDisplay => Page::rows(display_rows(m)),
         Screen::Customize => crate::customize::page(ui, m),
         Screen::TimeZone => Page::rows(crate::time_zone::rows(ui, m)),
         Screen::DateTime => {
@@ -408,6 +383,19 @@ fn skin_name(ui: &Ui) -> &str {
 /// docs/ui/REBORN-SETTINGS-MAP.md): the radios, the sound, the screen and its look, the buttons
 /// and the wheel, your music (Library), the battery and the player itself (System). A new
 /// setting goes where its question is: find the place first, then add the setting.
+/// The places of Settings, in order.
+pub(crate) const PLACES: [&str; 9] = [
+    "bluetooth",
+    "wifi",
+    "audio",
+    "theme",
+    "customize:browsing",
+    "library",
+    "display",
+    "customize",
+    "update",
+];
+
 fn settings(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     let eq = if m.settings.eq_enabled || m.settings.eq_profile_on {
         eq_summary(m)
@@ -415,32 +403,66 @@ fn settings(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         "Equalizer off".to_owned()
     };
     let songs = ui.library_counts(m, tracks)[2];
+    let songs = crate::components::count(songs, "song", "songs");
     let update = match update_summary(m) {
         summary if summary.is_empty() || summary == "Up to date" => {
             short_version(reborn_core::VERSION)
         }
         summary => summary,
     };
+    let place = |label, key, value: String| row(label, key, value).with_kind(RowKind::Chevron);
     Page::rows(vec![
-        row("Bluetooth", "bluetooth", ui.bluetooth_summary()).with_kind(RowKind::Chevron),
-        row("Wi-Fi", "wifi", ui.wifi_summary()).with_kind(RowKind::Chevron),
-        row("Sound", "audio", eq).with_kind(RowKind::Chevron),
-        row("Display & Skin", "display", skin_name(ui)).with_kind(RowKind::Chevron),
-        row(
+        place("Bluetooth", "bluetooth", ui.bluetooth_summary()),
+        place("Wi-Fi", "wifi", ui.wifi_summary()),
+        place("Sound", "audio", eq),
+        place("Skins", "theme", skin_name(ui).into()),
+        place("Home & Lists", "customize:browsing", home_summary(m)),
+        place("Music & Storage", "library", songs),
+        place("Display & Battery", "display", battery_summary(m)),
+        place(
             "Buttons & Wheel",
             "customize",
             m.settings.buttons.active_name(),
-        )
-        .with_kind(RowKind::Chevron),
-        row(
-            "Library",
-            "library",
-            crate::components::count(songs, "song", "songs"),
-        )
-        .with_kind(RowKind::Chevron),
-        row("Battery", "battery", battery_summary(m)).with_kind(RowKind::Chevron),
-        row("System", "update", update).with_kind(RowKind::Chevron),
+        ),
+        place("System", "update", update),
     ])
+}
+
+/// What stands on a place of Settings, shown beside its name before it is opened. Only for the
+/// first page itself, whose navigation has no filter.
+pub(crate) fn place(ui: &Ui, m: &AppModel, tracks: &[Track], key: &str) -> Page {
+    match key {
+        "bluetooth" => radio_firmware(m, "Bluetooth").unwrap_or_else(|| bluetooth(ui, m)),
+        "wifi" => radio_firmware(m, "Wi-Fi").unwrap_or_else(|| wifi(ui)),
+        "audio" => sound(ui, m),
+        "customize:browsing" => Page::rows(crate::customize::rows(m, crate::customize::BROWSING)),
+        "customize" => Page::rows(crate::customize::rows(m, "")),
+        "library" => library::page(ui, m, tracks),
+        "display" => Page::rows(display_rows(m)),
+        "update" => system_menu(ui, m),
+        _ => Page::default(),
+    }
+}
+
+/// Settings > Display & Battery: the screen, and making the battery last.
+fn display_rows(m: &AppModel) -> Vec<Item> {
+    let mut rows = vec![];
+    if m.platform.brightness_available {
+        let level = format!("{}%", m.settings.brightness);
+        rows.push(row("Brightness", "brightness", level));
+    }
+    let off = crate::timeout_label(m.settings.screen_timeout_seconds);
+    rows.push(row("Screen Off After", "screen_timeout", off).with_kind(RowKind::Chevron));
+    rows.push(row("Battery Saver", "battery_saver", saver_summary(m)).with_kind(RowKind::Chevron));
+    rows
+}
+
+/// Automatic says when it has turned the saver on.
+fn saver_summary(m: &AppModel) -> &'static str {
+    match m.settings.battery_saver {
+        reborn_core::BatterySaver::Automatic if m.battery_saver_active() => "On now",
+        choice => choice.label(),
+    }
 }
 
 /// Settings > Last.fm: sign-in (a QR code while it runs), the account's
@@ -734,14 +756,15 @@ fn battery_saver(m: &AppModel) -> Page {
 /// The skin picker: Reborn's own look first, then every installed skin.
 fn theme(ui: &Ui, m: &AppModel) -> Page {
     let light = crate::theme::REBORN_LIGHT;
-    let mut rows = vec![
-        row("Reborn", "theme_set:", "").with_kind(RowKind::Check(m.settings.theme.is_empty())),
-        row("Reborn Light", &format!("theme_set:{light}"), "")
-            .with_kind(RowKind::Check(m.settings.theme == light)),
-        row("Get Skins", crate::skin_store::STORE, "").with_kind(RowKind::Chevron),
+    let chosen = &m.settings.theme;
+    let look = |name: &str, id: &str, detail: String| {
+        row(name, &format!("theme_set:{id}"), detail).with_kind(RowKind::Check(chosen == id))
+    };
+    let mut looks = vec![
+        look("Reborn", "", String::new()),
+        look("Reborn Light", light, String::new()),
     ];
     for skin in &ui.themes {
-        // A skin's swatch says more than its author; only a problem is told.
         // A skin that can't be used stays selectable: Select shows the whole reason (#161).
         let detail = skin
             .problem
@@ -751,25 +774,20 @@ fn theme(ui: &Ui, m: &AppModel) -> Page {
             .or_else(|| {
                 let held = ui.store.held_back.as_deref() == Some(&*skin.id);
                 held.then(|| "Kept Reborn from starting · Select to try again".to_owned())
-            })
-            .unwrap_or_default();
-        rows.push(
-            row(&skin.name, &format!("theme_set:{}", skin.id), detail)
-                .with_kind(RowKind::Check(m.settings.theme == skin.id)),
-        );
+            });
+        looks.push(look(&skin.name, &skin.id, detail.unwrap_or_default()));
     }
-    let mut page = Page::rows(rows);
-    let chosen = &m.settings.theme;
+    // The skin that was in use when the page opened comes first and stays there while others are
+    // tried, so the wheel never moves under the listener.
+    let first = format!("theme_set:{}", ui.gallery_lead.as_ref().unwrap_or(chosen));
+    looks.sort_by_key(|look| look.key != first);
+    let mut rows = vec![row("Get Skins", crate::skin_store::STORE, "").with_kind(RowKind::Chevron)];
+    rows.extend(looks);
     let missing =
         !chosen.is_empty() && chosen != light && !ui.themes.iter().any(|t| t.id == *chosen);
-    page.status = Some(
-        if missing {
-            "The skin you chose isn't on the player. Look for it under Get Skins."
-        } else {
-            "Hold Select on a skin for more. Skins copied into the Skins folder show here too."
-        }
-        .into(),
-    );
+    let mut page = Page::rows(rows);
+    page.status = missing
+        .then(|| "The skin you chose isn't on the player. Look for it under Get Skins.".into());
     page
 }
 
@@ -974,6 +992,10 @@ fn bluetooth(ui: &Ui, m: &AppModel) -> Page {
             )
             .with_kind(RowKind::Chevron),
         );
+    }
+    // What cars, phones and headphones call this player (#217).
+    if let Some(name) = &b.name {
+        rows.push(row("This Player's Name", "device_name", name));
     }
     let quality = m.platform.snapshot.bluetooth_quality;
     let mut page = Page::rows(rows);
@@ -1194,11 +1216,7 @@ fn battery(m: &AppModel) -> Page {
         ),
         None => page,
     };
-    // Automatic says when it has turned the saver on.
-    let saver = match m.settings.battery_saver {
-        reborn_core::BatterySaver::Automatic if m.battery_saver_active() => "On now",
-        choice => choice.label(),
-    };
+    let saver = saver_summary(m);
     page.fact(
         "Status",
         match b.charging {
@@ -1536,11 +1554,6 @@ fn system_menu(ui: &Ui, m: &AppModel) -> Page {
     let mut rows =
         vec![row("Software Update", "software_update", update_summary(m))
             .with_kind(RowKind::Chevron)];
-    // The player's Bluetooth name (#217), when the platform tells it: Settings v2 took it out of
-    // About, where nobody looked for it.
-    if let Some(name) = &ui.bluetooth.name {
-        rows.push(row("Name", "device_name", name));
-    }
     // #53: a player without Wi-Fi keeps the time set here; the time zone is on its page.
     rows.push(
         row("Date & Time", "date_time", crate::date_time::summary(ui, m))

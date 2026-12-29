@@ -1,12 +1,12 @@
 //! The skin picker and the skin store's pages (`skin_store`).
 use crate::{
     canvas::{Canvas, Icon},
-    components,
+    components, motion,
     pages::Page,
     screens::wrap_lines,
     skin_store::{self, ABOUT, PICTURES},
     text::{self, Face},
-    theme::{color, HEIGHT, WIDTH},
+    theme::{color, fade, HEIGHT, WIDTH},
     views_settings::{group_page, group_rows, hint},
     Item, RowKind, Ui,
 };
@@ -29,11 +29,122 @@ pub(crate) fn screen(
         pictures(c, ui, page, id, focus);
     } else if let Some(id) = filter.strip_prefix(ABOUT).filter(|_| !page.rows.is_empty()) {
         about(c, ui, m, page, id, focus, interactive);
+    } else if filter.is_empty() {
+        gallery(c, ui, page, focus);
     } else if page.hero.is_some() {
         group_page(c, ui, m, page, focus, interactive, 38.);
     } else {
         themes(c, ui, m, page, focus, interactive);
     }
+}
+
+/// The picture in the middle of the gallery; the ones beside it are smaller.
+const LARGE: [f32; 2] = [280., 210.];
+const SMALL: f32 = 0.62;
+const MIDDLE: f32 = 146.;
+const ASIDE: f32 = 186.;
+
+/// Skins: each look as a picture, turned through with the wheel.
+fn gallery(c: &mut Canvas, ui: &Ui, page: &Page, focus: usize) {
+    let at = ui.ease("skins", None, focus as f32, motion::CALM, 0.002);
+    let near = at.round().max(0.) as usize;
+    let last = page.rows.len().saturating_sub(1);
+    // From the outside in: the one in the middle lies over its neighbours.
+    let mut shown: Vec<usize> = (near.saturating_sub(2)..=(near + 2).min(last)).collect();
+    shown.sort_by(|a, b| {
+        let far = |i: usize| (i as f32 - at).abs();
+        far(*b).total_cmp(&far(*a))
+    });
+    for index in shown {
+        let aside = index as f32 - at;
+        let part = aside.abs().min(1.);
+        let size = 1. - (1. - SMALL) * part;
+        let (w, h) = (LARGE[0] * size, LARGE[1] * size);
+        let x = WIDTH / 2. + aside * ASIDE - w / 2.;
+        let y = MIDDLE - h / 2.;
+        look(c, ui, &page.rows[index], [x, y, w, h], index == focus);
+        c.rect(x, y, w, h, fade(color::BG, 0.55 * part));
+    }
+    let Some(row) = page.rows.get(focus) else {
+        return;
+    };
+    let name = text::fit(Face::S20, &row.label, 400.);
+    c.text_mid_center(WIDTH / 2., 274., &name, Face::S20, color::TEXT);
+    let (line, ink) = if row.key == skin_store::STORE {
+        (store_line(ui), color::MUTED)
+    } else if !row.secondary.is_empty() {
+        (row.secondary.clone(), color::DANGER)
+    } else if row.kind == RowKind::Check(true) {
+        ("In use".to_owned(), ui.accent())
+    } else {
+        let id = row.key.trim_start_matches("theme_set:");
+        let author = skin_store::author(ui, id);
+        let by = (!author.is_empty()).then(|| format!("by {author}"));
+        (by.unwrap_or_default(), color::MUTED)
+    };
+    c.text_mid_center(WIDTH / 2., 298., &line, Face::R13, ink);
+    let hint = page.status.clone().unwrap_or_else(|| {
+        let own = ["theme_set:", "theme_set:reborn-light", skin_store::STORE];
+        let keys = match row.key.as_str() {
+            key if key == skin_store::STORE => "Select to look",
+            key if own.contains(&key) => "Select to use it",
+            _ => "Select to use it · Hold Select for more",
+        };
+        format!("{keys} · {} of {}", focus + 1, page.rows.len())
+    });
+    let hint = text::fit(Face::R11, &hint, WIDTH - 40.);
+    c.text_mid_center(WIDTH / 2., 338., &hint, Face::R11, color::DIM);
+}
+
+fn store_line(ui: &Ui) -> String {
+    match ui.store.skins.len() {
+        0 => "More skins, over Wi-Fi".to_owned(),
+        n => components::count(n, "skin in the store", "skins in the store"),
+    }
+}
+
+/// One look of the gallery.
+fn look(c: &mut Canvas, ui: &Ui, row: &Item, place: [f32; 4], centre: bool) {
+    let [x, y, w, h] = place;
+    match row.key.strip_prefix("theme_set:") {
+        Some(id) if centre => skin_picture(c, ui, id, place),
+        Some(id) => small_picture(c, ui, id, place),
+        None => {
+            c.rect(x, y, w, h, color::SHEET);
+            c.icon(Icon::Download, x + w / 2., y + h / 2., h * 0.3, ui.accent());
+        }
+    }
+    c.rrect_outline(x, y, w, h, 2., 1., color::GLASS_STRONG);
+    if let Some(quad) = c.draw.last_mut() {
+        quad.focus_target = centre;
+    }
+}
+
+/// A skin on the player as it looks: its large picture, until that is there the small one.
+pub(crate) fn skin_picture(c: &mut Canvas, ui: &Ui, id: &str, place: [f32; 4]) {
+    let ready = ui.store.picture.as_ref();
+    match ready.filter(|(skin, _)| skin == id) {
+        Some((_, index)) => picture(c, ui, id, *index, place),
+        None => small_picture(c, ui, id, place),
+    }
+}
+
+/// The small picture that came with Reborn, or the skin's colours.
+fn small_picture(c: &mut Canvas, ui: &Ui, id: &str, place: [f32; 4]) {
+    let [x, y, w, h] = place;
+    if let Some(file) = ui.skin_pictures.get(id).and_then(|file| file.to_str()) {
+        let key = reborn_core::logo_key(file);
+        if ui.thumb_resident(key) {
+            // Its square was squeezed out of a whole screen: here it gets its shape back.
+            c.draw.push(Quad {
+                tex: Tex::Thumb(key),
+                ..Quad::rect(x, y, w, h, color::TEXT)
+            });
+            return;
+        }
+        ui.want_icon(key, file);
+    }
+    picture(c, ui, id, usize::MAX - 1, place);
 }
 
 const THEME_H: f32 = 50.;

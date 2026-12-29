@@ -1202,10 +1202,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     // Settings
     case!("20-settings", at(Screen::Settings, ""));
-    // Settings v2: eight places and the line under them, the last one in view.
+    // Nine places, and beside them what stands on the one in focus.
     case!("20b-settings-last", at(Screen::Settings, ""), |_, m| {
+        m.navigation.focus = 8;
+    });
+    case!("20c-settings-skins", at(Screen::Settings, ""), |ui, m| {
+        ui.store = store();
+        m.navigation.focus = 3;
+    });
+    case!("20d-settings-sound", at(Screen::Settings, ""), |_, m| {
+        m.navigation.focus = 2;
+    });
+    case!("20e-settings-lists", at(Screen::Settings, ""), |_, m| {
+        m.navigation.focus = 4;
+    });
+    case!("20f-settings-music", at(Screen::Settings, ""), |_, m| {
+        m.navigation.focus = 5;
+    });
+    case!("20g-settings-display", at(Screen::Settings, ""), |_, m| {
+        m.platform.brightness_available = true;
+        m.navigation.focus = 6;
+    });
+    case!("20h-settings-buttons", at(Screen::Settings, ""), |_, m| {
         m.navigation.focus = 7;
     });
+    case!("20i-settings-wifi", at(Screen::Settings, ""), |_, m| {
+        m.navigation.focus = 1;
+    });
+    case!("20j-scrolling", at(Screen::Customize, "scrolling"));
+    case!("20k-sorting", at(Screen::Customize, "sorting"));
     case!(
         "21-bluetooth-pairing",
         at(Screen::Bluetooth, ""),
@@ -2268,7 +2293,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
     };
     for (name, filter) in [
-        ("46b-apps", "apps"),
+        ("46b-apps-manage", "apps"),
+        ("46k-apps-rejected", "apps:rejected"),
         ("46c-app-installed", "apps:id:hello"),
         ("46d-app-to-install", "apps:from:/media/sd/Apps/chess"),
         ("46e-app-remove", "apps:remove:hello"),
@@ -2277,7 +2303,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             m.platform.snapshot.apps = apps();
         });
     }
-    case!("46f-apps-none", at(Screen::SettingsSystem, "apps"));
     // The drawer with more than fits, at its start, further on, and an app opening from it.
     let many = || {
         let names = [
@@ -2325,6 +2350,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         );
     }
+    case!(
+        "46l-drawer-menu",
+        at(Screen::SettingsSystem, "apps:drawer"),
+        move |ui, m| {
+            m.platform.snapshot.apps = many();
+            m.navigation.focus = 1;
+            ui.action(m, &[], reborn_core::Action::ContextMenu);
+        }
+    );
+    case!(
+        "46m-drawer-mixed",
+        at(Screen::SettingsSystem, "apps:drawer"),
+        move |_, m| {
+            m.platform.snapshot.apps = apps();
+            m.navigation.focus = 2;
+        }
+    );
     let app_store = || {
         let app = |id: &str, name: &str, author: &str, permissions: &[_]| StoreApp {
             id: id.into(),
@@ -2560,9 +2602,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         case!("52-theme-picker", at(Screen::Theme, ""), move |ui, m| {
             ui.themes = themes.clone();
             m.navigation.focus = 1;
-            m.settings.theme = themes.first().map(|t| t.id.clone()).unwrap_or_default();
+            m.settings.theme = "neon".into();
         });
     }
+    case!("52h-skins-other", at(Screen::Theme, ""), |ui, m| {
+        ui.store = store();
+        m.navigation.focus = 9;
+    });
+    case!("52i-skins-first", at(Screen::Theme, ""), |ui, m| {
+        ui.store = store();
+        m.navigation.focus = 0;
+    });
     // The skin store, with the published list (docs/SKIN-STORE.md).
     case!("52b-store", at(Screen::Theme, "skins:store"), |ui, m| {
         ui.store = store();
@@ -2820,12 +2870,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let mut manifest = vec![];
+    // The skins' own pictures, for `render_previews.py`: the small ones by their thumbnail.
+    let pictures = reborn_ui::skin_pictures::small(Path::new("skin-pictures"));
+    let small: std::collections::BTreeMap<u64, PathBuf> = pictures
+        .values()
+        .map(|file| (reborn_core::logo_key(&file.to_string_lossy()), file.clone()))
+        .collect();
+    fs::write(output.join("pictures.json"), serde_json::to_vec(&small)?)?;
+    let film = std::cell::RefCell::new(None::<PathBuf>);
     let write = |name: &str, quads: &[reborn_graphics::Quad], focus: usize| {
         fs::write(
             output.join(format!("{name}.json")),
             serde_json::to_vec(
                 &json!({"width":480,"height":360,"screen":name,"fixture":true,
-                "focus_targets":focus,"quads":quads}),
+                "focus_targets":focus,"film":*film.borrow(),"quads":quads}),
             )
             .unwrap(),
         )
@@ -2837,6 +2895,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     for (name, mut m, setup) in cases {
         let mut ui = ui();
+        ui.themes = themes.clone();
+        ui.skin_pictures = pictures.clone();
         ui.skin = skin.clone();
         ui.light = light;
         ui.spin_fixed = Some(0.45);
@@ -2844,7 +2904,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // 09:41 UTC.
         ui.clock_fixed = Some(1_791_798_060);
         setup(&mut ui, &mut m);
-        ui.set_resident_thumbs(keys.clone());
+        let resident: Vec<u64> = keys.iter().chain(small.keys()).copied().collect();
+        ui.set_resident_thumbs(resident);
+        let shown = ui.store_picture(&m);
+        if let Some((id, _)) = shown.filter(|(_, i)| *i == reborn_ui::SHIPPED_PICTURE) {
+            *film.borrow_mut() = pictures
+                .get(&id)
+                .and_then(|f| reborn_ui::skin_pictures::large(f));
+            ui.store.picture = Some((id, reborn_ui::SHIPPED_PICTURE));
+        }
         let tracks = std::mem::take(&mut m.library.tracks);
         ui.normalize(&mut m, &tracks);
         m.library.tracks = tracks;
@@ -2852,6 +2920,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let focus = reborn_ui::focus_target_count(&draw);
         assert!(focus <= 1, "{name}: {focus} focus targets");
         write(name, &draw, focus)?;
+        film.take();
         if name == "04-home-playing" {
             home = draw;
         }

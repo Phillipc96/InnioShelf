@@ -2,7 +2,7 @@
 
 Apps have [a store of their own](APP-STORE.md).
 
-People find skins under **Settings → Display & Skin → Skin → Get Skins** on the player and in the
+People find skins under **Settings → Skins → Get Skins** on the player and in the
 [gallery](https://schulzcode.github.io/Y2Reborn/skins/) on the website, and share their own with
 [Submit a skin](https://schulzcode.github.io/Y2Reborn/skins/submit.html). Everything lies in this repository and on
 its GitHub Pages: there is no server, no account but GitHub's, and no secret on GitHub.

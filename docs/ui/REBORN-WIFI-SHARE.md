@@ -6,7 +6,7 @@ Internal Storage and the SD card.
 
 ## What the listener gets
 
-1. **Settings → Library → Wi-Fi Share.** The page shows an address (`http://192.168.x.y`), a QR code of it and
+1. **Settings → Music & Storage → Wi-Fi Share.** The page shows an address (`http://192.168.x.y`), a QR code of it and
    a six-digit code. Sharing is on only while this page is open.
 2. On the phone or computer (same Wi-Fi): scan the QR code or type the address, enter the code once.
 3. A file browser: Internal Storage and SD Card, folders, sizes, free space. **Upload** files or whole

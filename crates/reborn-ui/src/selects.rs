@@ -156,8 +156,10 @@ impl Ui {
             }
             "radio_fm_cancel" => Effect::Radio(RadioRequest::FmCancel),
             "radio_fm_hide" => {
-                Self::back(m);
-                self.flash("FM Radio is hidden. Settings › Customize › Browsing brings it back.");
+                if m.screen == Screen::RadioStations {
+                    Self::back(m);
+                }
+                self.flash("Hidden. Radio's last row, Show FM Radio, brings it back.");
                 Effect::Radio(RadioRequest::FmShow(false))
             }
             "radio_favorites" => list(m, self, "Favorites", RadioRequest::Favorites),
@@ -288,6 +290,8 @@ impl Ui {
                         return Some(Effect::None);
                     }
                 }
+                self.gallery_lead
+                    .get_or_insert_with(|| m.settings.theme.clone());
                 Effect::SetTheme(id.to_owned())
             }
             k if k.starts_with("timeout_set:") => {

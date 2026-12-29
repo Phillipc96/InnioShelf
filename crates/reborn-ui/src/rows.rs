@@ -340,6 +340,9 @@ impl Ui {
         if let Some(rows) = artists.and_then(|key| list_actions::artist_rows(tracks, key)) {
             return rows;
         }
+        if self.on_drawer(m) {
+            return self.drawer_menu(m);
+        }
         if m.screen == Screen::NowPlaying {
             return self.playing_rows(m, tracks);
         }
@@ -351,6 +354,9 @@ impl Ui {
         let key = selected_key.as_deref();
         if key == Some("selection") {
             return self.selection_menu(m);
+        }
+        if key == Some("radio_fm") {
+            return vec![Item::new("Hide FM Radio", "radio_fm_hide")];
         }
         // A playlist, also among search results (#44).
         if matches!(m.screen, Screen::Playlists | Screen::Playlist)

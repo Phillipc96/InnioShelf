@@ -64,7 +64,7 @@ fn a_skin_is_found_downloaded_and_used() {
     let (mut ui, mut m) = player();
     let opened = select(&mut ui, &mut m, STORE);
     assert_eq!(opened, Effect::Store(StoreRequest::Open));
-    assert_eq!(crate::screens::screen_title(&m), "Skin › Get Skins");
+    assert_eq!(crate::screens::screen_title(&m), "Skins › Get Skins");
     select(&mut ui, &mut m, "skins:id:neon");
     assert_eq!(ui.store_picture(&m), Some(("neon".into(), 0)));
     assert_eq!(
@@ -229,4 +229,29 @@ fn every_page_stays_on_the_screen() {
             );
         }
     }
+}
+
+/// Skins stands still while others are tried, and each look has a picture where there is one.
+#[test]
+fn the_gallery_opens_on_the_skin_in_use_and_keeps_its_order() {
+    let (mut ui, mut m) = player();
+    m.settings.theme = "mine".into();
+    m.screen = Screen::Settings;
+    let at = keys(&ui, &m).iter().position(|k| k == "theme").unwrap();
+    m.navigation.focus = at;
+    // Its picture stands beside the place already: the store's, or the one Reborn came with.
+    assert_eq!(ui.store_picture(&m), Some(("mine".into(), 0)));
+    ui.skin_pictures
+        .insert("mine".into(), "mine-small.webp".into());
+    assert_eq!(ui.store_picture(&m), Some(("mine".into(), SHIPPED)));
+    ui.model_action(&mut m, Action::Select);
+    let order = keys(&ui, &m);
+    let first = [STORE, "theme_set:mine", "theme_set:"];
+    assert_eq!(order[..3], first);
+    assert_eq!(m.navigation.focus, 1);
+    let used = select(&mut ui, &mut m, "theme_set:hand");
+    assert_eq!(used, Effect::SetTheme("hand".into()));
+    m.settings.theme = "hand".into();
+    assert_eq!(keys(&ui, &m), order, "nothing moves under the wheel");
+    assert_eq!(ui.store_picture(&m), None, "copied by hand: its colours");
 }

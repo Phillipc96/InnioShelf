@@ -415,7 +415,9 @@ pub fn app_request(request: &AppRequest) -> Result<(), String> {
         AppRequest::Remove(id) => (["app", "remove", "--id", id], 60),
         AppRequest::Install(from) => (["app", "install", "--from", from], 300),
         // The store's own worker does these.
-        AppRequest::Store | AppRequest::Get(_) | AppRequest::Cancel => return Ok(()),
+        AppRequest::Store | AppRequest::Get(_) | AppRequest::Update(_) | AppRequest::Cancel => {
+            return Ok(())
+        }
     };
     call(&args, seconds).map(|_| ()).map_err(|reason| {
         match reason.as_str() {

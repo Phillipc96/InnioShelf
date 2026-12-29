@@ -1,6 +1,6 @@
 # The app store
 
-People find apps under **Home → Apps → Get Apps** on the player and on the
+People find apps under **Get Apps** in the app drawer (hold Back on Home) on the player and on the
 [website](https://schulzcode.github.io/Y2Reborn/apps/), and share their own with
 [Submit an app](https://schulzcode.github.io/Y2Reborn/apps/submit.html), where every step is explained. It works like the
 [skin store](SKIN-STORE.md): everything lies in this repository and on its GitHub Pages, with no server and no secret on

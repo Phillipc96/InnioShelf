@@ -510,6 +510,16 @@ impl Runtime {
         if there || wait || self.skin_store.picture.is_some() {
             return;
         }
+        if wanted.1 == reborn_ui::SHIPPED_PICTURE {
+            let small = self.ui.skin_pictures.get(&wanted.0);
+            let file = small.and_then(|small| reborn_ui::skin_pictures::large(small));
+            self.skin_store.picture = thread(move || {
+                let decode = |file: PathBuf| reborn_media::decode_image(&file, 480, 360).ok();
+                (wanted, file.and_then(decode))
+            })
+            .ok();
+            return;
+        }
         let entry = self
             .skin_store
             .catalog
@@ -529,6 +539,8 @@ impl Runtime {
             return;
         }
         self.skin_store.tended = true;
+        // Settings shows the skin in use and counts the others before Skins is opened.
+        self.scan_themes();
         let place = self.internal_skins();
         let id = self.model.settings.theme.clone();
         let used = self.ui.themes.iter().find(|t| t.id == id);

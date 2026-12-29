@@ -10,6 +10,8 @@ pub(crate) const STORE: &str = "skins:store";
 pub(crate) const ABOUT: &str = "skins:id:";
 /// + id: its pictures on the whole screen, one row each.
 pub(crate) const PICTURES: &str = "skins:pictures:";
+/// The picture (`Ui::store_picture`) that came with Reborn, not one of the store's.
+pub const SHIPPED: usize = usize::MAX;
 const REMOVE: &str = "skins:remove:";
 const REPLACE: &str = "skins:replace:";
 
@@ -204,7 +206,7 @@ fn about(ui: &Ui, m: &AppModel, id: &str) -> Page {
         .or_else(|| {
             let needs = skin?.needs.as_ref()?;
             Some(format!(
-                "Needs Reborn {needs}. Update in Settings › Software Update."
+                "Needs Reborn {needs}. Update in Settings › System."
             ))
         });
     page
@@ -213,10 +215,22 @@ fn about(ui: &Ui, m: &AppModel, id: &str) -> Page {
 impl Ui {
     /// The picture the open page wants to show: a skin, and which of its pictures.
     pub fn store_picture(&self, m: &AppModel) -> Option<(String, usize)> {
-        if m.screen != Screen::Theme || m.screen_off {
+        if m.screen_off {
+            return None;
+        }
+        if m.screen == Screen::Settings {
+            let place = crate::pages::PLACES.get(m.navigation.focus)?;
+            return (*place == "theme").then(|| self.look_of(&m.settings.theme))?;
+        }
+        if m.screen != Screen::Theme {
             return None;
         }
         let filter = m.navigation.filter.as_str();
+        if filter.is_empty() {
+            let rows = crate::pages::page(self, m, &[]).rows;
+            let look = rows.get(m.navigation.focus)?;
+            return self.look_of(look.key.strip_prefix("theme_set:")?);
+        }
         let id = id_of(filter)?;
         let count = self.store.skin(id)?.pictures.len();
         let index = if filter.starts_with(PICTURES) {
@@ -225,6 +239,15 @@ impl Ui {
             0
         };
         (index < count).then(|| (id.to_owned(), index))
+    }
+
+    /// The picture of a skin on the player: the one that came with Reborn, or the store's.
+    fn look_of(&self, id: &str) -> Option<(String, usize)> {
+        if self.skin_pictures.contains_key(id) {
+            return Some((id.to_owned(), SHIPPED));
+        }
+        let pictures = &self.store.skin(id)?.pictures;
+        (!pictures.is_empty()).then(|| (id.to_owned(), 0))
     }
 
     /// Get Skins or a skin's page is open.

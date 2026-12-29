@@ -36,28 +36,36 @@ const HELP: &[Help] = &[
         "",
     ),
     help(
+        "theme",
+        "Change how everything looks: Reborn's own looks, your skins, and new ones.",
+        "Reborn and Reborn Light are the player's own looks. Skins change everything you see, \
+         from Home to Now Playing; the player comes with several, and Get Skins has more, over \
+         Wi-Fi. Hold Select on a skin to update or remove it. Skins copied into the Skins \
+         folder on Internal Storage show here too.",
+    ),
+    help(
+        "customize:browsing",
+        "What Home shows, and how albums, artists and books are listed.",
+        "",
+    ),
+    help(
         "display",
-        "Brightness, when the screen turns off, the skin and list motion.",
+        "Brightness, when the screen turns off, and Battery Saver.",
         "",
     ),
     help(
         "customize",
-        "What the buttons do, the hold time, wheel clicks and vibration.",
+        "What the buttons do, how lists scroll, wheel clicks and vibration.",
         "",
     ),
     help(
         "library",
-        "Home, how lists are sorted, storage, Wi-Fi Share and Last.fm.",
-        "",
-    ),
-    help(
-        "battery",
-        "How full the battery is, and Battery Saver for longer listening.",
+        "Your music files, the storage, Wi-Fi Share and Last.fm.",
         "",
     ),
     help(
         "update",
-        "Updates, the player's name, the clock, reports, resets and About.",
+        "Updates, the clock, error reports, resets and About.",
         "",
     ),
     // ------------------------------------------------------------------ Bluetooth
@@ -174,7 +182,7 @@ const HELP: &[Help] = &[
          people hear none. Fast is the usual choice; Slow sounds a little softer; NOS leaves \
          the filter out.",
     ),
-    // ------------------------------------------------------------------ Display & Skin
+    // ------------------------------------------------------------------ Display & Battery
     help(
         "brightness",
         "Select, then turn the wheel to set it. Select again to keep it.",
@@ -185,14 +193,6 @@ const HELP: &[Help] = &[
         "How long the screen stays on after your last button press.",
         "The screen turns off after this long without a button press; the music plays on. A \
          short time saves battery. Never keeps the screen on and drains the battery faster.",
-    ),
-    help(
-        "theme",
-        "How Reborn looks: its own dark or light look, or an installed skin.",
-        "Reborn and Reborn Light are the player's own looks. Skins change everything you see, \
-         from Home to Now Playing; the player comes with several, and Get Skins has more, over \
-         Wi-Fi. Hold Select on a skin to update or remove it. Skins copied into the Skins \
-         folder on Internal Storage show here too.",
     ),
     help(
         "smooth_scrolling",
@@ -234,6 +234,11 @@ const HELP: &[Help] = &[
          It costs a little battery.",
     ),
     help(
+        "customize:scrolling",
+        "Letters on a fast spin, what comes after a list's end, and gliding rows.",
+        "",
+    ),
+    help(
         "choose:wrap_around",
         "Whether a list goes on at the top after its last row.",
         "With wrap around, turning past the last row of a list goes back to the first. Menus \
@@ -264,15 +269,10 @@ const HELP: &[Help] = &[
         "Off, Albums and Cover Flow never jump by letter: a fast spin moves two albums at a time, \
          so you can browse by the covers. The other long lists keep their letters.",
     ),
-    // ------------------------------------------------------------------ Library
+    // ------------------------------------------------------------------ Home & Lists, Music & Storage
     help(
         "home_menu",
         "Which places Home shows, and in which order.",
-        "",
-    ),
-    help(
-        "customize:browsing",
-        "How albums, artists and audiobooks are listed and sorted.",
         "",
     ),
     help(
@@ -700,6 +700,7 @@ mod tests {
             (Screen::Customize, ""),
             (Screen::Customize, crate::customize::BROWSING),
             (Screen::Customize, crate::customize::SORTING),
+            (Screen::Customize, crate::customize::SCROLLING),
             (Screen::Customize, crate::fast_scrolling::FAST_SCROLLING),
             (Screen::Customize, crate::buttons_page::BUTTONS),
             (Screen::SettingsLibrary, ""),
@@ -715,7 +716,7 @@ mod tests {
             let rows = crate::pages::page(&ui, &m, &[]).rows;
             assert!(!rows.is_empty(), "{screen:?} {filter}");
             assert!(
-                rows.len() <= if screen == Screen::Settings { 8 } else { 6 },
+                rows.len() <= if screen == Screen::Settings { 9 } else { 6 },
                 "{screen:?} {filter}: a page holds at most six rows"
             );
             for (focus, row) in rows.iter().enumerate() {
@@ -756,9 +757,10 @@ mod tests {
     fn holding_select_explains_a_setting_and_restores_its_default() {
         let mut ui = Ui::default();
         let mut m = AppModel {
-            screen: Screen::SettingsDisplay,
+            screen: Screen::Customize,
             ..Default::default()
         };
+        m.navigation.filter = crate::customize::SCROLLING.into();
         m.settings.smooth_scrolling = false;
         let rows = ui.rows(&m, &[]);
         m.navigation.focus = rows
@@ -769,7 +771,7 @@ mod tests {
         assert_eq!(m.screen, Screen::ValueDetail);
         let (title, body) = m.navigation.filter.split_once('\u{1f}').unwrap();
         assert_eq!(title, "Smooth Scrolling");
-        assert_eq!(crate::screens::screen_title(&m), "Display & Skin");
+        assert_eq!(crate::screens::screen_title(&m), "Scrolling");
         assert!(body.ends_with("Out of the box: On."), "{body}");
         let keys: Vec<String> = ui.rows(&m, &[]).into_iter().map(|r| r.key).collect();
         assert_eq!(keys, ["more_restore", "back"]);
@@ -778,7 +780,7 @@ mod tests {
             ui.action(&mut m, &[], Action::Select),
             Effect::SetSmoothScrolling(true)
         );
-        assert_eq!(m.screen, Screen::SettingsDisplay, "back on its page");
+        assert_eq!(m.screen, Screen::Customize, "back on its page");
         assert_eq!(
             rows[m.navigation.focus].key, "smooth_scrolling",
             "on its row"

@@ -5,7 +5,7 @@ use super::*;
 /// Internet radio: the station on air, then the owner's lists, then the
 /// community directory. Without Wi-Fi a first row leads to Wi-Fi; favorites
 /// and own lists stay usable.
-pub(super) fn radio_menu(ui: &Ui, internet: bool) -> Page {
+pub(super) fn radio_menu(ui: &Ui, m: &AppModel, internet: bool) -> Page {
     let r = &ui.radio;
     let favorites = match r.favorites.len() {
         0 => "No stations yet".to_owned(),
@@ -56,6 +56,14 @@ pub(super) fn radio_menu(ui: &Ui, internet: bool) -> Page {
         row("Search", "radio_search", "Find a station by name"),
         row("My Stations", "radio_own", "Your .m3u and .pls lists"),
     ]);
+    // Hidden with its row's menu (`context_rows`); this is the way back.
+    if !m.settings.fm_radio {
+        rows.push(row(
+            "Show FM Radio",
+            "fm_radio",
+            "The player's own FM tuner",
+        ));
+    }
     Page::rows(rows)
 }
 

@@ -136,8 +136,8 @@ fn native_screen(
         Screen::SettingsLibrary if !ui.share.address.is_empty() => {
             views_settings::screen(c, ui, m, tracks, interactive)
         }
-        Screen::SettingsSystem if ui.on_drawer(m) => {
-            crate::app_drawer::screen(c, ui, m, interactive)
+        Screen::SettingsSystem if crate::apps_page::is_page(&m.navigation.filter) => {
+            crate::views_apps::screen(c, ui, m, interactive)
         }
         _ => views_system::page(c, ui, m, tracks, interactive),
     }
@@ -291,10 +291,10 @@ pub(crate) fn skin_layout<'s>(
     // So is Wi-Fi Share's address with its code, and the drawing of the player's buttons.
     if (m.screen == Screen::SettingsLibrary && !ui.share.address.is_empty())
         || crate::buttons_page::face(m).is_some()
-        // The store's pages hold pictures and more rows than a skin's own list may show.
-        || (m.screen == Screen::Theme && crate::skin_store::is_page(&m.navigation.filter))
-        // The drawer is a gallery, which no list layout can show.
-        || ui.on_drawer(m)
+        // The gallery and the store's pages hold pictures, which no list layout shows.
+        || m.screen == Screen::Theme
+        // The apps are a place of their own, drawn by Reborn.
+        || crate::apps_page::on(m)
         || film_playing(m)
     {
         return None;
@@ -497,6 +497,17 @@ fn skinned_overlays(
     if ui.alert.is_none()
         && ui.pairing.is_none()
         && ui.keyboard.is_none()
+        && ui.on_drawer(m)
+        && m.navigation.modal == Some(Modal::ContextMenu)
+    {
+        let at = c.draw.len();
+        let rows = ui.modal_rows_public(m, tracks);
+        let focus = m.navigation.modal_focus.min(rows.len().saturating_sub(1));
+        crate::app_drawer::draw_menu(c, ui, m, &rows, focus);
+        skin::remap(c, at, &skin.palette, ui.cover_accent());
+    } else if ui.alert.is_none()
+        && ui.pairing.is_none()
+        && ui.keyboard.is_none()
         && views_quick::sheet_modal(m)
     {
         let (title, body) = ui.modal_copy(m);
@@ -688,6 +699,9 @@ fn modal(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track]) {
         Some(Modal::Confirm(action)) => {
             let danger = crate::confirm_is_danger(*action);
             components::dialog(c, &title, &body, &sheet, focus, danger);
+        }
+        Some(Modal::ContextMenu) if ui.on_drawer(m) => {
+            crate::app_drawer::draw_menu(c, ui, m, &rows, focus);
         }
         Some(Modal::ContextMenu) => {
             let (song, subtitle) = context_song(ui, m, tracks);
@@ -884,7 +898,7 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
         Screen::Theme if crate::skin_store::is_page(filter) => {
             crate::skin_store::title(filter).into()
         }
-        Screen::Theme => "Skin".into(),
+        Screen::Theme => "Skins".into(),
         // A country page names its country; as the page before another it is "Time Zone".
         Screen::TimeZone if filter == m.navigation.filter.as_str() => {
             crate::time_zone::title(m).unwrap_or("Time Zone").into()
@@ -894,9 +908,9 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
         Screen::HomeMenu => "Home Menu".into(),
         Screen::SettingsLibrary if filter == crate::SHARE => "Wi-Fi Share".into(),
         Screen::SettingsLibrary if filter == crate::list_actions::UNREAD => "Files Not Read".into(),
-        Screen::SettingsLibrary => "Library".into(),
+        Screen::SettingsLibrary => "Music & Storage".into(),
         Screen::SettingsDisplay if filter == crate::BATTERY_SAVER => "Battery Saver".into(),
-        Screen::SettingsDisplay => "Display & Skin".into(),
+        Screen::SettingsDisplay => "Display & Battery".into(),
         Screen::Customize => crate::customize::title(filter),
         Screen::Audiobooks | Screen::Videos => crate::shelves::title(m, screen, filter),
         Screen::Book => "Audiobook".into(),

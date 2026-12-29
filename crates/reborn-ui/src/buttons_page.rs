@@ -116,6 +116,20 @@ fn hold_meaning(hold: HoldTime) -> &'static str {
     }
 }
 
+/// Some button still leads to the app drawer (Home opens it on Home), or there are no apps.
+fn reaches_apps(m: &AppModel) -> bool {
+    use reborn_core::buttons::{Control, Gesture, Layer};
+    let layout = m.settings.buttons.layout();
+    let mut gestures = Control::ALL
+        .into_iter()
+        .flat_map(|control| [Gesture::Press, Gesture::Hold].map(|gesture| (control, gesture)));
+    m.platform.snapshot.apps.is_none()
+        || gestures.any(|(control, gesture)| {
+            let command = layout.resolve(Layer::Menus, control, gesture);
+            matches!(command, Command::Home | Command::OpenApps)
+        })
+}
+
 impl Ui {
     /// The layout being edited: the draft, or the layout in use.
     pub(crate) fn editing(&self, m: &AppModel) -> Layout {
@@ -345,7 +359,11 @@ impl Ui {
             return Effect::None;
         };
         if keep {
-            self.flash("New buttons kept");
+            self.flash(if reaches_apps(m) {
+                "New buttons kept"
+            } else {
+                "Kept. No button opens your apps now: use App Drawer"
+            });
             Effect::None
         } else {
             self.flash("The old buttons are back");
@@ -451,6 +469,18 @@ impl Ui {
             Command::OpenSettings => Some(Screen::Settings),
             _ => None,
         };
+        if command == Command::OpenApps {
+            if self.keyboard.is_some() || self.pairing.is_some() {
+                return Effect::None;
+            }
+            if m.navigation.modal.is_some() {
+                Self::close_modal(m);
+            }
+            if m.platform.snapshot.apps.is_some() && !self.on_drawer(m) {
+                self.open_drawer(m, None);
+            }
+            return Effect::None;
+        }
         if place.is_some() || command == Command::OpenSearch {
             if self.keyboard.is_some() || self.pairing.is_some() {
                 return Effect::None;

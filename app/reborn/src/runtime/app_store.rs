@@ -30,6 +30,8 @@ pub(crate) struct AppStore {
     /// The list of the last time was looked for at this start.
     read: bool,
     work: Option<Work>,
+    /// Update All: the ones still to come.
+    waiting: std::collections::VecDeque<String>,
 }
 
 struct Work {
@@ -42,7 +44,7 @@ struct Work {
 impl AppStore {
     /// Something is on its way: the player stays awake for it.
     pub(crate) fn busy(&self) -> bool {
-        self.work.is_some()
+        self.work.is_some() || !self.waiting.is_empty()
     }
 }
 
@@ -123,13 +125,45 @@ impl Runtime {
     }
 
     pub(crate) fn cancel_app(&mut self) {
+        self.app_store.waiting.clear();
+        self.ui.app_store.waiting = 0;
         if let Some(work) = &self.app_store.work {
             work.progress.cancel.store(true, Ordering::Relaxed);
         }
     }
 
+    /// Update All: the first now, each next one once the one before it is installed.
+    pub(crate) fn update_apps(&mut self, ids: Vec<String>) -> Result<(), String> {
+        if self.app_store.busy() {
+            return Err("Another app is on its way. Wait for it.".into());
+        }
+        let mut ids = std::collections::VecDeque::from(ids);
+        let Some(first) = ids.pop_front() else {
+            return Ok(());
+        };
+        self.get_app(first)?;
+        self.app_store.waiting = ids;
+        self.ui.app_store.waiting = self.app_store.waiting.len();
+        Ok(())
+    }
+
+    /// What Update All does after one app; whether another is on its way.
+    fn next_update(&mut self) -> bool {
+        let next = self.app_store.waiting.pop_front();
+        self.ui.app_store.waiting = self.app_store.waiting.len();
+        let Some(id) = next else { return false };
+        match self.get_app(id) {
+            Ok(()) => true,
+            Err(why) => {
+                self.cancel_app();
+                self.ui.flash(why);
+                true
+            }
+        }
+    }
+
     pub(crate) fn get_app(&mut self, id: String) -> Result<(), String> {
-        if self.app_store.busy() || self.model.platform.apps_busy {
+        if self.app_store.work.is_some() || self.model.platform.apps_busy {
             return Err("Another app is on its way. Wait for it.".into());
         }
         let entry = self.app_store.catalog.as_ref().and_then(|c| c.app(&id));
@@ -243,11 +277,14 @@ impl Runtime {
             Ok(apps) => {
                 let snapshot = &mut self.model.platform.snapshot;
                 snapshot.apps = apps.or(snapshot.apps.take());
-                self.ui.flash("Installed");
+                if !self.next_update() {
+                    self.ui.flash("Installed");
+                }
             }
             Err(why) => {
                 // The list may name a file that was replaced since: ask for it again next time.
                 self.app_store.asked = None;
+                self.cancel_app();
                 if why != words(&fetch::Error::Cancelled) {
                     self.app_warning("app_work", &why, &id);
                 }

@@ -128,6 +128,7 @@ impl Ui {
                     ConfirmAction::KeepButtons => Effect::None,
                 }
             }
+            Some(Modal::ContextMenu) if self.on_drawer(m) => self.drawer_menu_action(m, &key),
             Some(Modal::ContextMenu) => self
                 .lyrics_menu(m, &key)
                 .unwrap_or_else(|| self.context_action(m, tracks, &key)),
@@ -260,6 +261,10 @@ impl Ui {
                 Self::open_modal(m, Modal::BookSpeed);
             }
             return Effect::None;
+        }
+        if menu_key == "radio_fm_hide" {
+            Self::close_modal(m);
+            return self.radio_select(m, menu_key);
         }
         if menu_key == "sleep_timer" {
             Self::open_sleep_timer(m);

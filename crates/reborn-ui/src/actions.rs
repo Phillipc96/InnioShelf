@@ -842,6 +842,11 @@ impl Ui {
             }
             // The picker lists what is installed now (skins arrive over MTP).
             return if screen == Screen::Theme {
+                let chosen = m.settings.theme.clone();
+                let key = format!("theme_set:{chosen}");
+                self.gallery_lead = Some(chosen);
+                let rows = crate::pages::page(self, m, tracks).rows;
+                m.navigation.focus = rows.iter().position(|r| r.key == key).unwrap_or(1);
                 Effect::ScanThemes
             } else {
                 Effect::None

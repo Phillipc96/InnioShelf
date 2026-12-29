@@ -1,8 +1,8 @@
-//! Settings → Library, and its Wi-Fi Share page: the address and the code another device needs, or
+//! Settings → Music & Storage, and its Wi-Fi Share page: the address and the code another device needs, or
 //! why sharing is not running.
 use super::*;
 
-/// Settings → Library: the scan, the storages, Wi-Fi Share and Last.fm.
+/// Settings → Music & Storage: the scan, the storages, Wi-Fi Share and Last.fm.
 pub(super) fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     if m.navigation.filter == crate::SHARE {
         return share(ui);
@@ -28,8 +28,6 @@ pub(super) fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         unread.push(row("Files Not Read", "unread_files", files).with_kind(RowKind::Chevron));
     }
     let mut rows = vec![
-        row("Home Menu", "home_menu", home_summary(m)).with_kind(RowKind::Chevron),
-        row("Browsing", "customize:browsing", "").with_kind(RowKind::Chevron),
         disabled(
             row("Scan for Music", "scan_library", scan),
             !m.library.scanning,
@@ -39,11 +37,10 @@ pub(super) fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         row("Last.fm", "lastfm", lastfm_summary(ui, m)).with_kind(RowKind::Chevron),
     ];
     // Only while there are any: right under the scan that left them out.
-    rows.splice(3..3, unread);
+    rows.splice(1..1, unread);
     let last = m.library.last_scan.as_ref().filter(|_| !m.library.scanning);
     Page {
         status: last.and_then(crate::components::left_out_note),
-        // Settings v2: what Home shows and how the lists read are about your music too.
         ..Page::rows(rows)
     }
 }

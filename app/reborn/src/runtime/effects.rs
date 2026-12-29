@@ -435,6 +435,10 @@ impl Runtime {
                 self.model.settings.playlist_order = order;
                 self.checkpoint();
             }
+            Effect::SetAppOrder(order) => {
+                self.model.settings.app_order = order;
+                self.checkpoint();
+            }
             Effect::SetHomePin(key, on) => {
                 self.model.settings.pin_home(&key, on);
                 self.checkpoint();

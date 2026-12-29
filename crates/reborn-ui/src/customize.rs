@@ -1,12 +1,12 @@
-//! `Screen::Customize`'s pages (Settings v2): Buttons & Wheel itself (no filter: the buttons, the
-//! hold time, the wheel's click, haptics and how lists end), Buttons (with its own pages in
-//! `buttons_page`) and Library's Browsing. They are Customize with the navigation filter naming the
+//! `Screen::Customize`'s pages: Buttons & Wheel itself (no filter: the buttons, the hold time, how
+//! lists scroll, the wheel's click and haptics), Buttons (with its own pages in `buttons_page`) and
+//! Home & Lists. They are Customize with the navigation filter naming the
 //! page, so a session saved here reads in older versions. A setting with three or more choices
 //! opens a picker ("choose:<setting>"); on/off is a switch; two named choices step on Select. The
 //! line under each page says what the setting in focus does (`settings_help`).
 use crate::buttons_page::parse;
-use crate::pages::{row, Page};
-use crate::{RowKind, Ui};
+use crate::pages::{home_summary, row, Page};
+use crate::{Item, RowKind, Ui};
 use reborn_core::{
     AlbumOrder, AlbumView, AppModel, ArtistAlbums, ArtistsList, Effect, Haptics, WheelClick,
     WrapAround,
@@ -14,8 +14,10 @@ use reborn_core::{
 
 /// The navigation filters of Customize's pages.
 pub(crate) const BROWSING: &str = "browsing";
-/// Browsing's page of orders.
+/// Home & Lists' page of orders.
 pub(crate) const SORTING: &str = "sorting";
+/// Buttons & Wheel's page about lists under the wheel.
+pub(crate) const SCROLLING: &str = "scrolling";
 /// Buttons' filter before Beta 9.3.29 (Wheel & Buttons): a saved session still opens it.
 pub(crate) const WHEEL: &str = "wheel";
 /// A picker's filter, and its rows' keys: "choose:<setting>", "set:<setting>:<index>".
@@ -34,8 +36,14 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
     if filter == crate::fast_scrolling::FAST_SCROLLING {
         return crate::fast_scrolling::rows(m);
     }
-    let rows = match filter {
+    Page::rows(rows(m, filter))
+}
+
+/// The rows of Buttons & Wheel, Home & Lists and their pages of switches.
+pub(crate) fn rows(m: &AppModel, filter: &str) -> Vec<Item> {
+    match filter {
         BROWSING => vec![
+            row("Home Menu", "home_menu", home_summary(m)).with_kind(RowKind::Chevron),
             row("Cover Flow", "album_view", "").with_kind(RowKind::Toggle(
                 m.settings.album_view == AlbumView::CoverFlow,
             )),
@@ -47,9 +55,6 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
                 "artists_list",
                 artists_list(m.settings.artists_list),
             ),
-            row("Audiobook Series", "audiobook_series", "")
-                .with_kind(RowKind::Toggle(m.settings.audiobook_series)),
-            row("FM Radio", "fm_radio", "").with_kind(RowKind::Toggle(m.settings.fm_radio)),
         ],
         SORTING => vec![
             row(
@@ -70,6 +75,24 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
             ),
             row("Ignore “The” and “A”", "sort_articles", "")
                 .with_kind(RowKind::Toggle(!m.settings.sort_articles)),
+            row("Audiobook Series", "audiobook_series", "")
+                .with_kind(RowKind::Toggle(m.settings.audiobook_series)),
+        ],
+        SCROLLING => vec![
+            row(
+                "Letters",
+                crate::fast_scrolling::OPEN,
+                crate::fast_scrolling::summary(m.settings.fast_scroll),
+            )
+            .with_kind(RowKind::Chevron),
+            row(
+                "Lists Wrap Around",
+                "choose:wrap_around",
+                current(m, "wrap_around"),
+            )
+            .with_kind(RowKind::Chevron),
+            row("Smooth Scrolling", "smooth_scrolling", "")
+                .with_kind(RowKind::Toggle(m.settings.smooth_scrolling)),
         ],
         // Buttons & Wheel: how the player answers your hands.
         _ => vec![
@@ -85,24 +108,12 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
                 m.settings.buttons.hold.label(),
             )
             .with_kind(RowKind::Chevron),
-            row(
-                "Fast Scrolling",
-                crate::fast_scrolling::OPEN,
-                crate::fast_scrolling::summary(m.settings.fast_scroll),
-            )
-            .with_kind(RowKind::Chevron),
+            row("Scrolling", "customize:scrolling", "").with_kind(RowKind::Chevron),
             row("Wheel Click", "wheel_click", "")
                 .with_kind(RowKind::Toggle(m.settings.wheel_click == WheelClick::On)),
             row("Haptics", "choose:haptics", current(m, "haptics")).with_kind(RowKind::Chevron),
-            row(
-                "Lists Wrap Around",
-                "choose:wrap_around",
-                current(m, "wrap_around"),
-            )
-            .with_kind(RowKind::Chevron),
         ],
-    };
-    Page::rows(rows)
+    }
 }
 
 /// The title of a Customize page.
@@ -111,9 +122,10 @@ pub(crate) fn title(filter: &str) -> String {
         return crate::buttons_page::title(page);
     }
     match filter {
-        BROWSING => "Browsing",
+        BROWSING => "Home & Lists",
         SORTING => "Sorting",
-        crate::fast_scrolling::FAST_SCROLLING => "Fast Scrolling",
+        SCROLLING => "Scrolling",
+        crate::fast_scrolling::FAST_SCROLLING => "Letters",
         f => f
             .strip_prefix(CHOOSE)
             .and_then(|setting| choices(&AppModel::default(), setting))

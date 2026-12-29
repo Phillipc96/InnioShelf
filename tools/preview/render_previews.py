@@ -100,7 +100,14 @@ class Rasterizer:
         self.square_covers = False
         self.glyphs: Image.Image | None = None
         # The film texture, which also holds the skin store's pictures: Neon Night's, as published.
-        self.film = next(iter(sorted((root / "site/skins/store/neon").glob("*now-playing*.webp"))), None)
+        self.pictures: dict[int, str] = {}
+        self.film = self.neon = next(iter(sorted((root / "site/skins/store/neon").glob("*now-playing*.webp"))), None)
+
+    def load_pictures(self, preview_dir: Path) -> None:
+        """The small skin pictures reborn-preview knows, by their thumbnail."""
+        path = preview_dir / "pictures.json"
+        if path.exists():
+            self.pictures = {int(key): file for key, file in json.loads(path.read_text()).items()}
 
     def load_glyphs(self, preview_dir: Path) -> None:
         """The runtime (CJK) glyph page reborn-preview wrote, if any."""
@@ -126,6 +133,8 @@ class Rasterizer:
         return ImageChops.multiply(region, Image.new("RGBA", (w, h), rgba(quad["color"])))
 
     def cover_for(self, key: int, size: int, rounded: bool = True) -> Image.Image:
+        if key in self.pictures:
+            return Image.open(self.pictures[key]).convert("RGBA").resize((size, size), Image.Resampling.BILINEAR)
         if (key, rounded) not in self.covers:
             self.covers[key, rounded] = cover(key >> 8 if key else 0, rounded=0.085 if rounded else 0.0)
         return self.covers[key, rounded].resize((size, size), Image.Resampling.BILINEAR)
@@ -252,12 +261,14 @@ def main() -> int:
     raster = Rasterizer(root)
     raster.load_skin(args.preview_dir)
     raster.load_glyphs(args.preview_dir)
+    raster.load_pictures(args.preview_dir)
     for spec in sorted(args.preview_dir.glob("*.json")):
         if spec.name == "manifest.json":
             continue
         document = json.loads(spec.read_text())
         if "quads" not in document:
             continue  # data for other tools, e.g. boot-layout.json
+        raster.film = document.get("film") or raster.neon
         image = raster.render(document["quads"])
         if args.scale > 1:
             image = image.resize((WIDTH * args.scale, HEIGHT * args.scale), Image.Resampling.NEAREST)

@@ -1052,6 +1052,12 @@ pub struct Settings {
     /// The Playlists list in the listener's order, by file; empty: Favorites, then A to Z.
     #[serde(default)]
     pub playlist_order: Vec<String>,
+    /// The app drawer in the listener's order, by app id; empty: as the platform lists them.
+    #[serde(default)]
+    pub app_order: Vec<String>,
+    /// The drawer was opened, or Home said once how: it is not said again.
+    #[serde(default)]
+    pub knows_drawer: bool,
     /// Also write every scrobble to `.scrobbler.log` on Internal Storage
     /// (Rockbox format, for upload tools); works without an account.
     #[serde(default)]
@@ -1419,6 +1425,8 @@ impl Default for Settings {
             home_hidden: Vec::new(),
             home_order: Vec::new(),
             playlist_order: Vec::new(),
+            app_order: Vec::new(),
+            knows_drawer: false,
             scrobble_log: false,
             lastfm_scrobble: true,
             lastfm_now_playing: true,
@@ -1829,6 +1837,7 @@ pub enum Effect {
     /// Home's places (Y2Reborn #53) or the Playlists list (#33) in a new order.
     SetHomeOrder(Vec<String>),
     SetPlaylistOrder(Vec<String>),
+    SetAppOrder(Vec<String>),
     /// Show (true) or hide one of Home's own places (`HOME_HIDEABLE` key).
     SetHomeShown(String, bool),
     /// Stop the update download in progress (Cancel on the update screen).

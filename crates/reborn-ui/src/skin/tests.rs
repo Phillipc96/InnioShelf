@@ -489,7 +489,6 @@ fn a_skin_draws_its_layout_with_one_focus_and_atlas_bounded_quads() {
         Screen::Tracks,
         Screen::Settings,
         Screen::Update,
-        Screen::Theme,
     ] {
         let mut m = model(screen);
         m.navigation.focus = 1;
@@ -710,16 +709,10 @@ fn the_picker_lists_skins_and_selecting_one_asks_for_it() {
         ..Default::default()
     };
     let tracks = library(1);
-    // Settings v2: Skin is on Display & Skin, no longer a place of Settings itself.
     let mut m = model(Screen::Settings);
-    assert!(!ui.rows(&m, &tracks).iter().any(|r| r.key == "theme"));
-    m.screen = Screen::SettingsDisplay;
     let rows = ui.rows(&m, &tracks);
-    let theme_row = rows
-        .iter()
-        .position(|r| r.key == "theme")
-        .expect("Skin row");
-    assert_eq!(rows[theme_row].label, "Skin");
+    let theme_row = rows.iter().position(|r| r.key == "theme").expect("Skins");
+    assert_eq!(rows[theme_row].label, "Skins");
     assert_eq!(rows[theme_row].secondary, "Reborn");
     m.navigation.focus = theme_row;
     assert!(matches!(
@@ -728,17 +721,17 @@ fn the_picker_lists_skins_and_selecting_one_asks_for_it() {
     ));
     assert_eq!(m.screen, Screen::Theme);
     let rows: Vec<Item> = ui.rows(&m, &tracks);
-    assert_eq!(rows[0].key, "theme_set:");
-    assert_eq!(rows[0].kind, crate::RowKind::Check(true));
-    // Reborn's own look in light colours comes next (Y2Linux #112).
-    assert_eq!(rows[1].key, "theme_set:reborn-light");
-    assert_eq!(rows[1].label, "Reborn Light");
-    assert_eq!(rows[1].kind, crate::RowKind::Check(false));
-    // No author line (UI v4): the picker shows each look's swatch instead.
     assert_eq!(
-        (&*rows[2].key, &*rows[2].label),
+        (&*rows[0].key, &*rows[0].label),
         ("skins:store", "Get Skins")
     );
+    assert_eq!(m.navigation.focus, 1, "opens on the skin in use");
+    assert_eq!(rows[1].key, "theme_set:");
+    assert_eq!(rows[1].kind, crate::RowKind::Check(true));
+    // Reborn's own look in light colours comes next (Y2Linux #112).
+    assert_eq!(rows[2].key, "theme_set:reborn-light");
+    assert_eq!(rows[2].label, "Reborn Light");
+    assert_eq!(rows[2].kind, crate::RowKind::Check(false));
     assert_eq!(rows[3].secondary, "");
     // A skin that can't be used says so, and Select shows the whole reason (Y2Linux #161).
     assert!(rows[4].enabled && rows[4].secondary.starts_with("Can't be used"));

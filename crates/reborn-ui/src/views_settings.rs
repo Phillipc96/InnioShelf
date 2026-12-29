@@ -16,7 +16,7 @@ pub fn screen(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
     components::status_bar(c, ui, m, &screen_title(m), true);
     let focus = m.navigation.focus.min(page.rows.len().saturating_sub(1));
     match m.screen {
-        Screen::Settings => root(c, ui, &page, focus, interactive),
+        Screen::Settings => crate::views_places::root(c, ui, m, tracks, &page, interactive),
         Screen::Wifi => radio(c, ui, m, &page, focus, interactive, Radio::Wifi),
         Screen::Bluetooth if m.navigation.filter == pages::BT_CODECS => {
             group_page(c, ui, m, &page, focus, interactive, 38.)
@@ -193,68 +193,6 @@ fn code_page(
             if selected { Face::S17 } else { Face::R17 },
             color::TEXT,
         );
-    }
-}
-
-// ------------------------------------------------------------------ root
-
-/// The room the root's one-line hint takes at the bottom.
-const ROOT_HINT: f32 = 22.;
-
-fn root(c: &mut Canvas, ui: &Ui, page: &Page, focus: usize, interactive: bool) {
-    let _ = ui;
-    // Every place fits without scrolling: rows shrink from 44 px as places
-    // are added (Beta 7.5: Skin, then Last.fm; Beta 8.18: Customize).
-    let rows = page.rows.len().max(1);
-    // Settings v2: one line under the places says what the one in focus holds.
-    let line = page
-        .status
-        .as_deref()
-        .map(|s| text::fit(Face::R11, s, 440.));
-    let room = if line.is_some() { ROOT_HINT } else { 0. };
-    let row_h = ((HEIGHT - 46. - room) / rows as f32).floor().min(44.);
-    if let Some(line) = &line {
-        c.text_center(
-            240.,
-            HEIGHT - 14. + Face::R11.mid_offset(),
-            line,
-            Face::R11,
-            color::DIM,
-        );
-    }
-    let tile = |key: &str| match key {
-        "bluetooth" => (0x3E82FFFF, Icon::Bluetooth),
-        "wifi" => (0x3CBE78FF, Icon::Wifi),
-        "audio" => (0xFF6E5AFF, Icon::Speaker),
-        "display" => (0xFFBE3CFF, Icon::Sun),
-        "customize" => (0x2EB8C8FF, Icon::Sliders),
-        "battery" => (0x5AC85AFF, Icon::Bolt),
-        "library" => (0xFF7A59FF, Icon::Vinyl),
-        _ => (0x828CA0FF, Icon::Info),
-    };
-    // Straight on the screen, as every list (#74).
-    for (i, row) in page.rows.iter().enumerate().take(rows) {
-        let y = 40. + i as f32 * row_h;
-        let mid = y + row_h / 2.;
-        let selected = interactive && i == focus;
-        if selected {
-            components::focus_row(c, 10., y + 2., WIDTH - 26., row_h - 4.);
-        } else if i > 0 && !(interactive && i - 1 == focus) {
-            c.rect(64., y + 1., WIDTH - 88., 1., color::RULE);
-        }
-        let (tint, icon) = tile(&row.key);
-        c.rrect(24., mid - 13., 26., 26., 7., tint);
-        c.icon(icon, 37., mid, 16., color::TEXT);
-        let face = if selected { Face::S17 } else { Face::R17 };
-        c.text_mid(64., mid, 230., &row.label, face, color::TEXT);
-        c.text_mid_right(
-            WIDTH - 42.,
-            mid,
-            &text::fit(Face::R11, &row.secondary, 150.),
-            Face::R11,
-            color::MUTED,
-        );
-        components::chevron(c, WIDTH - 22., mid);
     }
 }
 

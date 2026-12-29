@@ -14,19 +14,18 @@ pub const HOME_PINNABLE: [(&str, &str); 5] = [
 pub const NOW_PLAYING: &str = "now_playing";
 /// Home's own places that can be taken off Home, in Home's order: (key,
 /// label). Music stands first, the others after the pinned lists.
-pub const HOME_HIDEABLE: [(&str, &str); 8] = [
+pub const HOME_HIDEABLE: [(&str, &str); 7] = [
     (NOW_PLAYING, "Now Playing"),
     ("music", "Music"),
     ("podcasts", "Podcasts"),
     ("videos", "Videos"),
     ("playlists", "Playlists"),
     ("radio", "Radio"),
-    ("apps", "Apps"),
     ("search", "Search"),
 ];
 
 /// Every place Home can show between Now Playing and Settings, in the standard order: (key, label).
-pub const HOME_PLACES: [(&str, &str); 13] = [
+pub const HOME_PLACES: [(&str, &str); 12] = [
     ("music", "Music"),
     ("audiobooks", "Audiobooks"),
     ("podcasts", "Podcasts"),
@@ -38,7 +37,6 @@ pub const HOME_PLACES: [(&str, &str); 13] = [
     ("folders", "Folders"),
     ("playlists", "Playlists"),
     ("radio", "Radio"),
-    ("apps", "Apps"),
     ("search", "Search"),
 ];
 
@@ -73,8 +71,6 @@ pub struct Shelves {
     pub books: bool,
     pub podcasts: bool,
     pub videos: bool,
-    /// An app, or a folder in Apps.
-    pub apps: bool,
 }
 
 /// The library's part of [`Shelves`].
@@ -83,7 +79,6 @@ pub fn library_shelves(tracks: &[Track]) -> Shelves {
         books: tracks.iter().any(|t| t.book && !t.podcast && t.online),
         podcasts: tracks.iter().any(|t| t.podcast && t.online),
         videos: tracks.iter().any(|t| t.online && t.is_video()),
-        apps: false,
     }
 }
 
@@ -96,7 +91,7 @@ impl Settings {
             .collect()
     }
     /// Whether a place stands on Home: Audiobooks once the library holds a book,
-    /// Videos once it holds a film, Apps once there is one (both unless hidden), a Music list once pinned,
+    /// Videos once it holds a film (unless hidden), a Music list once pinned,
     /// Home's own places unless hidden.
     pub fn home_place_shown(&self, key: &str, shelves: Shelves) -> bool {
         if key == "audiobooks" {
@@ -105,8 +100,6 @@ impl Settings {
             shelves.podcasts && self.home_shows(key)
         } else if key == "videos" {
             shelves.videos && self.home_shows(key)
-        } else if key == "apps" {
-            shelves.apps && self.home_shows(key)
         } else if HOME_PINNABLE.iter().any(|(k, _)| *k == key) {
             self.home_pins.iter().any(|p| p == key)
         } else {
@@ -144,7 +137,6 @@ mod tests {
                 "genres",
                 "folders",
                 "playlists",
-                "apps",
                 "search"
             ]
         );

@@ -881,13 +881,32 @@ pub fn scroll_rail(
     visible: usize,
     accent: u32,
 ) {
+    scroll_rail_at(
+        c,
+        WIDTH - 14.,
+        [top, height],
+        position,
+        (count, visible),
+        accent,
+    );
+}
+
+/// The rail of a list that ends at `x`.
+pub fn scroll_rail_at(
+    c: &mut Canvas,
+    x: f32,
+    [top, height]: [f32; 2],
+    position: usize,
+    (count, visible): (usize, usize),
+    accent: u32,
+) {
     if count <= visible {
         return;
     }
     let thumb = (height * visible as f32 / count as f32).clamp(18., height);
     let y = top + (height - thumb) * position as f32 / (count - visible).max(1) as f32;
-    c.rrect(WIDTH - 14., top, 2., height, 1., color::TRACK);
-    c.rrect(WIDTH - 14., y.round(), 2., thumb.round(), 1., accent);
+    c.rrect(x, top, 2., height, 1., color::TRACK);
+    c.rrect(x, y.round(), 2., thumb.round(), 1., accent);
 }
 
 /// The red of a live broadcast (the LIVE badge).

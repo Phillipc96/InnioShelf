@@ -185,13 +185,15 @@ pub enum Command {
     OpenRadio,
     OpenSearch,
     OpenSettings,
+    /// The app drawer, from anywhere (on Home holding Back opens it too).
+    OpenApps,
     /// Not offered: the start-up escape (Back held five seconds) asks for it.
     RebornDefault,
 }
 
 impl Command {
     /// What the pickers offer, in their order.
-    pub const OFFERED: [Self; 35] = [
+    pub const OFFERED: [Self; 36] = [
         Self::Select,
         Self::Back,
         Self::Home,
@@ -226,6 +228,7 @@ impl Command {
         Self::OpenRadio,
         Self::OpenSearch,
         Self::OpenSettings,
+        Self::OpenApps,
         Self::Nothing,
     ];
 
@@ -266,6 +269,7 @@ impl Command {
             Self::OpenRadio => "Open Radio",
             Self::OpenSearch => "Open Search",
             Self::OpenSettings => "Open Settings",
+            Self::OpenApps => "App Drawer",
             Self::RebornDefault => "Reborn Default",
         }
     }
@@ -308,6 +312,7 @@ impl Command {
             Self::OpenRadio => "open_radio",
             Self::OpenSearch => "open_search",
             Self::OpenSettings => "open_settings",
+            Self::OpenApps => "open_apps",
             Self::RebornDefault => "reborn_default",
         }
     }
@@ -323,7 +328,7 @@ impl Command {
             Self::Nothing => "The button rests: safe in a pocket.",
             Self::Select => "Picks the row in focus.",
             Self::Back => "One page back.",
-            Self::Home => "Straight to Home.",
+            Self::Home => "Straight to Home. On Home: the app drawer.",
             Self::Options => "The options of the row or the song.",
             Self::ScrollForward | Self::ScrollBack => {
                 concat!(
@@ -357,6 +362,7 @@ impl Command {
             | Self::OpenRadio
             | Self::OpenSearch
             | Self::OpenSettings => "Opens that place from anywhere.",
+            Self::OpenApps => "Opens your apps from anywhere.",
             Self::RebornDefault => "The buttons as Reborn made them.",
         }
     }

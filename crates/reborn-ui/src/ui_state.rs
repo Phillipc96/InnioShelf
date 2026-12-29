@@ -662,17 +662,16 @@ impl Ui {
     /// Whether the player holds a book, a film and an app; the library is looked at again only when
     /// the library changes: a new library has a new stamp, and the app calls
     /// `invalidate_catalog` when it publishes one or a card comes or goes.
-    pub(crate) fn home_shelves(&self, m: &AppModel, tracks: &[Track]) -> Shelves {
-        let apps = m.platform.snapshot.apps.is_some();
+    pub(crate) fn home_shelves(&self, tracks: &[Track]) -> Shelves {
         let stamp = crate::library_stamp(tracks);
         if let Some((seen, shelves)) = self.shelves.get() {
             if seen == stamp {
-                return Shelves { apps, ..shelves };
+                return shelves;
             }
         }
         let shelves = reborn_core::home::library_shelves(tracks);
         self.shelves.set(Some((stamp, shelves)));
-        Shelves { apps, ..shelves }
+        shelves
     }
 
     /// The accent of every control and state (UI v4): a skin's fixed accent,

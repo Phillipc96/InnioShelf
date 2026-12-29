@@ -1,6 +1,7 @@
 //! Skins and themes: the roots, the scan and applying one.
 use super::ArtOwner;
 use crate::*;
+use reborn_ui::skin_pictures;
 
 impl Runtime {
     /// Folders skins are installed in: the shipped ones first, then Skins (or
@@ -44,6 +45,9 @@ impl Runtime {
             }
         }
         self.ui.themes = themes;
+        if self.ui.skin_pictures.is_empty() {
+            self.ui.skin_pictures = skin_pictures::small(Path::new(skin_pictures::INSTALLED));
+        }
         self.dirty.mark_render();
     }
 

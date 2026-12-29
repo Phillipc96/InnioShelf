@@ -1,28 +1,36 @@
-//! Home > Apps: the installed apps, those on a storage ready to install, the store (docs/APP-STORE.md)
-//! and each one's page. Pages of `Screen::SettingsSystem` with a filter, so a saved session reads in
+//! The drawer's pages (`app_drawer`): Manage, the store (docs/APP-STORE.md) and each app's page,
+//! drawn by `views_apps` in every skin. Pages of `Screen::SettingsSystem` with a filter, so a saved session reads in
 //! older versions.
 use crate::pages::{row, Page};
-use crate::{Item, RowKind, Ui};
-use reborn_core::apps::{may, App, AppRequest, Apps, Permission, StoreApp};
+use crate::{components, Item, RowKind, Ui};
+use reborn_core::apps::{asks_for_more, may, App, AppRequest, Apps, Permission, StoreApp};
 use reborn_core::skin_store::StoreList;
 use reborn_core::{AppModel, Effect, Screen};
 
-/// The list's filter; an installed app's page adds ":id:<id>", one on a storage ":from:<folder>",
+/// Manage (until Beta 10 the list of all apps); an installed app's page adds ":id:<id>", one on a storage ":from:<folder>",
 /// the question before removing ":remove:<id>", the one before full access ":full:<folder>".
 pub(crate) const APPS: &str = "apps";
 /// The drawer (`app_drawer`).
 pub(crate) const DRAWER: &str = "apps:drawer";
 pub(crate) const INSTALLED: &str = "apps:id:";
-const OFFERED: &str = "apps:from:";
+pub(crate) const OFFERED: &str = "apps:from:";
 const REMOVE: &str = "apps:remove:";
 const FULL: &str = "apps:full:";
+const UPDATE_ALL: &str = "app_update_all";
 /// The store's list, and with its id an app in it.
 pub(crate) const STORE: &str = "apps:store";
-const GET: &str = "apps:get:";
+pub(crate) const GET: &str = "apps:get:";
+/// Which home starts with the player, and the folders in Apps that can't be used.
+const START: &str = "apps:start";
+const REJECTED: &str = "apps:rejected";
 
 /// A filter of `Screen::SettingsSystem` that is one of these pages.
 pub(crate) fn is_page(filter: &str) -> bool {
     filter == APPS || filter.starts_with("apps:")
+}
+
+pub(crate) fn on(m: &AppModel) -> bool {
+    m.screen == Screen::SettingsSystem && is_page(&m.navigation.filter)
 }
 
 pub(crate) fn title(m: &AppModel, filter: &str) -> String {
@@ -32,14 +40,20 @@ pub(crate) fn title(m: &AppModel, filter: &str) -> String {
     if filter.starts_with(GET) {
         return "App".into();
     }
-    of(m, filter).map_or_else(|| "Apps".into(), |app| app.name.clone())
+    match filter {
+        START => return "Start Screen".into(),
+        REJECTED => return "Couldn't Be Used".into(),
+        DRAWER => return "Apps".into(),
+        _ => {}
+    }
+    of(m, filter).map_or_else(|| "Manage Apps".into(), |app| app.name.clone())
 }
 
 fn apps(m: &AppModel) -> Option<&Apps> {
     m.platform.snapshot.apps.as_ref()
 }
 
-fn of<'a>(m: &'a AppModel, filter: &str) -> Option<&'a App> {
+pub(crate) fn of<'a>(m: &'a AppModel, filter: &str) -> Option<&'a App> {
     let apps = apps(m)?;
     let from = [OFFERED, FULL].iter().find_map(|p| filter.strip_prefix(p));
     if let Some(from) = from {
@@ -60,6 +74,10 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
         store(ui, m)
     } else if let Some(id) = filter.strip_prefix(GET) {
         offer(ui, m, id)
+    } else if filter == START {
+        start_screen(m)
+    } else if filter == REJECTED {
+        rejected(m)
     } else {
         match of(m, filter) {
             Some(app) if filter.starts_with(REMOVE) => Page::hero(
@@ -69,8 +87,8 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
             .with_rows(vec![row("Remove", &format!("app_remove:{}", app.id), "")]),
             Some(app) if filter.starts_with(FULL) => full_access(app),
             Some(app) => about(ui, app),
-            // The list, also for an app that is gone.
-            None => list(ui, m),
+            // Also for an app that is gone.
+            None => manage(ui, m),
         }
     };
     if m.platform.apps_busy {
@@ -84,47 +102,89 @@ fn chevron(label: &str, key: &str, note: impl Into<String>) -> Item {
     row(label, key, note).with_kind(RowKind::Chevron)
 }
 
-fn list(ui: &Ui, m: &AppModel) -> Page {
-    let get = chevron("Get Apps", STORE, "");
+/// What belongs to no single app: all updates, the start screen, folders that can't be used.
+fn manage(ui: &Ui, m: &AppModel) -> Page {
     let empty = Apps::default();
     let apps = apps(m).unwrap_or(&empty);
-    if apps.apps.is_empty() && apps.rejected.is_empty() {
-        return Page::hero(
-            "No Apps Yet",
-            "Get one from the store, or copy an app's folder into Apps on Internal Storage or the \
-             SD card.",
-        )
-        .with_rows(vec![get]);
+    let store = &ui.app_store;
+    let (more, ready): (Vec<_>, Vec<_>) = store
+        .updates(apps)
+        .partition(|(own, offer)| asks_for_more(own, offer));
+    let mut update = row("Update All", UPDATE_ALL, "");
+    if let Some(work) = &store.work {
+        let left = store.waiting + 1;
+        update = row(
+            "Cancel",
+            "app_cancel",
+            components::count(left, "app left", "apps left"),
+        );
+        if store.waiting == 0 {
+            let name = store.app(&work.id).map_or("", |app| &app.name);
+            update.secondary = name.to_owned();
+        }
+    } else if ready.is_empty() {
+        update.enabled = false;
+        update.secondary = "Up to date".into();
+    } else {
+        update.secondary = components::count(ready.len(), "update", "updates");
     }
-    let mut rows = Vec::new();
-    if apps.other_home.is_some() {
-        rows.push(row("Always Start Reborn", "app_home:reborn", ""));
-    }
-    rows.push(get);
-    rows.extend(apps.apps.iter().map(|app| {
-        let (key, note) = match (&app.from, &app.installed) {
-            (None, _) => {
-                let note = if ui.app_store.withdrawn(app).is_some() {
-                    "Taken back"
-                } else if ui.app_store.update(app).is_some() {
-                    "Update available"
-                } else {
-                    ""
-                };
-                (format!("{INSTALLED}{}", app.id), note.to_owned())
-            }
-            (Some(from), Some(_)) => (format!("{OFFERED}{from}"), "Update".into()),
-            (Some(from), None) => (format!("{OFFERED}{from}"), format!("On {}", app.storage)),
-        };
-        chevron(&app.name, &key, note)
+    let mut rows = vec![update];
+    rows.extend(more.into_iter().map(|(own, _)| {
+        let key = format!("{GET}{}", own.id);
+        chevron(&format!("Update {}", own.name), &key, "It asks for more")
     }));
-    rows.extend(apps.rejected.iter().map(|(folder, why)| {
-        let mut row = row(folder, "app_rejected", why.clone());
-        row.enabled = false;
-        row
+    let home = apps.apps.iter().any(|app| app.home && app.from.is_none());
+    if home || apps.other_home.is_some() {
+        rows.push(chevron("Start Screen", START, home_name(apps)));
+    }
+    if !apps.rejected.is_empty() {
+        let n = apps.rejected.len();
+        let folders = components::count(n, "folder", "folders");
+        rows.push(chevron("Couldn't Be Used", REJECTED, folders));
+    }
+    let mut page = Page::rows(rows);
+    let words = apps.failed.as_ref().map(|failed| failed.words());
+    page.status = Some(words.unwrap_or_else(|| {
+        "To move, update or remove one app, hold Select on it in the drawer.".into()
+    }));
+    page
+}
+
+/// The program that starts with the player.
+fn home_name(apps: &Apps) -> String {
+    let Some(id) = &apps.other_home else {
+        return "Reborn".into();
+    };
+    apps.installed(id)
+        .map_or_else(|| id.clone(), |a| a.name.clone())
+}
+
+fn start_screen(m: &AppModel) -> Page {
+    let empty = Apps::default();
+    let apps = apps(m).unwrap_or(&empty);
+    let mut reborn = row("Reborn", "app_home:reborn", "");
+    if apps.other_home.is_none() {
+        reborn = row("Reborn", "back", "Starts with the player");
+    }
+    let mut rows = vec![reborn];
+    let homes = apps.apps.iter().filter(|a| a.home && a.from.is_none());
+    rows.extend(homes.map(|app| {
+        let chosen = apps.other_home.as_ref() == Some(&app.id);
+        let note = if chosen { "Starts with the player" } else { "" };
+        chevron(&app.name, &format!("{INSTALLED}{}", app.id), note)
     }));
     let mut page = Page::rows(rows);
-    page.status = apps.failed.as_ref().map(|failed| failed.words());
+    page.status = Some("What the player opens when it starts.".into());
+    page
+}
+
+/// The folders in Apps that can't be used; the one in focus says why below the list.
+fn rejected(m: &AppModel) -> Page {
+    let folders = apps(m).map(|a| &*a.rejected).unwrap_or_default();
+    let rows = folders.iter().map(|(folder, _)| row(folder, "back", ""));
+    let mut page = Page::rows(rows.collect());
+    let why = folders.get(m.navigation.focus).map(|(_, why)| why.clone());
+    page.status = why;
     page
 }
 
@@ -288,14 +348,14 @@ impl Ui {
 
     /// A row of these pages was chosen; `None`: the key is another page's.
     pub(crate) fn select_app(&mut self, m: &mut AppModel, key: &str) -> Option<Effect> {
-        if self.select_drawer(m, key) {
+        if Self::select_drawer(m, key) {
             return Some(Effect::None);
         }
         if is_page(key) {
             Self::go(m, Screen::SettingsSystem, key);
             // An app of the store may have an update, or was taken back.
             let from_store = apps(m).is_some_and(|a| a.apps.iter().any(|app| app.revision > 0));
-            let ask = key == STORE || (key == APPS && from_store);
+            let ask = key == STORE || (matches!(key, APPS | DRAWER) && from_store);
             return Some(if ask {
                 Effect::Apps(AppRequest::Store)
             } else {
@@ -304,6 +364,13 @@ impl Ui {
         }
         match key {
             "app_store" => return Some(Effect::Apps(AppRequest::Store)),
+            UPDATE_ALL => {
+                let updates = apps(m).map(|apps| self.app_store.updates(apps));
+                let ready = updates.into_iter().flatten();
+                let ready = ready.filter(|(own, offer)| !asks_for_more(own, offer));
+                let ids = ready.map(|(own, _)| own.id.clone()).collect();
+                return Some(Effect::Apps(AppRequest::Update(ids)));
+            }
             "app_cancel" => return Some(Effect::Apps(AppRequest::Cancel)),
             _ => {}
         }
@@ -317,9 +384,10 @@ impl Ui {
             "get" => AppRequest::Get(target),
             _ => return None,
         };
-        // Its page is about to change or go: back to the list.
+        // Its page is about to change or go: back to the drawer, or to the start screens.
         if !matches!(request, AppRequest::Open(_) | AppRequest::Get(_)) {
-            while m.navigation.filter != APPS && !m.navigation.history.is_empty() {
+            let there = |m: &AppModel| matches!(m.navigation.filter.as_str(), DRAWER | START);
+            while !there(m) && !m.navigation.history.is_empty() {
                 Self::back(m);
             }
         }
@@ -365,15 +433,11 @@ mod tests {
     }
 
     #[test]
-    fn apps_stand_on_home_when_the_platform_has_them_and_open_install_and_go() {
+    fn apps_open_install_and_go_from_the_drawer_and_not_from_home() {
         let (mut ui, mut m) = (Ui::default(), model());
-        assert!(!ui
-            .rows(&AppModel::default(), &[])
-            .iter()
-            .any(|r| r.key == APPS));
-        select(&mut ui, &mut m, APPS);
-        assert_eq!(crate::screens::screen_title(&m), "Apps");
-        select(&mut ui, &mut m, "apps:id:hello");
+        assert!(!ui.rows(&m, &[]).iter().any(|r| r.key == APPS));
+        ui.open_drawer(&mut m, None);
+        Ui::go(&mut m, Screen::SettingsSystem, "apps:id:hello");
         assert_eq!(
             select(&mut ui, &mut m, "app_open:hello"),
             Effect::Apps(AppRequest::Open("hello".into()))
@@ -383,17 +447,21 @@ mod tests {
             select(&mut ui, &mut m, "app_remove:hello"),
             Effect::Apps(AppRequest::Remove("hello".into()))
         );
-        assert_eq!(m.navigation.filter, APPS, "back on the list");
+        assert_eq!(m.navigation.filter, DRAWER, "back in the drawer");
         select(&mut ui, &mut m, "apps:from:/media/sd/Apps/maps");
         assert_eq!(
             select(&mut ui, &mut m, "app_install:/media/sd/Apps/maps"),
             Effect::Apps(AppRequest::Install("/media/sd/Apps/maps".into()))
         );
+        select(&mut ui, &mut m, APPS);
+        assert_eq!(crate::screens::screen_title(&m), "Manage Apps");
+        select(&mut ui, &mut m, START);
         select(&mut ui, &mut m, "apps:id:shell");
         assert_eq!(
             select(&mut ui, &mut m, "app_home:shell"),
             Effect::Apps(AppRequest::Home("shell".into()))
         );
+        assert_eq!(m.navigation.filter, START, "back at the start screens");
     }
 
     #[test]
@@ -442,7 +510,7 @@ mod tests {
     fn the_store_shows_what_an_app_may_use_before_it_is_installed() {
         let (mut ui, mut m) = (Ui::default(), model());
         with_store(&mut ui, &mut m);
-        select(&mut ui, &mut m, APPS);
+        ui.open_drawer(&mut m, None);
         assert_eq!(
             select(&mut ui, &mut m, STORE),
             Effect::Apps(AppRequest::Store)

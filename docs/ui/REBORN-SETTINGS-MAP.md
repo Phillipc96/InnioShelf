@@ -1,10 +1,12 @@
 # Reborn settings map
 
 <!-- knowledge-base-scope: source-contract -->
-> **Source-contract scope.** Where every setting lives (Settings v2, since 1.0 Beta 9.3.46; the plan is
+> **Source-contract scope.** Where every setting lives (since 1.0 Beta 10; the plan is
+> [REBORN-APPS-SKINS-SETTINGS-PLAN.md](REBORN-APPS-SKINS-SETTINGS-PLAN.md), Settings v2 before it
 > [REBORN-SETTINGS-V2-PLAN.md](REBORN-SETTINGS-V2-PLAN.md)) and the rules for adding one. Code:
-> `crates/reborn-ui/src/pages.rs` (`settings`, `system_menu`, `library`, Sound, Display & Skin, Battery,
-> Bluetooth's Sound Quality), `crates/reborn-ui/src/customize.rs` (Buttons & Wheel, Browsing, pickers),
+> `crates/reborn-ui/src/pages.rs` (`PLACES`, `settings`, `place`, `system_menu`, `library`, Sound, Display & Battery,
+> Bluetooth's Sound Quality), `crates/reborn-ui/src/customize.rs` (Buttons & Wheel, Home & Lists, pickers),
+> `crates/reborn-ui/src/views_places.rs` (the first page and its panel),
 > `crates/reborn-ui/src/settings_help.rs` (what every setting does: the line, the longer text, the default).
 
 ## Before you add a setting
@@ -15,8 +17,9 @@
    creep; requests that only some people want belong to plugins later).
 2. **Which question does it answer?** Pick the place below whose question it answers. If two seem to fit,
    take the one a listener would open first when looking for it.
-3. **Does the page still fit one screen?** At most six rows on a page (the root holds eight). If a page
-   would get a seventh, group related rows into a sub-page of their own with a name that says what is
+3. **Does the page still fit one screen?** At most five rows on a page (Bluetooth's Sound Quality, which
+   depends on the headphones, up to six; the root holds nine and scrolls by two). If a page
+   would get a sixth, group related rows into a sub-page of their own with a name that says what is
    inside, rather than letting the page scroll.
 4. **Name it by what it does, show its value.** The row's label says what changes ("Hold Time", not
    "Timing"); its value on the right says what it is now ("Normal", "2 buttons changed", not "On").
@@ -41,54 +44,66 @@ Restore Previous System does not throw the session away.
 | Bluetooth | Which headphones or speakers play, and how is music sent to them? |
 | Wi-Fi | Which network is the player on? |
 | Sound | How does the music sound, and where does it go? |
-| Display & Skin | How bright is the screen, when does it turn off, and how does Reborn look? |
+| Skins | How does everything look? |
+| Home & Lists | What does Home show, and how are the lists sorted? |
+| Music & Storage | Where is my music, how much room is left, where does my listening go? |
+| Display & Battery | How bright is the screen, when does it turn off, and how do I make the battery last? |
 | Buttons & Wheel | What do the buttons and the wheel do, and how do they feel? |
-| Library | What does Home show, how are lists sorted, where is my music, where does my listening go? |
-| Battery | How full is it, and how do I make it last? |
-| System | The player itself: updates, its name, the clock, reports, resets, about. |
+| System | The player itself: updates, the clock, reports, resets, about. |
+
+What is opened often stands first; the last two are reached by scrolling. Apps are not a setting: everything
+about them is in the app drawer (below).
 
 ## The tree
 
 ```
-Settings                     (a line under the places says what the one in focus holds)
-├ Bluetooth                  the switch, devices, Search for Devices · Sound Quality ›
+Settings                     (beside the places: what stands on the one in focus, with its values)
+├ Bluetooth                  the switch, devices, Search for Devices · Sound Quality › · This Player's Name
 │  └ Sound Quality           Codec Preference · each codec's Quality and Auto Rate the headphones offer
 ├ Wi-Fi                      networks, Other Network…
 ├ Sound                      Equalizer › · Normalize Volume · Balance › · Playback › · Output ›
 │  ├ Playback                Gapless Playback · Crossfade ›
 │  └ Output                  Headphone Jack / Bluetooth devices · Speaker · Headphone Level › · DAC Filter ›
-├ Display & Skin             Brightness card · Screen Off After › · Skin › · Smooth Scrolling
-├ Buttons & Wheel            Buttons › · Hold Time › · Fast Scrolling › · Wheel Click · Haptics ›
-│                            · Lists Wrap Around ›
+├ Skins                      a gallery: Get Skins › · the skin in use · Reborn · Reborn Light · every other skin
+├ Home & Lists               Home Menu › · Cover Flow · Sorting › · Play and Shuffle All · Artists List
+│  ├ Home Menu               the places on Home and their order, Now Playing last (a switch, no place to move to)
+│  └ Sorting                 Sort Albums · Artist's Albums › · Sort Genres · Ignore “The” and “A” · Audiobook Series
+├ Music & Storage            Scan for Music · Storage › · Wi-Fi Share › · Last.fm ›
+│  └ Files Not Read          the files a scan could not read (under Scan for Music, only while there are any)
+├ Display & Battery          Brightness card · Screen Off After › · Battery Saver ›
+├ Buttons & Wheel            Buttons › · Hold Time › · Scrolling › · Wheel Click · Haptics ›
 │  ├ Buttons                 Layout › · In Menus › · On Now Playing › · Screen Off › · Save/Discard
 │  │                         (or Delete This Layout) (each layer: the player drawn, a button's page,
 │  │                         its command picker)
-│  └ Fast Scrolling          Letters Start card · Letters Stay card · Letters in Album Views
-├ Library                    Home Menu › · Browsing › · Scan for Music · Storage › · Wi-Fi Share › · Last.fm ›
-│  ├ Home Menu               the places on Home and their order, Now Playing last (a switch, no place to move to)
-│  ├ Browsing                Cover Flow · Sorting › · Play and Shuffle All · Artists List · Audiobook Series
-│  │  │                      · FM Radio
-│  │  └ Sorting              Sort Albums · Artist's Albums › · Sort Genres · Ignore “The” and “A”
-│  └ Files Not Read          the files a scan could not read (under Scan for Music, only while there are any)
-├ Battery                    Charge · Status · Battery Saver ›
-└ System                     Software Update › · Name · Date & Time › · Error Reports ›
-                             · Reset & Maintenance › · About ›
-   (Name: the player's Bluetooth name, typed on the keyboard, #217; shown only when the platform tells it)
+│  └ Scrolling               Letters › · Lists Wrap Around › · Smooth Scrolling
+│     └ Letters              Letters Start card · Letters Stay card · Letters in Album Views
+└ System                     Software Update › · Date & Time › · Error Reports › · Reset & Maintenance › · About ›
+   (This Player's Name on Bluetooth: typed on the keyboard, #217; shown only when the platform tells it)
    (Date & Time: Time Zone › first, then the date and the time)
    (About › Version, tapped seven times: the service menu — Sleep, Storage, Diagnostics, Restart, Power Off)
 ```
 
-**The app drawer** (`crates/reborn-ui/src/app_drawer.rs`, filter "apps:drawer") shows every installed app in two rows
-that scroll sideways: holding Back on Home opens it (elsewhere that goes Home), and so does leaving an app the same way.
-Reborn draws it in every skin's colours; no skin layout replaces it.
+**The first page** (`views_places`): the places as a list with 45 px rows, and beside it a panel with the rows of
+the place in focus and how they are set (`pages::place`, the same rows the page itself shows, so the panel can't
+say something else), and what the place is for. Skins shows a picture of the skin in use. A skin that draws
+Settings itself shows each place's value in its row instead.
 
-**Apps** is not a setting but a place on Home (`crates/reborn-ui/src/apps_page.rs`, `Screen::SettingsSystem` with
-a filter "apps…"): it is there on a platform that has apps, with **Get Apps** (the store, `docs/APP-STORE.md`) first, can be
-hidden and moved in Home Menu like Videos, and opens, installs, updates and removes apps and chooses another home
-(Y2Linux `docs/planning/PROGRAMS-PLAN.md`).
+**Skins** (`Screen::Theme`, `views_store::gallery`) is drawn by Reborn in every skin's colours. The skin that was in
+use when it opened comes first after Get Skins and keeps that place while others are tried (`Ui::gallery_lead`).
+Pictures: the ones that came with Reborn (`skin-pictures/`, made by `tools/skins/pictures.py`, installed in
+`/usr/share/reborn/skin-pictures`), else the store's, else the skin's two colours.
+
+**The app drawer** (`crates/reborn-ui/src/app_drawer.rs`, `Screen::SettingsSystem` with "apps:drawer") is the one
+place for apps, outside the music player's own menus. Holding Back on Home opens it (elsewhere that goes Home), so
+does leaving an app the same way, and so does the button command **App Drawer**; a first start says so once. Pages
+of eight tiles, the wheel going along the top row, the bottom row and on to the next page: Reborn, the installed
+apps in the listener's order, apps on a storage that are not installed yet (dimmed), **Get Apps** (with how many
+updates there are) and **Manage**. Holding Select on an app: Open, Update, Move, About This App, Remove. Manage:
+Update All, Start Screen, and the folders in Apps that couldn't be used. All its pages are drawn by Reborn in every
+skin's colours (`views_apps`); no skin layout replaces them.
 
 Pages keep their `Screen` and filter from before (Buttons & Wheel is `Screen::Customize` without a filter,
-Buttons its "buttons" filter, Browsing "browsing", Battery Saver `Screen::SettingsDisplay` with
+Buttons its "buttons" filter, Home & Lists "browsing", Scrolling "scrolling", Battery Saver `Screen::SettingsDisplay` with
 "battery_saver", Sound Quality `Screen::Bluetooth` with "codecs"), so a session saved on any of them reads in
 older versions after Restore Previous System.
 
@@ -113,8 +128,8 @@ for the player (before `<!-- github-only -->`), fetched once over Wi-Fi and kept
 with the wheel (`Screen::WhatsNew`). **Show What's New After Updates** (off by default) opens them once on the first
 start of a new version, on Home or Now Playing; anywhere else a toast says where they are.
 
-**Fast Scrolling** (Buttons & Wheel, Y2Reborn #256 and #171; `Screen::Customize` with "fast_scrolling",
-`crates/reborn-ui/src/fast_scrolling.rs`) has two slider cards drawn as Display's Brightness card
+**Letters** (Fast Scrolling until Beta 10; Buttons & Wheel › Scrolling, Y2Reborn #256 and #171; `Screen::Customize` with "fast_scrolling",
+`crates/reborn-ui/src/fast_scrolling.rs`) has two slider cards drawn as the Brightness card
 (`views_settings::slider_card`): Select on a card lets the wheel move it and the setting follows at once, Select or
 Back ends. **Letters Start** (Easiest, -5 … -1, Normal, +1 … +5, Hardest: thirteen levels) sets the spin the
 wheel driver needs before it suggests letters (`FastScroll::gate`, `InputManager::set_letter_gate`; Normal = six
@@ -122,12 +137,12 @@ detents at a spin speed of 54 ms or less, the mean of the middle three of the la
 replayed on a player, `docs/ui/REBORN-WHEEL-CADENCE.md`). In letter mode a letter
 follows the last one the same way after 150 ms at the earliest (`LETTER_PACE`). **Letters Stay** (0.5–2.0 s in 0.1 s, 0.7 s as it came) is how long the letter stays
 after the last detent. **Letters in Album Views** (on): off, Albums and Cover Flow never step by letter and a
-spin moves two albums at most. Buttons & Wheel's row says Normal while all three are as they came, else Changed.
+spin moves two albums at most. Scrolling's row says Normal while all three are as they came, else Changed.
 
-Browsing's **Audiobook Series** (a switch, on by default, Y2Linux #144) shows a series on Audiobooks as one row
+Sorting's **Audiobook Series** (a switch, on by default, Y2Linux #144) shows a series on Audiobooks as one row
 that opens its books in series order (`books::series_books`); off, every book stands on its own.
 
-Browsing's **Play and Shuffle All** (a switch, on by default, Y2Reborn #251 and #252): off, lists start with their
+Home & Lists' **Play and Shuffle All** (a switch, on by default, Y2Reborn #251 and #252): off, lists start with their
 music and Play/Pause plays the row in focus (`list_actions::play_chosen`); on what plays already it pauses.
 
 **Sorting** (`Screen::Customize` with "sorting"): **Sort Genres** by name or by how many songs they hold (Y2Reborn
@@ -136,22 +151,23 @@ music and Play/Pause plays the row in focus (`list_actions::play_chosen`); on wh
 **Files Not Read** (`Screen::SettingsLibrary` with "unread_files", `state/unread-files.json`, Y2Reborn #304) lists the
 files the last scans could not open. Holding Select on one offers Delete….
 
-Browsing's **FM Radio** (a switch, on by default) decides whether Radio shows the player's own tuner. With it,
+**FM Radio** is not a row of Settings: holding Select on FM Radio in Radio offers **Hide FM Radio**, and while it is
+hidden Radio's last row is **Show FM Radio** (`Settings::fm_radio`). With FM,
 Radio opens as a choice of **FM Radio** and **Internet Radio** (the internet stations' menu is `Screen::Radio`
 with the filter "Internet Radio"); without it, or on a player with no tuner, Radio is the internet stations'
 menu itself. The first Y2 revision has the tuner but receives nothing: the page of a search that found no
-station offers **Hide FM Radio**, which turns the switch off.
+station offers **Hide FM Radio** too.
 
-Library's **Wi-Fi Share** is a page of `Screen::SettingsLibrary` (filter "share"): the address of the player's
+Music & Storage's **Wi-Fi Share** is a page of `Screen::SettingsLibrary` (filter "share"): the address of the player's
 file browser as a QR code and in letters, and the six-digit code it asks for. Sharing runs exactly while that
 page is on screen; **Stop Sharing** is Back ([plan](REBORN-WIFI-SHARE.md)).
 
-Library's **Storage** page ends with **SD Card as a USB Stick** (a switch, off by default; only when the platform
+Music & Storage's **Storage** page ends with **SD Card as a USB Stick** (a switch, off by default; only when the platform
 reports `sd_disk`): a connected computer then gets the SD card as a USB drive instead of a second Music Transfer
 storage, and Storage says "On the computer · Eject it there" while it has it (Y2Linux
 `docs/planning/SD-DISK-MODE-PLAN.md`). It runs `y2-platform usb-sd-disk on|off`.
 
-Library's hint line names the audio the last scan left out because Reborn cannot play its type ("43 files can't
+Music & Storage's hint line names the audio the last scan left out because Reborn cannot play its type ("43 files can't
 be played here (WMA, DSD), so they aren't in your library.", Y2Reborn #104); without such files the line explains the row in focus.
 
 **Reborn Light** (Y2Linux #112) is Reborn's own look in light colours, not a skin folder: the theme id
@@ -159,12 +175,12 @@ be played here (WMA, DSD), so they aren't in your library.", Y2Reborn #104); wit
 counterparts, glass to black, greys turned around, bright colours darkened to 4.5:1; covers untouched). Type on an
 accent fill uses `color::ON_ACCENT`, which stays white there.
 
-Skin's **Get Skins** ([the skin store](../SKIN-STORE.md)) and each skin's own page (hold Select on it in the picker)
+**Get Skins** ([the skin store](../SKIN-STORE.md)) and each skin's own page (hold Select on it in Skins)
 are pages of `Screen::Theme` with the filters `skins:store`, `skins:id:<id>`, `skins:pictures:<id>`,
 `skins:remove:<id>` and `skins:replace:<id>` (`reborn_ui::skin_store`, drawn by `views_store`, in every skin in
-Reborn's own look). It stands in the picker, after Reborn's two looks, because that is where one looks for another skin.
+Reborn's own look). It stands first in Skins, one turn back from the skin in use.
 
-Battery's **Battery Saver** (power plan 2026-11; on Display until Settings v2; a picker: Off, **At 15 %** by default, On) caps the screen at
+**Battery Saver** (power plan 2026-11; on Display & Battery; a picker: Off, **At 15 %** by default, On) caps the screen at
 30 % brightness and 15 s without a button press and stops Reborn's animation (`Ui::ui_motion`); the music and the
 listener's own Brightness and Screen Off After stay as set. At 15 % turns it on while the battery is at or below
 15 % with no cable, says so once in a toast, and the row then reads "On now"
@@ -196,7 +212,7 @@ Settings, and nothing else:
 The wheel goes Wi-Fi → Bluetooth → Brightness → Sleep Timer → Restart → Power Off; the menu opens on
 Brightness. Wi-Fi and Bluetooth: Select switches them, the icon fills with the accent while on (the tile stays plain, Y2Reborn #218). Brightness:
 Select, turn the wheel, Select (the Display card's adjustment). Holding Select on Wi-Fi, Bluetooth or
-Brightness opens Settings' Wi-Fi, Bluetooth or Display & Skin page instead, to choose a network or a device
+Brightness opens Settings' Wi-Fi, Bluetooth or Display & Battery page instead, to choose a network or a device
 (Y2Reborn #101); the menu closes and Back returns to the screen it was opened on. Sleep Timer opens the
 timer's picker. Restart
 and Power Off act at once and wait while the platform works (an update). Keep holding Power with the menu

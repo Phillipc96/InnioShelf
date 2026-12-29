@@ -19,7 +19,11 @@ mod flow;
 mod folders;
 mod fontdata;
 mod glyph_cache;
+pub mod skin_pictures;
 mod skin_store;
+pub use skin_store::SHIPPED as SHIPPED_PICTURE;
+mod views_apps;
+mod views_places;
 mod views_store;
 pub use app_drawer::LAUNCH;
 pub use glyph_cache::{
@@ -588,6 +592,12 @@ pub struct Ui {
     wanted_icons: RefCell<Vec<(u64, std::path::PathBuf)>>,
     /// The app that is opening (`app_drawer`).
     launch: Option<app_drawer::Launch>,
+    /// The skin in use when Skins was opened (`pages::theme`).
+    gallery_lead: Option<String>,
+    /// The small picture of each skin that came with Reborn; the large one lies beside it.
+    pub skin_pictures: std::collections::BTreeMap<String, std::path::PathBuf>,
+    /// The app being moved in the drawer.
+    app_moving: Option<reorder::Carry>,
     counts: RefCell<CountsCache>,
     /// How many album artists there are, where they differ from the artists.
     pub(crate) album_artists: std::cell::Cell<Option<usize>>,

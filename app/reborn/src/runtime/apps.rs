@@ -11,7 +11,7 @@ const LISTED_WITHIN: Duration = Duration::from_millis(500);
 /// How a request went (`None`: only the list was asked for), and the apps there are after it.
 pub(crate) type AppReply = Receiver<(Option<(AppRequest, Result<(), String>)>, Option<Apps>)>;
 
-/// The apps at the start, before the first platform observation: Home shows its Apps row at once.
+/// The apps at the start, before the first platform observation: the drawer has them at once.
 pub(crate) fn list_apps() -> AppReply {
     let (tx, rx) = sync_channel(1);
     let _ = thread::Builder::new().name("apps".into()).spawn(move || {
@@ -25,6 +25,7 @@ impl Runtime {
         match &request {
             AppRequest::Store => return self.open_app_store(),
             AppRequest::Get(id) => return self.get_app(id.clone()),
+            AppRequest::Update(ids) => return self.update_apps(ids.clone()),
             AppRequest::Cancel => {
                 self.cancel_app();
                 return Ok(());
@@ -77,7 +78,25 @@ impl Runtime {
         self.ui.open_drawer(&mut self.model, Some(&left));
     }
 
+    /// Said once, on Home, on a player with apps: nothing on Home shows the way to them.
+    fn tell_of_drawer(&mut self) {
+        if self.model.settings.knows_drawer || self.headless {
+            return;
+        }
+        let opened = self.ui.on_drawer(&self.model);
+        if !opened && !self.ui.can_tell_of_drawer(&self.model) {
+            return;
+        }
+        if !opened {
+            self.ui.tell_of_drawer();
+            self.dirty.mark_render();
+        }
+        self.model.settings.knows_drawer = true;
+        self.checkpoint();
+    }
+
     pub(crate) fn poll_apps(&mut self) {
+        self.tell_of_drawer();
         if self.ui.end_launch(false) {
             self.dirty.mark_render();
         }
@@ -100,6 +119,7 @@ impl Runtime {
                 | AppRequest::Home(_)
                 | AppRequest::Store
                 | AppRequest::Get(_)
+                | AppRequest::Update(_)
                 | AppRequest::Cancel => {}
             },
             Err(why) => {

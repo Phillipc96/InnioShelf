@@ -100,6 +100,15 @@ pub struct AppStore {
     /// Apps taken back: (id, up to this revision, why).
     pub withdrawn: Vec<(String, u32, String)>,
     pub work: Option<StoreWork>,
+    /// Update All: how many still wait behind the one on its way.
+    pub waiting: usize,
+}
+
+/// Whether `offer` asks for something the installed app may not do: the owner has to see that
+/// first, so Update All leaves it out.
+pub fn asks_for_more(own: &App, offer: &StoreApp) -> bool {
+    let granted = |p| own.permissions.contains(p);
+    !offer.permissions.iter().all(granted)
 }
 
 impl AppStore {
@@ -117,6 +126,11 @@ impl AppStore {
     pub fn update(&self, app: &App) -> Option<&StoreApp> {
         let newer = |offer: &&StoreApp| app.revision > 0 && offer.revision > app.revision;
         self.app(&app.id).filter(newer)
+    }
+    /// The installed apps with a newer revision this player can run, and that revision.
+    pub fn updates<'a>(&'a self, apps: &'a Apps) -> impl Iterator<Item = (&'a App, &'a StoreApp)> {
+        let own = apps.apps.iter().filter(|app| app.from.is_none());
+        own.filter_map(|app| Some((app, self.update(app).filter(|offer| !offer.too_new)?)))
     }
 }
 
@@ -175,6 +189,8 @@ pub enum AppRequest {
     Store,
     /// Install or update from the store.
     Get(String),
-    /// Stop that download.
+    /// Update these from the store, one after the other.
+    Update(Vec<String>),
+    /// Stop that download, and what waits behind it.
     Cancel,
 }

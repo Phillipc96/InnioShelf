@@ -1,6 +1,19 @@
 # Current Reborn state on the Y2
 
-## Apps: drawer, store, opening and coming back (Beta 9.3.80)
+## Apps, Skins and Settings redesign (for Beta 10; not on a player yet)
+
+- **Drawer**: pages of eight (top row, bottom row, next page), the listener's order (`Settings::app_order`, Move), a
+  menu on hold, updates marked, apps on a storage dimmed, Manage (`apps_page::manage`: Update All, Start Screen,
+  Couldn't Be Used). Apps is no longer on Home (`home::HOME_PLACES`); an older Reborn shows it again. The command
+  App Drawer opens it from any button; Home says once where the apps are (`Settings::knows_drawer`). `views_apps`
+  draws the store, an app's page and Manage in every skin's colours.
+- **Update All** (`runtime/app_store.rs`): one after another; an update that asks for more than was granted is left out
+  and has its own row.
+- **Settings**: nine places (`pages::PLACES`) with a panel beside them (`views_places`); pages of at most five rows.
+  Skins and Home & Lists are places; Battery is part of Display & Battery. Keys and filters are unchanged.
+- **Skins**: a gallery with pictures (`views_store::gallery`, `Ui::skin_pictures`, `skin-pictures/`).
+
+## Apps: drawer, store, opening and coming back (Beta 9.3.80; the drawer and Manage changed since, above)
 
 - **Drawer** (`crates/reborn-ui/src/app_drawer.rs`): filter "apps:drawer" on `Screen::SettingsSystem`, two rows gliding
   sideways: Reborn, the installed apps, Get Apps, All Apps. Holding Back on Home opens it; Back or holding Back leaves;
