@@ -141,6 +141,8 @@ def request_text(about: dict, wish: dict, report: dict, login: str, number: int,
             "**For you to check:**\n"
             "- [ ] The code does what the description says, and nothing else\n"
             "- [ ] Each permission is needed; with `network`: where it connects to, and what it sends there\n"
+            + ("- [ ] It syncs with anybody's server or account, asks where to save, and asks before it deletes "
+               "(Y2Linux `docs/developer/SYNC-APPS.md`)\n" if "music" in wanted else "") +
             "- [ ] No code that is hard to read on purpose, and no copied logos, pictures or music\n\n"
             "Merging accepts the app. `tools/apps/apps.py publish` builds it from this source, signs it and puts it into the "
             f"store.\n\nCloses #{number}\n")

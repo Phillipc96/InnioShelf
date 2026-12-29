@@ -42,7 +42,7 @@ export PATH="$PATH:$PWD/Y2Linux/sdk"</code></pre></li>
       <pre class="code"><code>y2app new "My App"
 y2app sim my-app</code></pre>
       Arrow keys turn the wheel, Enter is Select, Esc is Back. Change <code>main.c</code> and run it again. The guide explains <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md#3-how-an-app-is-built-up">how an app is built up</a> and the <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md#4-pages-you-dont-have-to-draw">ready-made pages</a>: menus, texts, questions and writing with the wheel.</li>
-    <li><strong>Ask for what you use, and nothing more.</strong> In <code>manifest.json</code> an app names its <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md#5-permissions">permissions</a>: <code>sound</code>, <code>network</code>, <code>files</code> (reading only) and <code>vibration</code>. People see them before they install. Without any, an app has the screen, the buttons and its own saved files.</li>
+    <li><strong>Ask for what you use, and nothing more.</strong> In <code>manifest.json</code> an app names its <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md#5-permissions">permissions</a>: <code>sound</code>, <code>network</code>, <code>files</code> (reading only), <code>vibration</code>, and <code>music</code> (adding songs in a folder of its own). People see them before they install. Without any, an app has the screen, the buttons and its own saved files.</li>
     <li><strong>Try it on a player</strong>, if you have one: <code>y2app install my-app --to</code> and the path of your SD card, then on the player hold Back on Home, choose your app, <strong>Install</strong>.</li>
   </ol>
 
@@ -55,6 +55,7 @@ y2app sim my-app</code></pre>
     <li>Libraries you use are there as source. Don't load the ones on the player, such as its FFmpeg: they can change with any update. Finished programs are refused, and a <code>Makefile</code> is not used.</li>
     <li>Your own work, or work you may share: no copied logos, pictures or music, and no secret keys in the code.</li>
     <li>At most 8 MB packed, and no <code>full_access</code>.</li>
+    <li>An app that <strong>syncs music</strong> works for everybody, not only with your own server or account: people choose their server and where to save on the player. <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/SYNC-APPS.md">The guide for sync apps</a> has an example to start from and what the store looks for.</li>
   </ul>
   <p>Then let the tool look. It finds most of what the store would send back:</p>
   <pre class="code"><code>y2app check my-app
@@ -85,7 +86,7 @@ y2app sim my-app --shots pictures</code></pre>
   <ul class="links">
     <li><a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md">Make an app</a>: the whole way, with every step explained</li>
     <li><a href="https://github.com/SchulzCode/Y2Linux/blob/main/sdk/c/y2program.h">Every function</a> of the library, and the <a href="https://github.com/SchulzCode/Y2Linux/blob/main/sdk/c/y2ui.h">ready-made pages</a></li>
-    <li>Examples to copy from: <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/hello">the smallest app</a>, <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/metronome">sound</a>, <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/reader">files and lists</a>, <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/news">the internet</a></li>
+    <li>Examples to copy from: <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/hello">the smallest app</a>, <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/metronome">sound</a>, <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/reader">files and lists</a>, <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/news">the internet</a>, <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/music-sync">syncing music</a></li>
     <li><a href="https://github.com/SchulzCode/Y2Reborn/blob/main/docs/APP-STORE.md">How the store works</a>, and what protects the players</li>
     <li><a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/PROGRAMS.md">What happens underneath</a>, for other languages and for start screens in place of Reborn</li>
     <li><a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/APPS.md">Using apps</a> on the player</li>

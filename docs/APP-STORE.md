@@ -16,11 +16,15 @@ a person reads that source.
 - Made with the SDK, in C or C++, and built by `y2app build` alone. A `Makefile` or a finished program in it is ignored or
   refused; libraries you use go in as source. Libraries found on the player, such as its FFmpeg, are not part of the SDK
   and can change with any update: an app may not load them.
-- `"api": 2`, `"role": "app"`, a `description`, and no `full_access`.
+- `"api": 2` (3 for `music`), `"role": "app"`, a `description`, and no `full_access`.
 - Source in a public repository on GitHub, GitLab or Codeberg, under one of the form's licences.
 - Only the permissions it needs. With `network`, the form says which servers it talks to and what it sends there.
 - At most 8 MB packed. `assets` may hold pictures, sounds, texts, fonts and data.
 - `screenshots.txt` with at least one `shot`: those are its pictures in the store.
+- An app that syncs music (`music`) serves everybody who has such a server or service: no fixed address, account or key in
+  it, set up on the player with a login that is tried at once, the owner chooses the storage, and nothing is deleted
+  without asking. [The guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/SYNC-APPS.md) has the list and
+  an example to build on.
 - Nothing that hides what it does, copies someone's work, collects what people do, or needs a paid key in its code.
 
 `y2app check` finds the first two, and `y2app sim --shots pictures` shows the pictures.
@@ -50,6 +54,9 @@ send a new version of it.
 | Player, installing | `reborn-store` reads the list only when the signature holds and refuses one older than the newest it has seen; checks size and SHA-256; takes plain files only; and refuses an app that asks for anything the page didn't show. The platform copies it and renames it into place, so a power cut leaves the old app or the new one. |
 | Player, running | The app is a user of its own with no rights, behind a system call filter, and gets the devices and files of its permissions only (Y2Linux [PROGRAMS.md](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/PROGRAMS.md)). It can't write to the storages, the settings or the system, can't grab the buttons, and can't keep Back or Power from working. A player that can't do this opens no app. |
 | Taking back | `withdraw` removes an app; players that have it show why, and don't open it any more, from the next time they see the list. |
+
+With `music` an app can add, list and remove songs in `App Music/<id>` on each storage, nowhere else, and the player
+writes the files for it. They stay when the app is removed.
 
 What stays possible: an app with `network` **and** `files` could send files away. Reading the code is what finds that, and
 the player shows both permissions before it installs. A hole in the Linux kernel could let an app out.
