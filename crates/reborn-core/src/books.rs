@@ -104,28 +104,58 @@ pub(crate) fn subdivision(name: &str) -> bool {
             || (name == "side" && number.len() == 1))
 }
 
+/// Whether a name can fold to one of the names above at all: they all begin with one of three
+/// letters. Asked of every folder of every song when the library loads, so nothing is copied.
+fn worth_folding(name: &str) -> bool {
+    match name.chars().find(|c| c.is_alphanumeric()) {
+        Some(first) if first.is_ascii() => {
+            matches!(first.to_ascii_lowercase(), 'a' | 'h' | 'p')
+        }
+        first => first.is_some(),
+    }
+}
+
 /// Whether `track` is a podcast episode. An Audiobooks folder wins: people who kept their podcasts
 /// there find them where they were.
 pub fn is_podcast(track: &Track) -> bool {
-    !track.is_radio()
-        && !track.is_video()
-        && marker(&track.path).is_none()
-        && (named_folder(&track.path, &PODCAST_FOLDERS).is_some()
-            || PODCAST_GENRES.contains(&fold(&track.genre).as_str()))
+    kind(track).1
+}
+
+/// Whether `track` is a part of a book and whether it is an episode, in one walk over its path.
+fn kind(track: &Track) -> (bool, bool) {
+    if track.is_radio() {
+        return (false, false);
+    }
+    let (mut book, mut podcast) = (false, false);
+    for folder in track.path.parent().into_iter().flat_map(Path::components) {
+        let name = folder.as_os_str().to_string_lossy();
+        if worth_folding(&name) {
+            let name = fold(&name);
+            book |= FOLDERS.contains(&name.as_str());
+            podcast |= PODCAST_FOLDERS.contains(&name.as_str());
+        }
+    }
+    if !book && !podcast && worth_folding(&track.genre) {
+        let genre = fold(&track.genre);
+        podcast = PODCAST_GENRES.contains(&genre.as_str());
+        book = !podcast && GENRES.contains(&genre.as_str());
+        podcast &= !track.is_video();
+        return (book || is_m4b(&track.path), podcast);
+    }
+    podcast &= !book && !track.is_video();
+    (book || is_m4b(&track.path), podcast)
 }
 
 /// Sets what `track` is (once, when the library loads).
 pub fn mark(track: &mut Track) {
-    track.podcast = is_podcast(track);
-    track.book = track.podcast || is_book(track);
+    let (book, podcast) = kind(track);
+    track.podcast = podcast;
+    track.book = podcast || book;
 }
 
 /// Whether `track` is a part of an audiobook.
 pub fn is_book(track: &Track) -> bool {
-    !track.is_radio()
-        && (marker(&track.path).is_some()
-            || is_m4b(&track.path)
-            || GENRES.contains(&fold(&track.genre).as_str()))
+    kind(track).0
 }
 
 /// The folder that may hold a book's series: the book's own folder when
@@ -751,6 +781,9 @@ pub struct Progress {
 pub struct Shelf {
     #[serde(default)]
     pub books: std::collections::BTreeMap<String, Progress>,
+    /// The books shown without their chapters, by key (Y2Reborn #322).
+    #[serde(default)]
+    pub whole: std::collections::BTreeSet<String>,
 }
 
 /// Rewind on resume: a little after a short pause, more after a long one.
@@ -907,6 +940,20 @@ mod tests {
         t.book = is_book(&t);
         t
     }
+    #[test]
+    fn every_name_that_marks_a_file_is_worth_folding() {
+        let folders = FOLDERS.iter().chain(&PODCAST_FOLDERS);
+        for name in folders.chain(&GENRES).chain(&PODCAST_GENRES) {
+            assert!(worth_folding(name), "{name}");
+            assert!(
+                worth_folding(&format!("[{}]", name.to_uppercase())),
+                "{name}"
+            );
+        }
+        assert!(worth_folding("Äudiobooks") && worth_folding("ＰＯＤＣＡＳＴＳ"));
+        assert!(!worth_folding("Music") && !worth_folding("") && !worth_folding("2024"));
+    }
+
     #[test]
     fn podcasts_are_shows_of_single_episodes_apart_from_the_audiobooks() {
         let mut tracks: Vec<Track> = [

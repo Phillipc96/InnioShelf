@@ -6,7 +6,7 @@ use crate::{
     screens::{is_current, row_track, screen_title, visible_rows_for},
     text::{self, Face},
     theme::{alpha, color, HEIGHT, WIDTH},
-    Item, Ui,
+    Ui,
 };
 use reborn_core::{AppModel, MediaSource, Screen, Track};
 use reborn_graphics::{Quad, Tex};
@@ -201,7 +201,7 @@ pub fn music(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
     let rows_at = c.draw.len();
     for (i, row) in rows.iter().enumerate().skip(first).take(MUSIC_ROWS) {
         let (tint, icon) = match row.key.as_str() {
-            "artists" => (0x6EA0FFFF, Icon::Person),
+            "artists" | "album_artists" => (0x6EA0FFFF, Icon::Person),
             "albums" => (0xFF7A59FF, Icon::Vinyl),
             "tracks" => (0x38C9B4FF, Icon::Headphones),
             "genres" => (0xA07BFFFF, Icon::Note),
@@ -445,7 +445,7 @@ pub(crate) fn letter_bubble(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Tra
 // ---------------------------------------------------------------- album grid
 
 fn albums_grid(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bool) {
-    components::status_bar(c, ui, m, &screen_title(m), true);
+    components::status_bar(c, ui, m, &ui.list_title(m), true);
     let count = ui.row_count(m, tracks);
     let focus = m.navigation.focus.min(count.saturating_sub(1));
     let focus_row = focus / 4;
@@ -470,6 +470,9 @@ fn albums_grid(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
         } else {
             cover_rounded(c, ui, art, x, y, size, 8.);
             c.rrect(x, y, size, size, 8., 0x00000046);
+        }
+        if let Some(on) = ui.selection_mark(m, &row.key) {
+            components::select_mark(c, x + size - 14., y + 14., on, ui.accent());
         }
     }
     if let Some(row) = ui.row_at(m, tracks, focus) {
@@ -538,9 +541,14 @@ pub(crate) fn album_line(total: crate::AlbumTotal) -> String {
 // ------------------------------------------------------------ album / artist
 
 pub(crate) fn pill_row(c: &mut Canvas, x: f32, y: f32, labels: &[(&str, bool)], interactive: bool) {
+    // Three with long names stand closer inside, so that the last one ends on the screen.
+    let gaps = 12. * labels.len().saturating_sub(1) as f32;
+    let words: f32 = labels.iter().map(|(l, _)| text::width(Face::S13, l)).sum();
+    let room = (WIDTH - 16. - x - gaps - words) / labels.len().max(1) as f32;
+    let pad = room.clamp(16., 44.);
     let mut x = x;
     for (label, focused) in labels {
-        let w = text::width(Face::S13, label) + 44.;
+        let w = text::width(Face::S13, label) + pad;
         components::button(c, x, y, w, 34., label, Face::S13, interactive && *focused);
         x += w + 12.;
     }
@@ -566,7 +574,6 @@ fn album_page(
     // The header stays; only the songs under it scroll (8.37).
     let lead = ui.header_lead(m, tracks);
     let first = components::header_list_first(focus, lead, count, m.navigation.scroll);
-    let rows_all = ui.visible_rows(m, tracks, 0, 1);
     // Opening from Cover Flow: the centre cover flies into the header box.
     let opening = ui
         .transition_progress()
@@ -591,7 +598,7 @@ fn album_page(
             let number = if t.track > 0 {
                 t.track as usize
             } else {
-                index - 1
+                index + 1 - lead
             };
             c.text_mid_center(
                 34.,
@@ -663,17 +670,18 @@ fn album_page(
             Face::R15,
             color::TEXT,
         );
-        if let Some(Item { secondary, .. }) = rows_all.first() {
-            c.text_mid(144., 119., 310., secondary, Face::R11, color::MUTED);
-        }
+        let detail = ui.page_detail(m, tracks);
+        c.text_mid(144., 119., 310., &detail, Face::R11, color::MUTED);
     }
-    pill_row(
-        c,
-        144.,
-        134.,
-        &[("Play All", focus == 0), ("Shuffle All", focus == 1)],
-        interactive,
-    );
+    if lead > 0 {
+        pill_row(
+            c,
+            144.,
+            134.,
+            &[("Play All", focus == 0), ("Shuffle All", focus == 1)],
+            interactive,
+        );
+    }
     if let Some(t) = opening {
         fly_in(c, rows_at..rows_end, cover_at, rest_at, t);
     }
@@ -736,7 +744,7 @@ fn artist_page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
     cover(c, ui, key, 24., 52., 64.);
     c.round_off(24., 52., 64., 32., color::BG);
     let all = ui.rows(m, tracks);
-    let play = all.first();
+    let lead = ui.header_lead(m, tracks);
     if let Some(t) = head {
         c.text_mid(
             108.,
@@ -749,36 +757,40 @@ fn artist_page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
             Face::S25,
             color::TEXT,
         );
-        let albums = all.len().saturating_sub(ARTIST_HEAD);
+        let albums = all.len().saturating_sub(lead);
         let sub = format!(
             "{} · {}",
             components::count(albums, "album", "albums"),
-            play.map(|p| p.secondary.split(" · ").next().unwrap_or("").to_owned())
+            ui.page_detail(m, tracks)
+                .split(" · ")
+                .next()
                 .unwrap_or_default()
         );
         c.text_mid(108., 96., 350., &sub, Face::R13, color::MUTED);
     }
-    pill_row(
-        c,
-        108.,
-        112.,
-        &[("Play All", focus == 0), ("Shuffle All", focus == 1)],
-        interactive,
-    );
+    if lead > 0 {
+        pill_row(
+            c,
+            108.,
+            112.,
+            &[("Play All", focus == 0), ("Shuffle All", focus == 1)],
+            interactive,
+        );
+    }
     components::section_label(c, 28., 172., "Albums");
     // Three covers at a time, the focused one lifted.
-    let albums = all.len().saturating_sub(ARTIST_HEAD);
+    let albums = all.len().saturating_sub(lead);
     if albums == 0 {
         return;
     }
-    let album_focus = focus.saturating_sub(ARTIST_HEAD);
+    let album_focus = focus.saturating_sub(lead);
     let first = album_focus.saturating_sub(2);
     for slot in 0..3usize.min(albums - first) {
         let index = first + slot;
-        let Some(row) = all.get(ARTIST_HEAD + index) else {
+        let Some(row) = all.get(lead + index) else {
             continue;
         };
-        let selected = interactive && focus >= ARTIST_HEAD && index == album_focus;
+        let selected = interactive && focus >= lead && index == album_focus;
         let x = 24. + slot as f32 * 150.;
         let art = row.art.and_then(|a| tracks.get(a).map(|t| (a, t)));
         if selected {
@@ -815,7 +827,7 @@ fn artist_page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
         .collect();
     ahead.sort_by_key(|index| (index.abs_diff(album_focus), *index < album_focus));
     for index in ahead {
-        let art = all.get(ARTIST_HEAD + index).and_then(|row| row.art);
+        let art = all.get(lead + index).and_then(|row| row.art);
         if let Some((at, track)) = art.and_then(|a| tracks.get(a).map(|t| (a, t))) {
             let key = components::art_key(track);
             if !ui.thumb_resident(key) {
@@ -826,9 +838,6 @@ fn artist_page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
 }
 
 /// Albums either side of the focus on an artist's page whose covers are loaded before they show.
-/// The rows above an artist's albums: Play All and Shuffle All (Y2Reborn #245).
-const ARTIST_HEAD: usize = 2;
-
 const COVERS_AHEAD: usize = 5;
 
 // ------------------------------------------------------------------- folders

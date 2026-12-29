@@ -45,6 +45,9 @@ pub struct ScanMetrics {
     /// Playlists need not walk a 120 000-song card again (Beta 8.39).
     #[serde(skip)]
     pub playlists: Vec<(PathBuf, Vec<PathBuf>)>,
+    /// The files behind `unreadable` in the folders this scan opened. Not in logs or reports.
+    #[serde(skip)]
+    pub unread_files: Vec<PathBuf>,
     pub discovered: u64,
     pub reused: u64,
     pub rescanned: u64,
@@ -1686,6 +1689,7 @@ impl ScanBatch<'_> {
         Ok(())
     }
     fn count_unreadable(&mut self, path: &Path) {
+        self.stats.unread_files.push(path.to_path_buf());
         if let Some(folder) = path.parent() {
             *self.unreadable_in.entry(folder.to_path_buf()).or_default() += 1;
         }

@@ -6,6 +6,7 @@ mod buttons;
 mod dark;
 mod diagnostics;
 mod eq_files;
+mod files;
 mod fm;
 mod graphics_recovery;
 mod lyrics;

@@ -9,7 +9,7 @@ use crate::apps_page;
 use crate::{
     components::output_label, BluetoothDeviceView, Item, NetworkView, RowKind, Ui, WifiStatus,
 };
-use reborn_core::home::Shelves;
+use reborn_core::home::{Shelves, NOW_PLAYING};
 use reborn_core::{
     platform::{
         human_bytes, ChargingState, HealthLevel, LowBattery, SdCard, SleepPhase, SleepProblem,
@@ -60,10 +60,13 @@ impl Page {
 
 /// Home (UI v4): the places a listener starts from, in the listener's order (Y2Reborn #53):
 /// Audiobooks once the library holds a book (Beta 8.19, can be switched off), any Music lists
-/// pinned, and Home's own places unless taken off (#52, #55). Now Playing stays first, Settings
-/// last. `shelves` is what the player holds (`Ui::home_shelves`).
+/// pinned, and Home's own places unless taken off (#52, #55). Now Playing stands first (it can be
+/// hidden, Y2Reborn #334), Settings last. `shelves` is what the player holds (`Ui::home_shelves`).
 pub(crate) fn home_rows(s: &Settings, shelves: Shelves) -> Vec<Item> {
-    let mut rows = vec![row("Now Playing", "now_playing", "")];
+    let mut rows = vec![];
+    if s.home_shows(NOW_PLAYING) {
+        rows.push(row("Now Playing", NOW_PLAYING, ""));
+    }
     rows.extend(
         s.home_places()
             .into_iter()
@@ -105,7 +108,13 @@ fn home_menu(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
             };
             row(label, &row_key, note).with_kind(RowKind::Toggle(on))
         });
-    let mut page = Page::rows(rows.collect());
+    let mut rows: Vec<Item> = rows.collect();
+    // Last here, as it has no place to be moved to: it always stands first on Home.
+    rows.push(
+        row("Now Playing", "home_show:now_playing", "")
+            .with_kind(RowKind::Toggle(m.settings.home_shows(NOW_PLAYING))),
+    );
+    let mut page = Page::rows(rows);
     page.status = Some("Hold the centre button on an item to move it.".into());
     page
 }
@@ -113,6 +122,7 @@ fn home_menu(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
 /// Music: the library's lists, each with how much it holds.
 fn music(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
     let [artists, albums, songs, genres] = ui.library_counts(m, tracks);
+    let album_artists = ui.album_artist_count(m);
     let counted = |n: usize, one: &str, many: &str| {
         if n == 0 {
             String::new()
@@ -120,28 +130,34 @@ fn music(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
             crate::components::count(n, one, many)
         }
     };
-    vec![
+    let mut rows = vec![
         row("Artists", "artists", counted(artists, "artist", "artists")),
         row("Albums", "albums", counted(albums, "album", "albums")),
         row("Songs", "tracks", counted(songs, "song", "songs")),
         row("Genres", "genres", counted(genres, "genre", "genres")),
         row("Folders", "folders", ""),
-    ]
-    .into_iter()
-    // Recently Added, Recently Played, Most Played (Y2Reborn #109, #158).
-    .chain(
-        crate::play_options::LISTS
-            .iter()
-            .map(|(filter, title)| row(title, &format!("list:{filter}"), "")),
-    )
-    // Playlists and Search taken off Home stay at hand here.
-    .chain(
-        [("playlists", "Playlists"), ("search", "Search")]
-            .into_iter()
-            .filter(|(key, _)| !m.settings.home_shows(key))
-            .map(|(key, label)| row(label, key, "")),
-    )
-    .collect()
+    ];
+    // Beside everyone who sings (Artists List: All Artists), where the two lists differ
+    // (Y2Linux #86).
+    if let Some(n) = album_artists {
+        let n = counted(n, "artist", "artists");
+        rows.insert(1, row("Album Artists", "album_artists", n));
+    }
+    rows.into_iter()
+        // Recently Added, Recently Played, Most Played (Y2Reborn #109, #158).
+        .chain(
+            crate::play_options::LISTS
+                .iter()
+                .map(|(filter, title)| row(title, &format!("list:{filter}"), "")),
+        )
+        // Playlists and Search taken off Home stay at hand here.
+        .chain(
+            [("playlists", "Playlists"), ("search", "Search")]
+                .into_iter()
+                .filter(|(key, _)| !m.settings.home_shows(key))
+                .map(|(key, label)| row(label, key, "")),
+        )
+        .collect()
 }
 
 /// Customize's Home Menu value: "Standard", the pinned lists, what is

@@ -93,6 +93,9 @@ impl Runtime {
 
     fn marks(&self, book: &Book) -> Vec<Vec<ChapterMark>> {
         let library = &self.model.library;
+        if library.shelf.whole.contains(&book.key) {
+            return vec![vec![]; book.parts.len()];
+        }
         book.parts
             .iter()
             .map(|&i| {
@@ -180,10 +183,27 @@ impl Runtime {
                 }
             }
         }
-        if !got {
-            return;
+        if got {
+            self.renew_chapters();
         }
+    }
+
+    /// Show a book's chapters, or each of its files as one piece.
+    pub(crate) fn set_book_chapters(&mut self, key: String, shown: bool) {
+        let whole = &mut self.model.library.shelf.whole;
+        if shown {
+            whole.remove(&key);
+        } else {
+            whole.insert(key);
+        }
+        self.write_shelf();
+        self.renew_chapters();
+    }
+
+    /// The playing book's chapters, from the marks known now.
+    fn renew_chapters(&mut self) {
         if let Some(listening) = &self.model.book {
+            let whole = self.model.library.shelf.whole.contains(&listening.key);
             let parts: Vec<&Track> = listening
                 .parts
                 .iter()
@@ -197,6 +217,7 @@ impl Runtime {
                             .library
                             .chapters
                             .get(&t.path)
+                            .filter(|_| !whole)
                             .cloned()
                             .unwrap_or_default()
                     })

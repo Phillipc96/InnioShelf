@@ -393,7 +393,8 @@ fn home_menu_switches_pin_and_unpin_from_library() {
             "home_show:playlists",
             "home_show:radio",
             "home_show:apps",
-            "home_show:search"
+            "home_show:search",
+            "home_show:now_playing"
         ]
     );
     assert_eq!(rows[1].kind, crate::RowKind::Toggle(true));
@@ -425,7 +426,7 @@ fn home_menu_switches_pin_and_unpin_from_library() {
 }
 
 #[test]
-fn home_places_can_be_hidden_but_now_playing_and_settings_stay() {
+fn home_places_can_be_hidden_but_settings_stays() {
     let ui = radios();
     let mut m = app(Screen::Home);
     let tracks = m.library.tracks.clone();
@@ -451,6 +452,9 @@ fn home_places_can_be_hidden_but_now_playing_and_settings_stay() {
     ] {
         m.settings.show_on_home(key, false);
     }
+    assert_eq!(keys(&m), ["settings"]);
+    assert_eq!(summary(&mut m), "5 hidden");
+    m.settings.show_on_home("now_playing", true);
     assert_eq!(keys(&m), ["now_playing", "settings"]);
     assert_eq!(summary(&mut m), "4 hidden");
     // Pinned lists still stand on Home without Music.
@@ -2008,8 +2012,8 @@ fn settings_has_eight_places_and_each_setting_has_one_home() {
         labels(&ui, &m),
         [
             "Cover Flow",
-            "Sort Albums",
-            "Artist's Albums",
+            "Sorting",
+            "Play and Shuffle All",
             "Artists List",
             "Audiobook Series",
             "FM Radio"
@@ -2025,12 +2029,20 @@ fn settings_has_eight_places_and_each_setting_has_one_home() {
         select_key(&mut ui, &mut m, "album_view"),
         Effect::SetAlbumView(reborn_core::AlbumView::Grid)
     );
+    select_key(&mut ui, &mut m, "customize:sorting");
+    assert_eq!(
+        crate::screens::screen_title(&m),
+        "Browsing › Sorting",
+        "where it is"
+    );
     assert_eq!(row(&ui, &m, "album_order").secondary, "By Title");
     assert_eq!(
         select_key(&mut ui, &mut m, "album_order"),
         Effect::SetAlbumOrder(reborn_core::AlbumOrder::Artist)
     );
     assert!(hint(&ui, &m).contains("each artist's albums together"));
+    ui.model_action(&mut m, Action::Back);
+    assert_eq!(m.navigation.filter, "browsing");
     assert_eq!(row(&ui, &m, "artists_list").secondary, "All Artists");
     assert_eq!(
         select_key(&mut ui, &mut m, "artists_list"),
@@ -7898,7 +7910,8 @@ fn a_book_pages_single_rows_are_those_of_the_whole_page() {
     m.library
         .chapters
         .insert(first, vec![mark(0), mark(30_000)]);
-    check(&ui, &m, 5);
+    // Hide Chapters comes with marks inside a file.
+    check(&ui, &m, 6);
 }
 
 #[test]
@@ -7966,7 +7979,8 @@ fn albums_artists_genres_and_search_results_queue_as_a_whole() {
             "Shuffle",
             "Play Next",
             "Add to Queue",
-            "Add to Playlist…"
+            "Add to Playlist…",
+            "Select…"
         ]
     );
     m.navigation.modal = None;
@@ -8209,7 +8223,7 @@ fn now_playing_names_each_place_music_is_played_from() {
 fn every_menu_lists_its_shared_actions_in_one_order() {
     // 8.36: play it, queue it, what this place changes, keep it, go to it,
     // then many songs at once; the same everywhere.
-    const ORDER: [&str; 13] = [
+    const ORDER: [&str; 14] = [
         "Play",
         "Shuffle",
         "Shuffle Albums",
@@ -8223,6 +8237,7 @@ fn every_menu_lists_its_shared_actions_in_one_order() {
         "Go to Album",
         "Go to Artist",
         "Select Songs…",
+        "Delete…",
     ];
     let in_order = |menu: &[String], place: &str| {
         let ranks: Vec<usize> = menu
@@ -8244,7 +8259,8 @@ fn every_menu_lists_its_shared_actions_in_one_order() {
             "Add to Playlist…",
             "Go to Album",
             "Go to Artist",
-            "Select Songs…"
+            "Select Songs…",
+            "Delete…"
         ]
     );
     // Up Next: a song to come, then the song playing.
@@ -9317,7 +9333,7 @@ fn albums_order_by_title_or_by_artist_and_the_letter_follows() {
     // Y2Reborn #56: Customize > Browsing > Sort Albums; Cover Flow shows the same rows.
     let mut ui = radios();
     let mut m = app(Screen::Customize);
-    m.navigation.filter = crate::customize::BROWSING.into();
+    m.navigation.filter = crate::customize::SORTING.into();
     let tracks = m.library.tracks.clone();
     let row = ui
         .rows(&m, &tracks)
@@ -9666,7 +9682,7 @@ fn an_artists_albums_go_oldest_first_and_name_their_year() {
     // The picker: three choices, Oldest First by default.
     let mut ui = radios();
     let mut m = app(Screen::Customize);
-    m.navigation.filter = "browsing".into();
+    m.navigation.filter = "sorting".into();
     let row = ui
         .rows(&m, &tracks)
         .into_iter()

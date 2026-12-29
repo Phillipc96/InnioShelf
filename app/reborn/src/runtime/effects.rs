@@ -363,6 +363,16 @@ impl Runtime {
             }
             Effect::SetBookFinished(key, finished) => self.set_book_finished(&key, finished)?,
             Effect::ForgetBook(key) => self.forget_book(&key)?,
+            Effect::SetBrowsing(switch, on) => {
+                *self.model.settings.browsing(switch) = on;
+                self.checkpoint();
+            }
+            Effect::SetFavoriteArtist(name, on) => {
+                self.model.settings.favorite_artist(&name, on);
+                self.checkpoint();
+            }
+            Effect::SetBookChapters(key, shown) => self.set_book_chapters(key, shown),
+            Effect::DeleteFile(path) => self.delete_file(&path)?,
             Effect::SetFilmWatched(path, watched) => {
                 let films = &mut self.model.library.films;
                 films.set_watched(&path, watched, books::now());

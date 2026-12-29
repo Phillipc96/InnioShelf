@@ -41,6 +41,7 @@ pub use playlists_ui::{is_favorites as playlists_is_favorites, PlaylistsView};
 mod actions;
 mod context_menus;
 mod drawing;
+mod list_actions;
 mod navigation;
 mod rows;
 mod screens;
@@ -561,6 +562,8 @@ pub struct Ui {
     pub(crate) more_about: Option<String>,
     /// Customize > Buttons: the draft, the trial after Save, a refused save's reason.
     buttons: buttons_page::ButtonsUi,
+    /// The file the question "Delete This File?" is about.
+    pub(crate) delete_target: Option<std::path::PathBuf>,
     /// The rows of a page of Audiobooks, Podcasts or Videos, kept until the library, a book's progress, the chapters known or the
     /// playing book change (Y2Reborn #27: rebuilt several times a frame they made the list crawl).
     shelf_rows: RefCell<Option<shelves::RowsCache>>,
@@ -586,6 +589,8 @@ pub struct Ui {
     /// The app that is opening (`app_drawer`).
     launch: Option<app_drawer::Launch>,
     counts: RefCell<CountsCache>,
+    /// How many album artists there are, where they differ from the artists.
+    pub(crate) album_artists: std::cell::Cell<Option<usize>>,
     /// Whether the library holds a book and a film, looked for once per library: Home asks on
     /// every frame while the playing wave moves, and finding out reads every song of a library
     /// with neither.
@@ -868,7 +873,7 @@ fn confirm_label(action: ConfirmAction) -> &'static str {
         ConfirmAction::ForgetAllBluetooth => "Remove All",
         ConfirmAction::ResetSettings => "Reset",
         ConfirmAction::ClearCache => "Clear",
-        ConfirmAction::DeletePlaylist => "Delete",
+        ConfirmAction::DeletePlaylist | ConfirmAction::DeleteFile => "Delete",
         ConfirmAction::ClearPlaylist => "Clear",
         ConfirmAction::PowerOff => "Power Off",
         ConfirmAction::Reboot => "Restart",
@@ -887,6 +892,10 @@ fn confirm_label(action: ConfirmAction) -> &'static str {
 
 fn confirm_copy(action: ConfirmAction) -> (&'static str, &'static str) {
     match action {
+        ConfirmAction::DeleteFile => (
+            "Delete This File?",
+            "is deleted from the player's storage. This can't be undone.",
+        ),
         ConfirmAction::DeletePlaylist => (
             "Delete This Playlist?",
             "The playlist file is deleted from the player. Your songs stay.",
@@ -1084,7 +1093,8 @@ fn track_matches(track: &Track, filter: &str) -> bool {
             || (track.artist.contains(value) && track.artists().contains(&value));
     }
     if let Some(value) = filter.strip_prefix("albumartist:") {
-        return album_artist_of(track) == value;
+        // One of its album artists (Y2Reborn #300), or the whole tag of a page saved before.
+        return track.album_artist == value || track.album_artists().contains(&value);
     }
     if let Some(value) = filter.strip_prefix("genre:") {
         return in_genre(track, value);
@@ -1248,6 +1258,8 @@ pub(crate) fn timeout_label(seconds: u32) -> String {
     }
 }
 
+#[cfg(test)]
+mod list_tests;
 #[cfg(test)]
 mod shelf_tests;
 #[cfg(test)]

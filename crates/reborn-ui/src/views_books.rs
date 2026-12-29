@@ -81,7 +81,10 @@ impl Ui {
         if let Some(playing) = m.book.as_ref().filter(|l| l.key == book.key) {
             return PageChapters::Playing(playing);
         }
-        let (library, known) = (crate::library_stamp(tracks), m.library.chapters.len());
+        // The marks known, and whether the listener hides this book's.
+        let hidden = usize::from(m.library.shelf.whole.contains(&book.key));
+        let known = m.library.chapters.len() * 2 + hidden;
+        let library = crate::library_stamp(tracks);
         let kept = matches!(&*self.book_page.borrow(), (l, key, n, _)
             if *l == library && *key == book.key && *n == known);
         if !kept {
@@ -100,9 +103,11 @@ pub(crate) fn listening<'a>(m: &'a AppModel, tracks: &[Track], book: &Book) -> C
         return Cow::Borrowed(playing);
     }
     let parts: Vec<&Track> = book.parts.iter().map(|&i| &tracks[i]).collect();
+    let whole = m.library.shelf.whole.contains(&book.key);
     let marks: Vec<_> = parts
         .iter()
-        .map(|t| m.library.chapters.get(&t.path).cloned().unwrap_or_default())
+        .map(|t| m.library.chapters.get(&t.path).filter(|_| !whole))
+        .map(|marks| marks.cloned().unwrap_or_default())
         .collect();
     let mut l = Listening::new(book, tracks, 1.0);
     l.chapters = books::spans(&parts, &marks);
@@ -341,12 +346,30 @@ pub(crate) fn page_window(
 }
 
 fn page_buttons(m: &AppModel, tracks: &[Track], book: &Book) -> Vec<Item> {
-    buttons(place(m, tracks, book).is_some(), finished(m, tracks, book))
+    let begun = place(m, tracks, book).is_some();
+    buttons(
+        begun,
+        finished(m, tracks, book),
+        chapters_button(m, tracks, book),
+    )
+}
+
+/// Hide Chapters or Show Chapters, for a book whose files have marks inside (Y2Reborn #322).
+fn chapters_button(m: &AppModel, tracks: &[Track], book: &Book) -> Option<Item> {
+    crate::list_actions::has_chapters(m, tracks, book).then(|| {
+        let hidden = m.library.shelf.whole.contains(&book.key);
+        let label = if hidden {
+            "Show Chapters"
+        } else {
+            "Hide Chapters"
+        };
+        Item::new(label, "book_whole")
+    })
 }
 
 /// The buttons above a book's chapters: Continue (or Play), and Start Over
-/// once it is begun or finished.
-fn buttons(started: bool, finished: bool) -> Vec<Item> {
+/// once it is begun or finished; `chapters`: hide or show them.
+fn buttons(started: bool, finished: bool, chapters: Option<Item>) -> Vec<Item> {
     let mut rows = vec![if started {
         Item::new("Continue", "book_resume")
     } else {
@@ -355,6 +378,7 @@ fn buttons(started: bool, finished: bool) -> Vec<Item> {
     if started || finished {
         rows.push(Item::new("Start Over", "book_restart"));
     }
+    rows.extend(chapters);
     rows
 }
 
@@ -382,8 +406,11 @@ pub(crate) fn book_page(
     interactive: bool,
 ) {
     let accent = ui.accent();
-    components::status_bar(c, ui, m, "Audiobook", true);
-    let Some(book) = ui.book(tracks, &m.navigation.filter) else {
+    let book = ui.book(tracks, &m.navigation.filter);
+    let episode = book.as_ref().is_some_and(|b| b.podcast);
+    let title = if episode { "Episode" } else { "Audiobook" };
+    components::status_bar(c, ui, m, title, true);
+    let Some(book) = book else {
         c.text_center(
             240.,
             180.,
@@ -398,7 +425,7 @@ pub(crate) fn book_page(
     let at = place(m, tracks, &book);
     let is_finished = finished(m, tracks, &book);
     let l = ui.page_chapters(m, tracks, &book);
-    let buttons = buttons(at.is_some(), is_finished);
+    let buttons = buttons(at.is_some(), is_finished, chapters_button(m, tracks, &book));
     let pills = buttons.len();
     let count = pills + l.chapters.len();
     let focus = m.navigation.focus.min(count.saturating_sub(1));
@@ -461,7 +488,9 @@ pub(crate) fn book_page(
             _ if is_finished => FINISHED.into(),
             _ => place_line(&book, &l, at),
         };
+        // A book of one piece says it in its line already.
         if let Some((done, total)) = at
+            .filter(|_| l.chapters.len() > 1)
             .and_then(|(part, pos)| l.progress(part, pos))
             .filter(|(d, t)| *t > *d)
         {

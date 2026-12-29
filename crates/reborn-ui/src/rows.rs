@@ -108,6 +108,8 @@ impl Ui {
     pub fn invalidate_catalog(&self) {
         self.catalog.borrow_mut().clear();
         self.shelves.set(None);
+        *self.shelf_rows.borrow_mut() = None;
+        *self.books.borrow_mut() = None;
         *self.playing_index.borrow_mut() = None;
         self.book_page.take();
     }
@@ -334,6 +336,10 @@ impl Ui {
     }
 
     pub(crate) fn context_rows(&self, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
+        let artists = m.navigation.context_key.as_deref();
+        if let Some(rows) = artists.and_then(|key| list_actions::artist_rows(tracks, key)) {
+            return rows;
+        }
         if m.screen == Screen::NowPlaying {
             return self.playing_rows(m, tracks);
         }
@@ -385,11 +391,17 @@ impl Ui {
             if Self::selects(m.screen) {
                 rows.push(Item::new("Select Songs…", "select_songs"));
             }
+            rows.push(Item::new("Delete…", "delete_file"));
             return rows;
         }
         // An album, artist, genre or folder row, the search's Play All.
         if let Some(key) = key.filter(|k| Self::group_key(k)) {
-            return Self::group_menu(key);
+            let mut rows = Self::group_menu(key);
+            rows.extend(list_actions::group_extras(m, key));
+            return rows;
+        }
+        if key.is_some_and(|k| k.starts_with(list_actions::UNREAD_FILE)) {
+            return vec![Item::new("Delete…", "delete_file")];
         }
         if matches!(m.screen, Screen::Album | Screen::Artist | Screen::Tracks)
             && key.is_some_and(|k| play_options::header_choice(k).is_some())
@@ -619,6 +631,14 @@ impl Ui {
             }
             Some(Modal::DateField(field)) => return date_time::picker_copy(field),
             Some(Modal::QuickMenu) => return self.quick_menu_copy(m),
+            Some(Modal::Confirm(ConfirmAction::DeleteFile)) => {
+                let (title, body) = crate::confirm_copy(ConfirmAction::DeleteFile);
+                let file = self.delete_target.as_ref().and_then(|p| p.file_name());
+                let name = file.map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                // One line of it: what deleting means has to stay readable.
+                let name = text::fit(text::Face::R13, &name, 230.);
+                return (title.into(), format!("“{name}” {body}"));
+            }
             Some(Modal::SleepTimer) => (
                 "Sleep Timer",
                 "Turn the wheel to choose. Select starts it; Back cancels.",
@@ -717,5 +737,6 @@ fn film_context_rows(m: &AppModel, film: &Track) -> Vec<Item> {
             rows.push(Item::new("Forget Progress", "film_forget"));
         }
     }
+    rows.push(Item::new("Delete…", "delete_file"));
     rows
 }

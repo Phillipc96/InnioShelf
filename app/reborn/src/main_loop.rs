@@ -402,6 +402,7 @@ pub(crate) fn run() -> Result<(), String> {
     };
     rt.model.library.shelf = books::load_shelf(&root.join("state/books.json"));
     rt.shelf_written = rt.model.library.shelf.clone();
+    rt.load_unread();
     rt.model.library.films = video::load_films(&root.join("state"));
     rt.ui.radio.favorites = rt
         .radio_favorites
@@ -1546,6 +1547,7 @@ impl MainLoop {
                             unreadable: stats.unreadable,
                             unplayable: stats.unplayable.clone(),
                         }));
+                    rt.settle_unread(&stats.unread_files);
                     // Files that could not be read are counted on Settings →
                     // Library, not announced after every start.
                     let songs = stats.discovered.saturating_sub(stats.unreadable);
@@ -1603,6 +1605,7 @@ impl MainLoop {
                             }
                         }
                         rt.model.library.tracks = t;
+                        rt.settle_unread(&[]);
                         // A restored queue names its songs: their details now.
                         rt.model.rehydrate_queue();
                         // Playlists are read again with the library (files

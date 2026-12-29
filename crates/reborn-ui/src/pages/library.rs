@@ -18,21 +18,33 @@ pub(super) fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     let storage = free_text(&m.platform.snapshot.storage.internal)
         .map(|t| t.split(" free").next().unwrap_or("").to_owned() + " free")
         .unwrap_or_default();
+    if m.navigation.filter == crate::list_actions::UNREAD {
+        return Page::rows(crate::list_actions::unread_rows(m));
+    }
+    let mut unread = vec![];
+    if !m.library.unread.is_empty() {
+        let n = m.library.unread.len();
+        let files = crate::components::count(n, "file", "files");
+        unread.push(row("Files Not Read", "unread_files", files).with_kind(RowKind::Chevron));
+    }
+    let mut rows = vec![
+        row("Home Menu", "home_menu", home_summary(m)).with_kind(RowKind::Chevron),
+        row("Browsing", "customize:browsing", "").with_kind(RowKind::Chevron),
+        disabled(
+            row("Scan for Music", "scan_library", scan),
+            !m.library.scanning,
+        ),
+        row("Storage", "storage", storage).with_kind(RowKind::Chevron),
+        row("Wi-Fi Share", "wifi_share", "Copy music from a phone").with_kind(RowKind::Chevron),
+        row("Last.fm", "lastfm", lastfm_summary(ui, m)).with_kind(RowKind::Chevron),
+    ];
+    // Only while there are any: right under the scan that left them out.
+    rows.splice(3..3, unread);
     let last = m.library.last_scan.as_ref().filter(|_| !m.library.scanning);
     Page {
         status: last.and_then(crate::components::left_out_note),
         // Settings v2: what Home shows and how the lists read are about your music too.
-        ..Page::rows(vec![
-            row("Home Menu", "home_menu", home_summary(m)).with_kind(RowKind::Chevron),
-            row("Browsing", "customize:browsing", "").with_kind(RowKind::Chevron),
-            disabled(
-                row("Scan for Music", "scan_library", scan),
-                !m.library.scanning,
-            ),
-            row("Storage", "storage", storage).with_kind(RowKind::Chevron),
-            row("Wi-Fi Share", "wifi_share", "Copy music from a phone").with_kind(RowKind::Chevron),
-            row("Last.fm", "lastfm", lastfm_summary(ui, m)).with_kind(RowKind::Chevron),
-        ])
+        ..Page::rows(rows)
     }
 }
 

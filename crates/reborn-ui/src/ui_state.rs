@@ -624,22 +624,39 @@ impl Ui {
             }
         }
         let mut artists = std::collections::BTreeSet::new();
+        let mut album_artists = std::collections::BTreeSet::new();
         let mut albums = std::collections::BTreeSet::new();
         let mut genres = std::collections::BTreeSet::new();
         let mut songs = 0;
+        let mut last = "";
         for t in tracks.iter().filter(|t| t.is_music()) {
             if list == reborn_core::ArtistsList::AlbumArtists {
-                artists.insert(album_artist_of(t));
+                artists.extend(t.album_artists());
             } else {
                 artists.extend(t.artists());
+            }
+            // An album's songs mostly follow one another: its artist is looked up once.
+            if t.album_artist.is_empty() || t.album_artist != last {
+                album_artists.extend(t.album_artists());
+                last = &t.album_artist;
             }
             albums.insert((t.album.as_str(), t.album_artist.as_str()));
             genres.extend(t.genres());
             songs += 1;
         }
         let counts = [artists.len(), albums.len(), songs, genres.len()];
+        self.album_artists
+            .set((album_artists != artists).then_some(album_artists.len()));
         *self.counts.borrow_mut() = Some((stamp, list, counts));
         counts
+    }
+
+    /// How many album artists there are, where that list differs from Artists (counted with
+    /// `library_counts`).
+    pub(crate) fn album_artist_count(&self, m: &AppModel) -> Option<usize> {
+        self.album_artists
+            .get()
+            .filter(|_| m.settings.artists_list == reborn_core::ArtistsList::All)
     }
 
     /// Whether the player holds a book, a film and an app; the library is looked at again only when

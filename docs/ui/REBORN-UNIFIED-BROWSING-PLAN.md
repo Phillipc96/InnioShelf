@@ -227,3 +227,11 @@ presses; and features that exist aren't found (film resume, video folders on bot
   whether it is watched are in `videos-seen.json`. The place is noted every minute while a film plays. A film counts
   as watched in its last twentieth, between 15 seconds and 5 minutes.
 - **An Audiobooks folder wins over the genre Podcast**: people who kept podcasts there find them where they were.
+- **Phase 6.** Go to Artist asks when a song has several (`list_actions.rs`). Delete… is in the hold menu of songs,
+  films, episodes and books of one file; it asks first, shows the file's name, and only removes a plain file of a
+  storage that is in the player (`app/reborn/src/files.rs`), never the one playing. Whole albums, artists and genres
+  can be selected together. Favorite artists stand first in Artists (kept in the settings). Album Artists has its own
+  row in Music while Artists lists everyone and the two differ; "A; B" in the album artist is two names. Browsing has
+  a Sorting page; Play and Shuffle All can be left out. A book with chapters inside its files can hide them.
+- **Left out:** the full release date (R#255) needs a new column in the library and every file's tags read again, so
+  it waits for a change that rereads them anyway. L#190 needs the reporter's skin.

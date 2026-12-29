@@ -776,6 +776,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui.model_action(m, Action::ContextMenu);
         }
     );
+    case!("u1-artist-choice", at(Screen::Tracks, ""), |ui, m| {
+        m.library.tracks[0].artist = "Mira Holm; Northark; The Late Trains".into();
+        ui.invalidate_catalog();
+        let tracks = m.library.tracks.clone();
+        let rows = ui.rows(m, &tracks);
+        m.navigation.focus = rows.iter().position(|r| r.key == "track:0").unwrap_or(0);
+        ui.model_action(m, Action::ContextMenu);
+        m.navigation.modal_focus = 5; // Go to Artist
+        ui.model_action(m, Action::Select);
+    });
+    case!("u2-delete-question", at(Screen::Tracks, ""), |ui, m| {
+        m.navigation.focus = 3;
+        ui.model_action(m, Action::ContextMenu);
+        m.navigation.modal_focus = 7; // Delete…
+        ui.model_action(m, Action::Select);
+    });
+    case!("u3-album-no-play-rows", at(Screen::Albums, ""), |ui, m| {
+        m.settings.hide_play_rows = true;
+        ui.model_action(m, Action::Select);
+    });
+    case!(
+        "u4-artist-no-play-rows",
+        at(Screen::Artist, "artist:Northark"),
+        |_, m| m.settings.hide_play_rows = true
+    );
+    case!("u5-sorting", at(Screen::Customize, "sorting"));
+    case!("u6-browsing", at(Screen::Customize, "browsing"));
+    case!("u7-select-albums", at(Screen::Albums, ""), |ui, m| {
+        m.settings.album_view = reborn_core::AlbumView::Grid;
+        m.navigation.focus = 3;
+        ui.model_action(m, Action::ContextMenu);
+        m.navigation.modal_focus = 5; // Select…
+        ui.model_action(m, Action::Select);
+    });
+    case!("u8-favorite-artist", at(Screen::Artists, ""), |_, m| {
+        m.settings.favorite_artist("Northark", true);
+    });
+    case!(
+        "u9-unread",
+        at(Screen::SettingsLibrary, "unread_files"),
+        |_, m| {
+            m.library.unread = vec!["/data/music/Old Tapes/Side A.flac".into()];
+        }
+    );
     case!("v5-videos-empty", at(Screen::Videos, ""));
     case!("v6-storage-all-kinds", shelves_at(Screen::Storage, ""));
     case!("b3-book-momo", books_at(Screen::Book, ""), |ui, m| {

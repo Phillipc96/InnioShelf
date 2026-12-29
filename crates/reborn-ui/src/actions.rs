@@ -119,7 +119,11 @@ impl Ui {
                 self.power_hold = None;
                 return Effect::None;
             }
-            Action::PlayPause => return Effect::TogglePlayback,
+            Action::PlayPause => {
+                return self
+                    .play_chosen(m, tracks)
+                    .unwrap_or(Effect::TogglePlayback)
+            }
             Action::ShowNowPlaying
                 if !m.screen_off
                     && m.navigation.modal.is_none()
@@ -416,7 +420,15 @@ impl Ui {
         let mut c = self.catalog.borrow_mut();
         self.ensure_catalog(&mut c, m, tracks);
         let by_artist = m.settings.album_order == reborn_core::AlbumOrder::Artist;
-        c.letter_jump(tracks, m.navigation.focus, forward, m.screen, by_artist)
+        let articles = m.settings.sort_articles;
+        c.letter_jump(
+            tracks,
+            m.navigation.focus,
+            forward,
+            m.screen,
+            by_artist,
+            articles,
+        )
     }
 
     /// The A to Z lists that show the letter while scrolling fast: Songs
@@ -450,7 +462,7 @@ impl Ui {
         let mut c = self.catalog.borrow_mut();
         self.ensure_catalog(&mut c, m, tracks);
         let by_artist = m.settings.album_order == reborn_core::AlbumOrder::Artist;
-        c.letter(tracks, index, m.screen, by_artist)
+        c.letter(tracks, index, m.screen, by_artist, m.settings.sort_articles)
     }
 
     pub(crate) fn move_focus(&mut self, m: &mut AppModel, tracks: &[Track], delta: i32) {
@@ -574,6 +586,10 @@ impl Ui {
             Self::back(m);
             return Effect::None;
         }
+        if key == catalog::ALBUM_ARTISTS {
+            Self::go(m, Screen::Artists, key);
+            return Effect::None;
+        }
         if let Some(effect) = self.shelf_select(m, tracks, key) {
             return effect;
         }
@@ -589,6 +605,11 @@ impl Ui {
             let start = match key {
                 "book_resume" => Some(reborn_core::BookStart::Resume),
                 "book_restart" => Some(reborn_core::BookStart::Beginning),
+                "book_whole" => {
+                    let book = m.navigation.filter.clone();
+                    let shown = m.library.shelf.whole.contains(&book);
+                    return Effect::SetBookChapters(book, shown);
+                }
                 _ => key
                     .strip_prefix("chapter:")
                     .and_then(|n| n.parse().ok())

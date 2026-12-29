@@ -65,9 +65,11 @@ Settings                     (a line under the places says what the one in focus
 │  │                         its command picker)
 │  └ Fast Scrolling          Letters Start card · Letters Stay card · Letters in Album Views
 ├ Library                    Home Menu › · Browsing › · Scan for Music · Storage › · Wi-Fi Share › · Last.fm ›
-│  ├ Home Menu               the places on Home and their order
-│  └ Browsing                Cover Flow · Sort Albums · Artist's Albums › · Artists List · Audiobook Series
-│                            · FM Radio
+│  ├ Home Menu               the places on Home and their order, Now Playing last (a switch, no place to move to)
+│  ├ Browsing                Cover Flow · Sorting › · Play and Shuffle All · Artists List · Audiobook Series
+│  │  │                      · FM Radio
+│  │  └ Sorting              Sort Albums · Artist's Albums › · Sort Genres · Ignore “The” and “A”
+│  └ Files Not Read          the files a scan could not read (under Scan for Music, only while there are any)
 ├ Battery                    Charge · Status · Battery Saver ›
 └ System                     Software Update › · Name · Date & Time › · Error Reports ›
                              · Reset & Maintenance › · About ›
@@ -124,6 +126,15 @@ spin moves two albums at most. Buttons & Wheel's row says Normal while all three
 
 Browsing's **Audiobook Series** (a switch, on by default, Y2Linux #144) shows a series on Audiobooks as one row
 that opens its books in series order (`books::series_books`); off, every book stands on its own.
+
+Browsing's **Play and Shuffle All** (a switch, on by default, Y2Reborn #251 and #252): off, lists start with their
+music and Play/Pause plays the row in focus (`list_actions::play_chosen`); on what plays already it pauses.
+
+**Sorting** (`Screen::Customize` with "sorting"): **Sort Genres** by name or by how many songs they hold (Y2Reborn
+#285), and **Ignore “The” and “A”** (Y2Reborn #320), which off files every name as it is written.
+
+**Files Not Read** (`Screen::SettingsLibrary` with "unread_files", `state/unread-files.json`, Y2Reborn #304) lists the
+files the last scans could not open. Holding Select on one offers Delete….
 
 Browsing's **FM Radio** (a switch, on by default) decides whether Radio shows the player's own tuner. With it,
 Radio opens as a choice of **FM Radio** and **Internet Radio** (the internet stations' menu is `Screen::Radio`

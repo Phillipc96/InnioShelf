@@ -1,6 +1,6 @@
 //! Selecting on the radio, settings, Bluetooth and Wi-Fi screens, and playing what is chosen.
 use crate::*;
-use reborn_core::platform::NetworkSecurity;
+use reborn_core::{platform::NetworkSecurity, BrowsingSwitch};
 
 /// A network the user typed a password for: its keyboard reopens with it after a wrong password.
 pub(crate) struct TypedJoin {
@@ -347,6 +347,19 @@ impl Ui {
             "wrap_around" => Effect::SetWrapAround(m.settings.wrap_around.next()),
             "home_audiobooks" => Effect::SetAudiobooksOnHome(!m.settings.audiobooks_on_home),
             "audiobook_series" => Effect::SetAudiobookSeries(!m.settings.audiobook_series),
+            "genres_by_size" => {
+                Effect::SetBrowsing(BrowsingSwitch::GenresBySize, !m.settings.genres_by_size)
+            }
+            "sort_articles" => {
+                Effect::SetBrowsing(BrowsingSwitch::SortArticles, !m.settings.sort_articles)
+            }
+            "play_rows" => {
+                Effect::SetBrowsing(BrowsingSwitch::HidePlayRows, !m.settings.hide_play_rows)
+            }
+            "unread_files" => {
+                Self::go(m, Screen::SettingsLibrary, list_actions::UNREAD);
+                Effect::None
+            }
             "smooth_scrolling" => Effect::SetSmoothScrolling(!m.settings.smooth_scrolling),
             k if k.starts_with("btn_") => self.button_select(m, k)?,
             "haptics" => Effect::SetHaptics(m.settings.haptics.next()),

@@ -10,9 +10,12 @@ pub const HOME_PINNABLE: [(&str, &str); 5] = [
     ("genres", "Genres"),
     ("folders", "Folders"),
 ];
+/// Home's first row: it can be hidden (Y2Reborn #334) but not moved.
+pub const NOW_PLAYING: &str = "now_playing";
 /// Home's own places that can be taken off Home, in Home's order: (key,
 /// label). Music stands first, the others after the pinned lists.
-pub const HOME_HIDEABLE: [(&str, &str); 7] = [
+pub const HOME_HIDEABLE: [(&str, &str); 8] = [
+    (NOW_PLAYING, "Now Playing"),
     ("music", "Music"),
     ("podcasts", "Podcasts"),
     ("videos", "Videos"),

@@ -98,6 +98,10 @@ impl Ui {
                     ConfirmAction::ForgetAllWifi => Effect::ForgetAllWifi,
                     ConfirmAction::ForgetAllBluetooth => Effect::ForgetAllBluetooth,
                     ConfirmAction::ClearCache => Effect::ClearCache,
+                    ConfirmAction::DeleteFile => self
+                        .delete_target
+                        .take()
+                        .map_or(Effect::None, Effect::DeleteFile),
                     ConfirmAction::DeletePlaylist => match self.playlists.target.take() {
                         Some(path) => {
                             Effect::Playlist(Box::new(reborn_core::PlaylistRequest::Delete(path)))
@@ -177,6 +181,9 @@ impl Ui {
         ));
         if saved == Some(false) {
             rows.push(Item::new("Forget Progress", "book_menu_forget"));
+        }
+        if book.parts.len() == 1 && m.screen != Screen::Book {
+            rows.push(Item::new("Delete…", "delete_file"));
         }
         rows
     }
@@ -268,6 +275,9 @@ impl Ui {
         if menu_key.starts_with("film_") {
             return self.film_action(m, tracks, &source_key, menu_key);
         }
+        if let Some(effect) = self.list_menu_action(m, tracks, &source_key, menu_key) {
+            return effect;
+        }
         if menu_key.starts_with("group_") {
             return self.group_effect(m, tracks, &source_key, menu_key);
         }
@@ -330,6 +340,10 @@ impl Ui {
             }
         }
         match menu_key {
+            "go_artist" => {
+                self.go_to_artist(m, tracks, track_index);
+                return Effect::None;
+            }
             "add_playlist" => {
                 Self::close_modal(m);
                 if let Some(t) = track_index {
@@ -457,12 +471,6 @@ impl Ui {
             "go_album" => {
                 if let Some(track) = track_index.and_then(|i| tracks.get(i)) {
                     Self::go(m, Screen::Album, album_filter(track));
-                }
-                Effect::None
-            }
-            "go_artist" => {
-                if let Some(track) = track_index.and_then(|i| tracks.get(i)) {
-                    Self::go(m, Screen::Artist, artist_filter(track));
                 }
                 Effect::None
             }

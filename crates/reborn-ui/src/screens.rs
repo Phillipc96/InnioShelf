@@ -825,6 +825,7 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
             None => "Albums".into(),
         },
         Screen::Genres => "Genres".into(),
+        Screen::Artists if filter == crate::catalog::ALBUM_ARTISTS => "Album Artists".into(),
         Screen::Artists => "Artists".into(),
         Screen::Tracks => crate::play_options::list_title(filter)
             .unwrap_or("Songs")
@@ -892,6 +893,7 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
         Screen::DateTime => "Date & Time".into(),
         Screen::HomeMenu => "Home Menu".into(),
         Screen::SettingsLibrary if filter == crate::SHARE => "Wi-Fi Share".into(),
+        Screen::SettingsLibrary if filter == crate::list_actions::UNREAD => "Files Not Read".into(),
         Screen::SettingsLibrary => "Library".into(),
         Screen::SettingsDisplay if filter == crate::BATTERY_SAVER => "Battery Saver".into(),
         Screen::SettingsDisplay => "Display & Skin".into(),

@@ -52,6 +52,7 @@ pub fn albums(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
     // Where you are goes up with the screen's name (Y2Reborn #70), so the album below has room.
     let title = match count {
         0 => screen_title(m),
+        _ if ui.selecting(m).is_some() => ui.list_title(m),
         _ => format!("{} · {} of {count}", screen_title(m), focus + 1),
     };
     components::status_bar(c, ui, m, &title, true);

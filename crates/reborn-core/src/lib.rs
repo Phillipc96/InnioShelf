@@ -534,6 +534,21 @@ impl Track {
             .as_deref()
             .unwrap_or(&self.album_artist)
     }
+    /// The album artists a song is listed under: each name of a joined tag ("A; B", Y2Reborn #300),
+    /// else its first artist.
+    pub fn album_artists(&self) -> Vec<&str> {
+        let names: Vec<&str> = self
+            .album_artist
+            .split(';')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .collect();
+        if names.is_empty() {
+            self.artists().into_iter().take(1).collect()
+        } else {
+            names
+        }
+    }
     /// The artists one by one, as the Artists list files the track.
     pub fn artists(&self) -> Vec<&str> {
         split_artists(&self.artist)
@@ -759,6 +774,8 @@ pub enum DateField {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfirmAction {
+    /// Delete a song, an episode or a film (Y2Reborn #298).
+    DeleteFile,
     ClearQueue,
     RebuildLibrary,
     ForgetBluetooth,
@@ -871,6 +888,9 @@ pub struct LibraryState {
     /// the session and the library database).
     #[serde(skip)]
     pub shelf: books::Shelf,
+    /// Files the last scans could not read (`state/unread-files.json`, Y2Reborn #304).
+    #[serde(skip)]
+    pub unread: Vec<std::path::PathBuf>,
     /// Where every film was left (`state/videos.json`, `state/videos-seen.json`).
     #[serde(skip)]
     pub films: films::Films,
@@ -890,6 +910,13 @@ pub struct ScanSummary {
     /// Audio left out because it cannot be played, per type ("wma" → 40, Y2Reborn #104).
     #[serde(default)]
     pub unplayable: std::collections::BTreeMap<String, u64>,
+}
+/// A switch of Settings > Library > Browsing (and its Sorting page).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrowsingSwitch {
+    GenresBySize,
+    SortArticles,
+    HidePlayRows,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
@@ -974,6 +1001,19 @@ pub struct Settings {
     /// Audiobooks shows each series as one row that opens its books (Y2Linux #144).
     #[serde(default = "default_true")]
     pub audiobook_series: bool,
+    /// Genres by how many songs they hold, not by name (Y2Reborn #285).
+    #[serde(default)]
+    pub genres_by_size: bool,
+    /// "The", "A" and "An" count when sorting (Y2Reborn #320).
+    #[serde(default)]
+    pub sort_articles: bool,
+    /// Lists start without Play All and Shuffle All, and the Play button plays the row chosen
+    /// (Y2Reborn #251, #252).
+    #[serde(default)]
+    pub hide_play_rows: bool,
+    /// The artists that stand first in Artists (Y2Linux #195).
+    #[serde(default)]
+    pub favorite_artists: Vec<String>,
     /// Lists glide to the next row, in Reborn's look and in skins; off: they jump (Y2Reborn #114).
     #[serde(default = "default_true")]
     pub smooth_scrolling: bool,
@@ -1364,6 +1404,10 @@ impl Default for Settings {
             speaker: true,
             audiobooks_on_home: true,
             audiobook_series: true,
+            genres_by_size: false,
+            sort_articles: false,
+            hide_play_rows: false,
+            favorite_artists: Vec::new(),
             smooth_scrolling: true,
             fast_scroll: FastScroll::default(),
             playlist_sort: Default::default(),
@@ -1455,12 +1499,25 @@ impl Settings {
             .collect();
         std::mem::swap(&mut self.home_pins, &mut pins);
     }
+    pub fn browsing(&mut self, switch: BrowsingSwitch) -> &mut bool {
+        match switch {
+            BrowsingSwitch::GenresBySize => &mut self.genres_by_size,
+            BrowsingSwitch::SortArticles => &mut self.sort_articles,
+            BrowsingSwitch::HidePlayRows => &mut self.hide_play_rows,
+        }
+    }
+    pub fn favorite_artist(&mut self, name: &str, on: bool) {
+        self.favorite_artists.retain(|a| a != name);
+        if on {
+            self.favorite_artists.push(name.to_owned());
+        }
+    }
     /// Whether one of Home's own places (`HOME_HIDEABLE`) stands on Home.
     pub fn home_shows(&self, key: &str) -> bool {
         !self.home_hidden.iter().any(|h| h == key)
     }
     /// Show or hide one of Home's own places; kept in `HOME_HIDEABLE`'s
-    /// order, unknown keys are ignored (Now Playing and Settings stay).
+    /// order, unknown keys are ignored (Settings stays).
     pub fn show_on_home(&mut self, key: &str, on: bool) {
         self.home_hidden = HOME_HIDEABLE
             .iter()
@@ -1741,6 +1798,14 @@ pub enum Effect {
     SetAudiobooksOnHome(bool),
     /// Customize > Browsing > Audiobook Series.
     SetAudiobookSeries(bool),
+    /// How the library's lists read (Settings > Library > Browsing).
+    SetBrowsing(BrowsingSwitch, bool),
+    /// Put an artist first in Artists, or back among the others.
+    SetFavoriteArtist(String, bool),
+    /// Show a book's chapters, or each of its files as one piece (Y2Reborn #322).
+    SetBookChapters(String, bool),
+    /// Delete this file of the library from its storage (asked before).
+    DeleteFile(std::path::PathBuf),
     SetSmoothScrolling(bool),
     /// The playing book's speed (kept for that book).
     SetBookSpeed(u16),
@@ -2650,7 +2715,8 @@ mod tests {
         s.show_on_home("radio", false);
         s.show_on_home("settings", false);
         s.show_on_home("now_playing", false);
-        assert_eq!(s.home_hidden, ["radio", "search"]);
+        assert_eq!(s.home_hidden, ["now_playing", "radio", "search"]);
+        s.show_on_home("now_playing", true);
         assert!(!s.home_shows("radio") && s.home_shows("music"));
         s.show_on_home("radio", true);
         assert_eq!(s.home_hidden, ["search"]);

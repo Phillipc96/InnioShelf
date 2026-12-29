@@ -166,15 +166,16 @@ impl Ui {
     /// The buttons in such a page's header (Play, Shuffle, Continue…): its
     /// first rows.
     pub(crate) fn header_lead(&self, m: &AppModel, tracks: &[Track]) -> usize {
-        const BUTTONS: [&str; 6] = [
+        const BUTTONS: [&str; 7] = [
             crate::play_options::PLAY_ALL,
             crate::play_options::SHUFFLE_ALL,
             "pl_play",
             "pl_shuffle",
             "book_resume",
             "book_restart",
+            "book_whole",
         ];
-        (0..2)
+        (0..3)
             .take_while(|&i| {
                 self.row_at(m, tracks, i)
                     .is_some_and(|r| BUTTONS.contains(&r.key.as_str()))

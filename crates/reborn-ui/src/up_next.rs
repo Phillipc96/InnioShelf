@@ -421,8 +421,14 @@ impl Ui {
         )
     }
 
+    /// Lists of whole albums, artists or genres that offer Select (Y2Reborn #329).
+    pub(crate) fn selects_groups(screen: Screen) -> bool {
+        matches!(screen, Screen::Albums | Screen::Artists | Screen::Genres)
+    }
+
     fn selectable(m: &AppModel, key: &str) -> bool {
         key.starts_with("track:")
+            || (Self::selects_groups(m.screen) && Self::group_key(key))
             || Self::entry_of(m, key).is_some_and(|id| Some(id) != m.current_entry_id())
     }
 
@@ -479,6 +485,16 @@ impl Ui {
                 .into_iter()
                 .filter_map(|id| m.entry_index(id))
                 .filter_map(|i| self.library_index(tracks, &m.queue[i]))
+                .collect();
+        }
+        if Self::selects_groups(m.screen) {
+            // Each group whole, in the order they were chosen; a song of two of them once.
+            let mut seen = std::collections::HashSet::new();
+            return selection
+                .keys
+                .iter()
+                .flat_map(|key| self.group_members(m, tracks, key))
+                .filter(|i| seen.insert(*i))
                 .collect();
         }
         let chosen: std::collections::HashSet<usize> = selection
@@ -738,7 +754,22 @@ impl Ui {
     ) -> Option<(String, String)> {
         if key == "selection" {
             let n = self.selecting(m).map_or(0, |s| s.keys.len());
-            return Some((crate::components::count(n, "Song", "Songs"), String::new()));
+            let (one, many) = match m.screen {
+                Screen::Albums => ("Album", "Albums"),
+                Screen::Artists => ("Artist", "Artists"),
+                Screen::Genres => ("Genre", "Genres"),
+                _ => ("Song", "Songs"),
+            };
+            return Some((crate::components::count(n, one, many), String::new()));
+        }
+        if let Some(index) = key.strip_prefix(crate::list_actions::ARTISTS_OF) {
+            let song = tracks.get(index.parse::<usize>().ok()?)?;
+            return Some((track_title(song).to_owned(), "Go to Artist".into()));
+        }
+        if let Some(index) = key.strip_prefix(crate::list_actions::UNREAD_FILE) {
+            let path = m.library.unread.get(index.parse::<usize>().ok()?)?;
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            return Some((name, "Could not be read".into()));
         }
         let key = key.strip_prefix(crate::shelves::CONTINUE).unwrap_or(key);
         if let Some(book) = key.strip_prefix("book:") {

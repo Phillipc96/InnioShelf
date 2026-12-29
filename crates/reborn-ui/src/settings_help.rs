@@ -298,6 +298,33 @@ const HELP: &[Help] = &[
          the artist each album belongs to, which keeps a large library shorter.",
     ),
     help(
+        "customize:sorting",
+        "The order of albums and genres, and whether “The” counts.",
+        "",
+    ),
+    help(
+        "genres_by_size",
+        "Genres A to Z, or the ones with the most songs first.",
+        "",
+    ),
+    help(
+        "sort_articles",
+        "On: “The Wall” is under W. Off: names are sorted as they are written.",
+        "",
+    ),
+    help(
+        "play_rows",
+        "Rows to play a whole list. Off: the Play button plays the row you are on.",
+        "Play All and Shuffle All stand at the top of an album, an artist, a genre and a folder. \
+         Turned off, lists start with their music, and pressing Play/Pause in a list plays the \
+         album, artist or song you are on. On what is playing already it pauses, as elsewhere.",
+    ),
+    help(
+        "unread_files",
+        "Files the last scan couldn't read, so they aren't in your library.",
+        "",
+    ),
+    help(
         "audiobook_series",
         "A series as one row that opens its books, in series order.",
         "",
@@ -477,8 +504,11 @@ fn default_label(key: &str) -> Option<String> {
         "album_view" => on_off(d.album_view == reborn_core::AlbumView::CoverFlow),
         "audiobook_series" => on_off(d.audiobook_series),
         "fm_radio" => on_off(d.fm_radio),
+        "sort_articles" => on_off(!d.sort_articles),
+        "play_rows" => on_off(!d.hide_play_rows),
         "album_order"
         | "artists_list"
+        | "genres_by_size"
         | "choose:haptics"
         | "choose:wrap_around"
         | "choose:artist_albums" => crate::customize::default_name(key)?.to_owned(),
@@ -585,6 +615,18 @@ pub(crate) fn restore(m: &AppModel, key: &str) -> Option<Effect> {
             differs(s.audiobook_series == d.audiobook_series)?;
             Effect::SetAudiobookSeries(d.audiobook_series)
         }
+        "genres_by_size" => {
+            differs(s.genres_by_size == d.genres_by_size)?;
+            Effect::SetBrowsing(reborn_core::BrowsingSwitch::GenresBySize, d.genres_by_size)
+        }
+        "sort_articles" => {
+            differs(s.sort_articles == d.sort_articles)?;
+            Effect::SetBrowsing(reborn_core::BrowsingSwitch::SortArticles, d.sort_articles)
+        }
+        "play_rows" => {
+            differs(s.hide_play_rows == d.hide_play_rows)?;
+            Effect::SetBrowsing(reborn_core::BrowsingSwitch::HidePlayRows, d.hide_play_rows)
+        }
         "fm_radio" => {
             differs(s.fm_radio == d.fm_radio)?;
             Effect::Radio(reborn_core::RadioRequest::FmShow(d.fm_radio))
@@ -657,6 +699,7 @@ mod tests {
             (Screen::Battery, ""),
             (Screen::Customize, ""),
             (Screen::Customize, crate::customize::BROWSING),
+            (Screen::Customize, crate::customize::SORTING),
             (Screen::Customize, crate::fast_scrolling::FAST_SCROLLING),
             (Screen::Customize, crate::buttons_page::BUTTONS),
             (Screen::SettingsLibrary, ""),

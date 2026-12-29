@@ -206,7 +206,8 @@ fn a_films_menu_has_only_what_a_film_can_do() {
             "Start Over",
             "Go to Folder",
             "Mark as Watched",
-            "Forget Progress"
+            "Forget Progress",
+            "Delete…"
         ]
     );
     let (title, line) = crate::screens::context_song(&ui, &m, &m.library.tracks);
@@ -224,9 +225,9 @@ fn a_films_menu_has_only_what_a_film_can_do() {
     assert_eq!(m.navigation.filter, "folder:/int/Videos");
     let at = m.navigation.focus;
     assert_eq!(labels(&ui, &m)[at], "Trip");
-    // One the player cannot show has nothing to play or mark.
+    // One the player cannot show has nothing to play or mark; it can only go.
     m.navigation.focus = labels(&ui, &m).iter().position(|l| l == "New").unwrap();
-    assert_eq!(menu(&mut ui, &mut m), Vec::<String>::new());
+    assert_eq!(menu(&mut ui, &mut m), ["Delete…"]);
 }
 
 #[test]

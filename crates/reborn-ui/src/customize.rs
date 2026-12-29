@@ -14,6 +14,8 @@ use reborn_core::{
 
 /// The navigation filters of Customize's pages.
 pub(crate) const BROWSING: &str = "browsing";
+/// Browsing's page of orders.
+pub(crate) const SORTING: &str = "sorting";
 /// Buttons' filter before Beta 9.3.29 (Wheel & Buttons): a saved session still opens it.
 pub(crate) const WHEEL: &str = "wheel";
 /// A picker's filter, and its rows' keys: "choose:<setting>", "set:<setting>:<index>".
@@ -37,6 +39,19 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
             row("Cover Flow", "album_view", "").with_kind(RowKind::Toggle(
                 m.settings.album_view == AlbumView::CoverFlow,
             )),
+            row("Sorting", "customize:sorting", "").with_kind(RowKind::Chevron),
+            row("Play and Shuffle All", "play_rows", "")
+                .with_kind(RowKind::Toggle(!m.settings.hide_play_rows)),
+            row(
+                "Artists List",
+                "artists_list",
+                artists_list(m.settings.artists_list),
+            ),
+            row("Audiobook Series", "audiobook_series", "")
+                .with_kind(RowKind::Toggle(m.settings.audiobook_series)),
+            row("FM Radio", "fm_radio", "").with_kind(RowKind::Toggle(m.settings.fm_radio)),
+        ],
+        SORTING => vec![
             row(
                 "Sort Albums",
                 "album_order",
@@ -49,13 +64,12 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
             )
             .with_kind(RowKind::Chevron),
             row(
-                "Artists List",
-                "artists_list",
-                artists_list(m.settings.artists_list),
+                "Sort Genres",
+                "genres_by_size",
+                sort_genres(m.settings.genres_by_size),
             ),
-            row("Audiobook Series", "audiobook_series", "")
-                .with_kind(RowKind::Toggle(m.settings.audiobook_series)),
-            row("FM Radio", "fm_radio", "").with_kind(RowKind::Toggle(m.settings.fm_radio)),
+            row("Ignore “The” and “A”", "sort_articles", "")
+                .with_kind(RowKind::Toggle(!m.settings.sort_articles)),
         ],
         // Buttons & Wheel: how the player answers your hands.
         _ => vec![
@@ -98,6 +112,7 @@ pub(crate) fn title(filter: &str) -> String {
     }
     match filter {
         BROWSING => "Browsing",
+        SORTING => "Sorting",
         crate::fast_scrolling::FAST_SCROLLING => "Fast Scrolling",
         f => f
             .strip_prefix(CHOOSE)
@@ -113,6 +128,7 @@ pub(crate) fn default_name(key: &str) -> Option<&'static str> {
     Some(match key {
         "album_order" => sort_albums(d.settings.album_order),
         "artists_list" => artists_list(d.settings.artists_list),
+        "genres_by_size" => sort_genres(d.settings.genres_by_size),
         k => {
             let setting = k.strip_prefix(CHOOSE)?;
             current(&d, setting)
@@ -124,6 +140,14 @@ fn sort_albums(order: AlbumOrder) -> &'static str {
     match order {
         AlbumOrder::Title => "By Title",
         AlbumOrder::Artist => "By Artist",
+    }
+}
+
+fn sort_genres(by_size: bool) -> &'static str {
+    if by_size {
+        "By Songs"
+    } else {
+        "By Name"
     }
 }
 
