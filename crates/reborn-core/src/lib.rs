@@ -513,9 +513,10 @@ impl Track {
         self.online && !self.book && !self.is_video()
     }
     /// A film: a file with moving pictures beside its sound. The scan names
-    /// both codecs for one, picture first ("h264/aac"); a song has one codec.
+    /// both codecs for one, picture first ("h264/aac"); a song has one codec. An `.m4b` is a book
+    /// whatever it carries: some keep their cover as a picture track.
     pub fn is_video(&self) -> bool {
-        self.codec.contains('/')
+        self.codec.contains('/') && !books::is_m4b(&self.path)
     }
     /// A film's picture codec as FFmpeg names it ("h264", "hevc"); none for a song.
     pub fn video_codec(&self) -> Option<&str> {
@@ -2299,6 +2300,9 @@ mod tests {
         assert!(!film("hevc/aac").video_playable());
         assert!(!film("hevc/aac").is_music());
         assert_eq!(film("av1/opus").video_codec(), Some("av1"));
+        let mut book = film("mpeg4/aac");
+        book.path = "/int/Audiobooks/Book.m4b".into();
+        assert!(!book.is_video(), "a cover kept as a picture track");
         assert!(!film("aac").is_video() && film("aac").video_codec().is_none());
     }
     /// #77: 9.2.4's three wheel-click choices read as Off and On, and On is written under 9.2.4's

@@ -111,6 +111,9 @@ impl Runtime {
         self.model.library.films.forget(&path.to_string_lossy());
         self.settle_unread(&[]);
         self.ui.invalidate_catalog();
+        let tracks = std::mem::take(&mut self.model.library.tracks);
+        self.ui.leave_empty_page(&mut self.model, &tracks);
+        self.model.library.tracks = tracks;
         self.write_films();
         self.checkpoint();
         self.ui.flash("Deleted");

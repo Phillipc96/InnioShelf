@@ -329,3 +329,44 @@ fn letters_step_through_the_a_to_z_lists_only() {
     assert!(lettered("all") && lettered("folder:/int/Videos"));
     assert!(!lettered("recent") && !lettered(""));
 }
+
+#[test]
+fn every_place_on_home_opens() {
+    let mut ui = Ui::default();
+    let mut m = model(Screen::Home, "");
+    m.settings.audiobooks_on_home = true;
+    for (key, _) in reborn_core::HOME_PINNABLE {
+        m.settings.pin_home(key, true);
+    }
+    m.platform.snapshot.apps = Some(Default::default());
+    let places = labels(&ui, &m);
+    for place in ["Audiobooks", "Podcasts", "Videos", "Apps", "Settings"] {
+        assert!(
+            places.iter().any(|p| p == place),
+            "{place} not in {places:?}"
+        );
+    }
+    for (at, place) in places.iter().enumerate() {
+        m.navigation.focus = at;
+        ui.model_action(&mut m, Action::Select);
+        assert_ne!(m.screen, Screen::Home, "{place} opens nothing");
+        m.screen = Screen::Home;
+        m.navigation = Default::default();
+        ui.keyboard = None;
+    }
+}
+
+#[test]
+fn a_film_without_tags_is_named_by_its_file_and_folder() {
+    let mut film = model(Screen::Videos, "all").library.tracks[0].clone();
+    assert!(film.is_video());
+    film.title.clear();
+    film.artist.clear();
+    film.filename = "Trip vol. 2.mp4".into();
+    film.path = "/int/Videos/Summer/Trip vol. 2.mp4".into();
+    assert_eq!(crate::track_title(&film), "Trip vol. 2");
+    assert_eq!(crate::track_by(&film), "Summer");
+    film.codec = "mp3".into();
+    assert_eq!(crate::track_title(&film), "Trip vol. 2.mp4");
+    assert_eq!(crate::track_by(&film), "Unknown");
+}

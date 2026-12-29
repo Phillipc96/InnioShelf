@@ -123,6 +123,18 @@ impl Ui {
         c.detail.clone()
     }
 
+    /// After a file is deleted: a page of one album, artist, folder or book that has nothing left
+    /// goes back to where it was opened from.
+    pub fn leave_empty_page(&self, m: &mut AppModel, tracks: &[Track]) {
+        while !m.navigation.filter.is_empty()
+            && (Self::is_catalog(m.screen) || Self::is_shelf(m.screen) || m.screen == Screen::Book)
+            && self.row_count(m, tracks) <= self.header_lead(m, tracks)
+            && !m.navigation.history.is_empty()
+        {
+            Self::back(m);
+        }
+    }
+
     /// The one file a row stands for: a song, a film, an episode or a book of one file.
     fn file_of(&self, m: &AppModel, tracks: &[Track], key: &str) -> Option<PathBuf> {
         if let Some(index) = key.strip_prefix(UNREAD_FILE) {

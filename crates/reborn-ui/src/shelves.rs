@@ -699,6 +699,10 @@ impl Ui {
         tracks: &[Track],
         key: &str,
     ) -> Option<Effect> {
+        if key == PODCASTS {
+            Self::go(m, Screen::Audiobooks, PODCASTS);
+            return Some(Effect::None);
+        }
         if let Some(page) = key.strip_prefix(PAGE) {
             let screen = of(m)?.0.screen();
             Self::go(m, screen, page);
