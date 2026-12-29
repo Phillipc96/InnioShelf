@@ -3,6 +3,7 @@
 const STORE = 'store/';
 const MEANING = {
   sound: 'play sound', network: 'use the internet', files: 'read your files', vibration: 'vibrate',
+  music: 'add music in its own folder',
 };
 
 function make(tag, options = {}, ...children) {

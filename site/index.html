@@ -231,7 +231,7 @@
       <div><h3>Apps</h3><p>Install games and tools from the store or build your own.</p></div>
       <div><h3>Start screens</h3><p>Choose what opens at startup. Install custom start screens from a folder.</p></div>
     </div>
-    <div class="layer sdk"><div><h3>App development kit (SDK)</h3><p>Use the screen, click wheel, buttons, sound, network, files and vibration in your own apps.</p></div></div>
+    <div class="layer sdk"><div><h3>Software development kit (SDK)</h3><p>Building a game? Y2Linux already knows how to read the wheel, draw menus and play sounds. The SDK lets your app use those features, along with networking, file access and vibration.</p></div></div>
     <div class="layer base"><div><h3>Y2Linux</h3><p>Runs the hardware and manages power, Bluetooth, Wi-Fi, storage, updates and permissions.</p></div></div>
   </div>
   <div class="actions">
@@ -247,7 +247,7 @@
     <p>Hold <strong>Back</strong> on Home. Turn the wheel to choose an app and press <strong>Select</strong> to open it. Music stops while the app runs. Hold <strong>Back</strong> again to return to Reborn with your queue and place in the song intact.</p>
     <ul>
       <li>Open <strong>Get Apps</strong> over Wi-Fi. Try <strong>Pinwork</strong>, a music box game, or play your own Game Boy games with <strong>Cartridge</strong>.</li>
-      <li>Check the permissions before installing. Apps can request sound, internet access, vibration and read-only access to your files.</li>
+      <li>Review permissions before installing. Apps can request sound, internet access, vibration and read-only access to files. Adding music requires a separate permission.</li>
       <li>A maintainer reviews each store app’s public source code before building and signing it for release.</li>
       <li>Hold <strong>Select</strong> on an app to update, move or remove it.</li>
     </ul>
@@ -310,7 +310,7 @@
       <p><a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md">App guide</a> · <a href="apps/submit.html">Submit an app</a></p>
     </article>
   </div>
-  <p class="note">The SDK library is built into your app. Rebuild when you want to use new SDK features.</p>
+  <p class="note">As the SDK grows, rebuild your app to use new features. Beta 10.1 adds tools for <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/SYNC-APPS.md">syncing music from a server</a>. Apps built for interface 2 still work.</p>
 </section>
 
 <section class="feature make" id="make-skin">
@@ -407,10 +407,15 @@
   <details><summary>What happens to my music?</summary><p>The first install leaves the SD card alone. On first boot, the Y2 moves up to about 400 MB of existing files to <strong>Old Player Files</strong>. If there’s more, it leaves the library in place and waits for you to decide what to do. Back up Internal Storage before you begin. <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/STORAGE.md">How storage works</a></p></details>
   <details><summary>Can I go back to Android?</summary><p>Choose <strong>Y2 → Original Software</strong> in Innioasis Updater CE or follow the manual restore guide. A stock restore erases Y2Linux data, and Android needs to reformat Internal Storage. Back up your files first. The project hasn’t tested a full stock restore. Read the <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/INSTALL.md#going-back-to-stock">recovery instructions</a> before proceeding.</p></details>
   <details><summary>Why do I need the Innioasis firmware?</summary><p>Y2Linux can’t redistribute the proprietary radio firmware. Your Y2 reads it from the <code>system.img</code> you provide. You can play local music before setting up wireless features.</p></details>
+  <details><summary>Can I sync music from a server?</summary>
+    <p>Since Beta 10.1, apps can ask to add music to your library. There’s no sync app in the store yet. <a href="https://github.com/SchulzCode/Y2Linux/tree/main/sdk/music-sync">Music Sync</a> is a developer example for Subsonic servers such as Navidrome. To copy files from your phone or computer, use <a href="#wireless">Wi-Fi Share</a>.</p>
+    <p>You choose Internal Storage or the SD card. A sync app can add, replace and delete songs only in its own folder under <code>App Music</code>. Keep the app open while syncing. The screen can turn off, but playback stops. Reborn updates the library when you exit. Uninstalling the app leaves the songs in place.</p>
+    <p><strong>Exit the app before removing the SD card.</strong> Removing the card during a sync hasn’t been tested on a Y2.</p>
+  </details>
   <details><summary>Can I transfer music from an iPhone?</summary><p>Yes. Open <strong>Settings → Music &amp; Storage → Wi-Fi Share</strong>, scan the QR code and enter the six-digit code. Both devices need to be on the same trusted Wi-Fi network. Transfers are unencrypted. <a href="#wireless">See transfer options</a></p></details>
   <details><summary>Will FM radio work on my Y2?</summary><p>If the original software could receive FM, plug in wired headphones and choose <strong>Radio → FM Radio → Search for Stations</strong>. If you set up wireless before FM support arrived, copy <code>system.img</code> into <strong>Firmware</strong> again. On a first-generation Y2, hold Select on FM Radio and choose <strong>Hide FM Radio</strong>. <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/FM-RADIO.md">FM setup guide</a></p></details>
   <details><summary>What’s still in beta?</summary><p>Both Y2Linux and Reborn are in public beta. Check the <a href="https://github.com/SchulzCode/Y2Linux#known-issues">known issues</a> and <a href="https://github.com/SchulzCode/Y2Linux/releases/latest">latest release notes</a> for current limitations.</p></details>
-  <details><summary>What if an update causes problems?</summary><p>Send an error report from <strong>Settings → System → Error Reports</strong>. To roll back one Y2Linux version, open <strong>Settings → System → About</strong>, press Select on <strong>Version</strong> seven times and choose <strong>Diagnostics → Restore Previous System</strong>. This keeps Y2Linux installed.</p></details>
+  <details><summary>What if an update causes problems?</summary><p>Send an error report from <strong>Settings → System → Error Reports</strong>. To roll back one Y2Linux version, open <strong>Settings → System → About</strong>, press Select on <strong>Version</strong> seven times and choose <strong>Diagnostics → Restore Previous System</strong>. This keeps your data and resets the order of your apps.</p></details>
 </section>
 
 <section class="take-part" id="take-part">

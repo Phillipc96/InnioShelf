@@ -82,7 +82,11 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
         match of(m, filter) {
             Some(app) if filter.starts_with(REMOVE) => Page::hero(
                 format!("Remove {}?", app.name),
-                "Everything it saved on the player is removed too.",
+                if app.permissions.contains(&Permission::Music) {
+                    "What it saved is removed too. The music it added stays, in App Music."
+                } else {
+                    "Everything it saved on the player is removed too."
+                },
             )
             .with_rows(vec![row("Remove", &format!("app_remove:{}", app.id), "")]),
             Some(app) if filter.starts_with(FULL) => full_access(app),

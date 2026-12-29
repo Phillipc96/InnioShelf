@@ -11,6 +11,7 @@ pub enum Permission {
     Network,
     Files,
     Vibration,
+    Music,
     FullAccess,
 }
 
@@ -22,6 +23,7 @@ impl Permission {
             "network" => Self::Network,
             "files" => Self::Files,
             "vibration" => Self::Vibration,
+            "music" => Self::Music,
             "full_access" => Self::FullAccess,
             _ => return None,
         })
@@ -32,6 +34,7 @@ impl Permission {
             Self::Network => "use the internet",
             Self::Files => "read your files",
             Self::Vibration => "vibrate",
+            Self::Music => "add music in its own folder",
             Self::FullAccess => "change everything on the player",
         }
     }

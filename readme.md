@@ -120,7 +120,23 @@ emulator for games you supply. Review the permissions before installing. Press *
 and hold **Back** to return. Only one program runs at a time, so music stops while you’re in an app.
 Reborn keeps your queue and playback position.
 
-Apps run directly on Y2Linux. You can build one without changing Reborn.
+### Can I sync my music from a server?
+
+Beta 10.1 adds support for sync apps. There’s no sync app in **Get Apps** yet.
+[Music Sync](https://github.com/SchulzCode/Y2Linux/tree/main/sdk/music-sync) is an example for developers
+that copies playlists and starred tracks from a Subsonic server such as Navidrome.
+
+With your permission, a sync app can add, replace and delete files in its own folder under `App Music/`
+on Internal Storage or your SD card. Leave the app open while it syncs. The screen can turn off.
+When you return to Reborn, your library updates. The music stays if you uninstall the app.
+
+**Exit the app before removing the SD card.** Card removal during a sync hasn’t been tested on hardware.
+[Beta 10.1 test results](https://github.com/SchulzCode/Y2Linux/blob/main/docs/validation/Y2-LINUX-1.0-BETA-10.1.md)
+
+### Build an app
+
+Apps run directly on Y2Linux. Its software development kit (SDK) handles tasks like reading the click wheel,
+drawing menus and playing sounds. You can use those features without changing Reborn.
 
 1. Follow the [Y2Linux SDK guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md)
    to build a C or C++ app and try it in the desktop simulator.
