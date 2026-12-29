@@ -37,7 +37,7 @@ const HELP: &[Help] = &[
     ),
     help(
         "theme",
-        "Change how everything looks: Reborn's own looks, your skins, and new ones.",
+        "How everything looks: pick a skin, or get new ones.",
         "Reborn and Reborn Light are the player's own looks. Skins change everything you see, \
          from Home to Now Playing; the player comes with several, and Get Skins has more, over \
          Wi-Fi. Hold Select on a skin to update or remove it. Skins copied into the Skins \
