@@ -4,7 +4,7 @@ People find apps under **Home → Apps → Get Apps** on the player and on the
 [website](https://schulzcode.github.io/Y2Reborn/apps/), and share their own with
 [Submit an app](https://schulzcode.github.io/Y2Reborn/apps/submit.html), where every step is explained. It works like the
 [skin store](SKIN-STORE.md): everything lies in this repository and on its GitHub Pages, with no server and no secret on
-GitHub. The store opened empty with Beta 9.3.80. How to make an app: [the guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md).
+GitHub. The store opened with Beta 9.3.80; its first app is [Pinwork](../community-apps/pinwork). How to make an app: [the guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md).
 
 A skin is data. **An app is a program**, so three things are different: it runs locked in, only its source is accepted, and
 a person reads that source.
