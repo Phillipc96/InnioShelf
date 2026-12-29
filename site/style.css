@@ -136,6 +136,17 @@ main > section { max-width: var(--wide); margin: 0 auto; padding: clamp(2.25rem,
 .card:hover { background: var(--glass); border-color: var(--glass); transform: translateY(-2px); }
 .card p { color: var(--muted); margin: .5rem 0 0; font-size: .95rem; }
 
+/* What runs on what: programs, the SDK, the platform. */
+.layers { display: grid; gap: .7rem; margin: 2rem 0; }
+.layer { display: grid; gap: .7rem; }
+.layer.three { grid-template-columns: repeat(3, 1fr); }
+.layer > div { padding: 1.3rem 1.5rem; border-radius: var(--radius); background: var(--glass-faint); border: 1px solid var(--rule); }
+.layer.sdk > div { border-color: var(--accent); }
+.layer.base > div { background: var(--glass); }
+.layer p { color: var(--muted); margin: .4rem 0 0; font-size: .95rem; }
+.ways.two { grid-template-columns: 1fr 1fr; }
+.bar nav a[aria-current] { color: var(--text); font-weight: 600; }
+
 /* Feature sections */
 .feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 4rem); align-items: center; }
 .feature.flip .copy { order: 2; }
@@ -231,7 +242,8 @@ footer { border-top: 1px solid var(--rule); padding: 2rem 1.25rem 3rem; color: v
 footer p { max-width: 760px; margin: 0 auto .8em; }
 
 @media (max-width: 900px) {
-  .bar nav { display: none; }
+  .bar nav a:not(.keep) { display: none; }
+  .layer.three, .ways.two, .cards.three { grid-template-columns: 1fr; }
   .bar .button { margin-left: auto; }
   .hero, .feature { grid-template-columns: 1fr; }
   .feature.flip .copy { order: 0; }

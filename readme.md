@@ -1,18 +1,32 @@
 # Y2Reborn
 
-**The music player for the Innioasis Y2 running [Y2Linux](https://github.com/SchulzCode/Y2Linux).** Made for the
-click wheel: smooth at 60 frames per second, quick with large libraries, and it looks the way you want with twenty-two
-skins. Written in Rust, it decodes with FFmpeg, draws with OpenGL ES on the Y2's GPU and keeps its library in SQLite.
+**The music player on top of [Y2Linux](https://github.com/SchulzCode/Y2Linux), for the Innioasis Y2.** Made for the
+click wheel: smooth at 60 frames per second, quick with large libraries, and it looks the way you want. Written in Rust,
+it decodes with FFmpeg, draws with OpenGL ES on the Y2's GPU and keeps its library in SQLite.
 
 <p align="center">
   <img src="docs/images/reborn-hero.png" alt="Reborn's Home screen, Now Playing with its progress wave, and Cover Flow" width="100%">
 </p>
 
-> **Reborn comes with Y2Linux.** It has no installer of its own: install Y2Linux from its
-> **[latest release](https://github.com/SchulzCode/Y2Linux/releases/latest)** with the
-> [install guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/INSTALL.md), and Reborn updates together with
-> the system over Wi-Fi (Settings → System → Software Update). Reborn and Y2Linux share version numbers and the
-> `baseline-N` tags.
+**[Website](https://schulzcode.github.io/Y2Reborn/)** · **[Skins](https://schulzcode.github.io/Y2Reborn/skins/)** ·
+**[Apps](https://schulzcode.github.io/Y2Reborn/apps/)** · **[Download](https://github.com/SchulzCode/Y2Linux/releases/latest)**
+
+## Reborn and Y2Linux
+
+| | |
+| --- | --- |
+| **[Y2Linux](https://github.com/SchulzCode/Y2Linux)** is the platform | The system on the player: kernel, drivers, sleep, Bluetooth, Wi-Fi, storage and updates. It runs programs, and its SDK lets anyone write one. |
+| **Reborn** is a program on it | The music player, and what you see when the Y2 starts. It plays your music, and shows your apps and both stores. |
+| **Apps** run beside Reborn | Games, tools or whatever is missing, made with Y2Linux's SDK. They are not part of Reborn and need no change to it. |
+| **Skins** change Reborn's look | Pictures, fonts and a text file. No program. |
+
+**This repository holds** Reborn itself, the [skin store](docs/SKIN-STORE.md), the [app store](docs/APP-STORE.md) and the
+[website](site). The SDK and everything about the system are in [Y2Linux](https://github.com/SchulzCode/Y2Linux).
+
+**To install Reborn, install Y2Linux**: it comes with it, from the
+[latest release](https://github.com/SchulzCode/Y2Linux/releases/latest) with the
+[install guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/INSTALL.md). Both have the same version number and
+update together over Wi-Fi (Settings → System → Software Update).
 
 ## What it does
 
@@ -52,22 +66,14 @@ skins. Written in Rust, it decodes with FFmpeg, draws with OpenGL ES on the Y2's
   ([guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/LASTFM.md)).
 
 **Making it yours**
-- **Twenty-two skins** (Classic, Video, Colour, Mono, Nano Glass, Tangerine, Terminal, Green Display, Paper, Big Type,
-  Cassette, Neon Night, Lowercase, Bunny Bow, Pixel Quest, Gilded Grove, Luna XP and five Mini colours), and more from the community in
-  **Get Skins** on the player or in the [gallery](https://schulzcode.github.io/Y2Reborn/skins/). Copying a folder into `Skins`
-  works too ([how to make one](docs/skins.md), [how the store works](docs/SKIN-STORE.md)).
+- **Skins**: twenty-two come with the player, and **Get Skins** has more from the community. Settings → Skins shows a picture
+  of every one.
 - **Settings in two halves**: the settings on the left, and beside them how the one in focus is set and what it does;
-  holding the centre button on it offers Restore Default. **Skins** is a place of its own, with a picture of every look.
-- Cover Flow on or off, how albums are sorted, lists that wrap around, a wheel click, haptic ticks, and Buttons:
-  give any button, hold or turn of the wheel any command, in the menus, on Now Playing and with the screen off,
-  saved as layouts with Reborn Default always there to go back to.
-- **Apps**: other programs beside Reborn. Hold **Back** on Home or in an app for the drawer with all of them; **Get Apps** is the
-  [app store](https://schulzcode.github.io/Y2Reborn/apps/), with the game Pinwork and the Game Boy emulator Cartridge as
-  its first two. An app gets only what it asked for, and music stops while one is open
-  ([guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/APPS.md)).
-  **[Make one and submit it](https://schulzcode.github.io/Y2Reborn/apps/submit.html)**.
-- A status bar with the clock, Wi-Fi, Bluetooth, a computer connection and the battery, and short messages when
-  something happens.
+  holding the centre button on it offers Restore Default.
+- Choose what Home shows and in which order, Cover Flow on or off, how lists are sorted and whether they wrap around, a
+  wheel click and haptic ticks.
+- **Buttons**: give any button, hold or turn of the wheel any command, in the menus, on Now Playing and with the screen
+  off, saved as layouts with Reborn Default always there to go back to.
 
 <p align="center">
   <img src="docs/images/reborn-browse.png" alt="Music, an album page and live search results" width="100%">
@@ -84,23 +90,56 @@ skins. Written in Rust, it decodes with FFmpeg, draws with OpenGL ES on the Y2's
   <br><em>Settings, Sound and the Skins gallery</em>
 </p>
 
-<p align="center">
-  <img src="docs/images/reborn-apps.png" alt="The app drawer, Get Apps and the game Pinwork" width="100%">
-  <br><em>The app drawer, Get Apps and Pinwork</em>
-</p>
+*The pictures come from Reborn's own drawing code with sample music (`reborn-preview`); those of apps are from the player.*
+
+What is known not to work yet is listed in Y2Linux's
+[known issues](https://github.com/SchulzCode/Y2Linux/blob/main/readme.md#known-issues) and in
+[Reborn's current state](docs/CURRENT_REBORN_STATE.md).
+
+## Skins and the skin store
 
 <p align="center">
   <img src="docs/images/reborn-skins.png" alt="Now Playing in eight of the twenty-two skins" width="100%">
   <br><em>Now Playing in eight of the twenty-two skins</em>
 </p>
 
-*The pictures come from Reborn's own drawing code with sample music (`reborn-preview`); the apps are from the player (1.0 Beta 10).*
+A skin is a folder with one file, `skin.json`, and any pictures and fonts you like. A name and five colours are enough for
+a first one; a text editor is the only tool. **[How to make a skin](docs/skins.md)** has three examples to start from.
 
-What is known not to work yet is listed in Y2Linux's
-[known issues](https://github.com/SchulzCode/Y2Linux/blob/main/readme.md#known-issues) and in
-[Reborn's current state](docs/CURRENT_REBORN_STATE.md). Found a problem? Please
-[open an issue](https://github.com/SchulzCode/Y2Reborn/issues) and send an error report from the player
-(Settings → System → Error Reports).
+1. **Make it** and copy its folder into `Skins` on the player to try it. A skin with a mistake is greyed out and says why.
+2. **Drop it on [Submit a skin](https://schulzcode.github.io/Y2Reborn/skins/submit.html).** The page checks it on your computer
+   and opens a form on GitHub, filled in. You add the zip.
+3. **It is checked by itself**, and pictures of its screens are taken. What to fix is answered in the same issue.
+4. **A person looks at it** and accepts it. It is signed and appears in the
+   [gallery](https://schulzcode.github.io/Y2Reborn/skins/) and under Get Skins on every player.
+
+## Apps and the app store
+
+<p align="center">
+  <img src="docs/images/reborn-apps.png" alt="The app drawer, Get Apps and the game Pinwork" width="100%">
+  <br><em>The app drawer, Get Apps and Pinwork</em>
+</p>
+
+Apps are built on Y2Linux, not on Reborn. Reborn shows them (hold **Back** on Home), and its **Get Apps** is the
+[app store](https://schulzcode.github.io/Y2Reborn/apps/), with the game **Pinwork** and the Game Boy emulator **Cartridge** as its
+first two. An app gets only the permissions you saw before installing it, and Reborn's music stops while one is open.
+
+1. **Make it** with [Y2Linux's SDK](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md), in C or C++, in a window
+   on your computer.
+2. **Put the source in a public repository** and fill in the [form](https://schulzcode.github.io/Y2Reborn/apps/submit.html).
+3. **It is built and tried by itself**, and a person reads the code.
+4. **It is built once more from that source**, signed, and appears on the website and under Get Apps.
+
+The SDK gets more functions over time; [how the store works](docs/APP-STORE.md) has the rules and what protects players.
+
+## Take part
+
+- **A skin or an app** needs nobody's permission to start: see above.
+- **A problem?** [Open an issue](https://github.com/SchulzCode/Y2Reborn/issues/new/choose) and send an error report from the player
+  (Settings → System → Error Reports).
+- **A change to Reborn itself:** read [how to contribute](CONTRIBUTING.md) first. Until 1.0 that is fixes and improvements to
+  what is there, each agreed in an issue before the pull request.
+- **Something for the SDK or the system** goes to [Y2Linux](https://github.com/SchulzCode/Y2Linux/issues/new/choose).
 
 ## How scrobbling stays safe
 
@@ -119,13 +158,6 @@ log, clock), `crates/reborn-platform/src/lastfm.rs` (Last.fm API, signing), `app
 player's side) and `crates/reborn-ui/src/qr.rs` (QR codes).
 
 ## Development
-
-Want to help? Read **[how to contribute](CONTRIBUTING.md)** first: until 1.0 fixes and improvements to what is
-there, each agreed in an issue before the pull request.
-
-Want to build something of your own instead, such as a game, a reader or a different start screen? It doesn't go into
-Reborn: [make an app](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md) and
-[submit it to the app store](https://schulzcode.github.io/Y2Reborn/apps/submit.html).
 
 Use Rust **1.99.0**; `rust-toolchain.toml` pins it together with the `armv7-unknown-linux-gnueabihf` target. All
 crates are vendored in `vendor/`, so builds work offline. Host builds link the system's development libraries through
