@@ -485,7 +485,7 @@ impl Ui {
         }
         if m.screen == Screen::Artist {
             // The artist's songs album by album as the page lists them
-            // (Customize > Browsing > Artist's Albums), each album in its own
+            // (Home & Lists > Sorting > Artist's Albums), each album in its own
             // order. Library order put the albums A to Z and a guest's
             // "feat." song after all the others.
             let mut c = self.catalog.borrow_mut();

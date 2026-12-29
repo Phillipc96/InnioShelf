@@ -693,7 +693,7 @@ impl Catalog {
                 }
                 if m.screen == Screen::Artist {
                     // An artist page lists the artist's albums, not their songs, in
-                    // Customize > Browsing > Artist's Albums order (Y2Reborn #66, #75).
+                    // Home & Lists > Sorting > Artist's Albums order (Y2Reborn #66, #75).
                     let mut albums = BTreeMap::new();
                     for (i, t) in &ids {
                         let entry = albums

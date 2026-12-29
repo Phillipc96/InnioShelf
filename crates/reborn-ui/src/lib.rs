@@ -356,7 +356,7 @@ pub struct LastFmView {
 }
 
 /// FM radio as the Radio screens show it. Hidden without a tuner and when the listener switched it
-/// off (Settings → Customize → Browsing → FM Radio).
+/// off (hold Select on it in Radio).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FmView {
     #[default]

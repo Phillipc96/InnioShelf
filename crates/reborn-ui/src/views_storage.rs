@@ -1,4 +1,4 @@
-//! Settings → Library → Storage: a card per volume with its bar split by what fills it (music,
+//! Settings → Music & Storage → Storage: a card per volume with its bar split by what fills it (music,
 //! audiobooks, films, other), a legend with size, count and play time, and the actions below.
 use crate::{
     canvas::{Canvas, Icon, Moving},

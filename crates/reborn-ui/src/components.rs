@@ -1040,7 +1040,7 @@ pub fn count(n: usize, one: &str, many: &str) -> String {
     }
 }
 
-/// Settings → Library's line on what the last scan left out: files of types Reborn cannot play
+/// Settings → Music & Storage's line on what the last scan left out: files of types Reborn cannot play
 /// (`unplayable_note`) and files it could not read (Y2Linux #84: a 118-hour audiobook in one file
 /// is too long to open, and it vanished without a word).
 pub(crate) fn left_out_note(scan: &reborn_core::ScanSummary) -> Option<String> {
@@ -1067,7 +1067,7 @@ pub(crate) fn left_out_note(scan: &reborn_core::ScanSummary) -> Option<String> {
     }
 }
 
-/// Settings → Library's line on audio the scan left out (Y2Reborn #104): "43 files can't be
+/// Settings → Music & Storage's line on audio the scan left out (Y2Reborn #104): "43 files can't be
 /// played here (WMA, DSD), so they aren't in your library." The three commonest types, by count.
 pub(crate) fn unplayable_note(counts: &std::collections::BTreeMap<String, u64>) -> Option<String> {
     let mut kinds: Vec<(u64, String)> = vec![];
