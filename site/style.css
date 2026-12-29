@@ -220,6 +220,8 @@ figcaption { color: var(--dim); font-size: .82rem; margin-top: .5rem; text-align
 /* Install */
 .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 2rem; }
 .way { padding: 1.6rem; border-radius: var(--radius); background: var(--sheet); border: 1px solid var(--rule); }
+.install > h3 { margin: 2rem 0 .7rem; }
+.install > h3 + .lead { max-width: 52em; font-size: 1rem; }
 .way:first-child { border-color: rgba(110, 160, 255, .45); }
 .way p { color: var(--muted); font-size: .95rem; }
 .way ol { padding-left: 1.2rem; color: var(--muted); font-size: .95rem; }

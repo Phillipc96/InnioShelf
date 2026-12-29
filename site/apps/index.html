@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Apps · Reborn</title>
-<meta name="description" content="Apps for Reborn on the Innioasis Y2, and what each may use.">
+<meta name="description" content="Browse Y2Linux apps, see their permissions and install them on your Innioasis Y2.">
 <meta name="theme-color" content="#06070a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306070a'/%3E%3Cpath d='M5 17c3-5 5 5 8 0s5 5 8 0 4 3 6 0' fill='none' stroke='%236ea0ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../style.css">
@@ -26,14 +26,15 @@
 </header>
 <main class="page">
   <p class="eyebrow">App store</p>
-  <h1>More than music.</h1>
-  <p class="lead">On the player, hold <strong>Back</strong> on Home and choose <strong>Get Apps</strong>, with Wi-Fi on. Each app is built from its public source code, looked at by a person, and can use only what it says here.</p>
-  <p class="count" id="count" aria-live="polite">Loading the apps…</p>
+  <h1>Apps for your Y2</h1>
+  <p class="lead">Choose an app to see screenshots, permissions and source code. To install over Wi-Fi, hold <strong>Back</strong> on Home and choose <strong>Get Apps</strong>. A maintainer reviews the public source of every store app before release.</p>
+  <p class="note">Looking for a sync app? Beta 10.1 adds support for syncing music, but the store doesn’t have a sync app yet. Developers can try the <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/SYNC-APPS.md">Music Sync example</a>.</p>
+  <p class="count" id="count" aria-live="polite">Loading apps…</p>
   <noscript><p>This page needs JavaScript. The apps are also <a href="https://github.com/SchulzCode/Y2Reborn/tree/main/community-apps">on GitHub</a>.</p></noscript>
   <ul class="gallery" id="gallery"></ul>
   <section class="drop" id="empty" hidden>
-    <h3>The store has just opened.</h3>
-    <p>There is no app in it yet. Yours could be the first: a game, a timer, a reader, whatever the Y2 is missing. The guide takes you from an empty folder to a working app.</p>
+    <h3>No apps are available right now.</h3>
+    <p>Have an idea for a game or tool? The app guide walks you through building it in a desktop simulator.</p>
     <div class="actions">
       <a class="button" href="submit.html">Make and submit an app</a>
       <a class="button ghost" href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md">Read the app guide</a>
