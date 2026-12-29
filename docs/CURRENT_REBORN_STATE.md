@@ -1,6 +1,6 @@
 # Current Reborn state
 
-**1.0 Beta 10.1**, 29 December 2026 (`baseline-353`, Y2Reborn `ede93e0b`). Reborn ships with Y2Linux under one version
+**1.0 Beta 10.2**, 29 December 2026 (`baseline-354`, Y2Reborn `4cca827c`). Reborn ships with Y2Linux under one version
 number. This page is rewritten at every release. Older versions: [changelog](https://github.com/SchulzCode/Y2Linux/blob/main/docs/CHANGELOG.md). The system underneath:
 [current platform state](https://github.com/SchulzCode/Y2Linux/blob/main/docs/CURRENT_PLATFORM_STATE.md).
 
