@@ -5,6 +5,7 @@ mod files;
 mod platform_tests;
 pub use files::supported;
 pub mod unplayable;
+mod unread;
 use reborn_core::{MediaSource, Source, Track};
 use reborn_media::{Cancel, MediaFile};
 use reborn_observability::{HealthState, Level, Observer};
@@ -45,7 +46,7 @@ pub struct ScanMetrics {
     /// Playlists need not walk a 120 000-song card again (Beta 8.39).
     #[serde(skip)]
     pub playlists: Vec<(PathBuf, Vec<PathBuf>)>,
-    /// The files behind `unreadable` in the folders this scan opened. Not in logs or reports.
+    /// The files behind `unreadable`, those of folders not opened again too. Not in logs or reports.
     #[serde(skip)]
     pub unread_files: Vec<PathBuf>,
     pub discovered: u64,
@@ -265,6 +266,9 @@ fn open(path: &Path) -> Result<Connection, OpenFailure> {
         CREATE TABLE IF NOT EXISTS scan_volumes(source_id TEXT PRIMARY KEY,free_bytes INTEGER NOT NULL,revision INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS scan_folder_unplayable(source_id TEXT NOT NULL,path TEXT
         NOT NULL,mtime INTEGER NOT NULL,counts TEXT NOT NULL,PRIMARY KEY(source_id,path))
+        WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS scan_folder_unread(source_id TEXT NOT NULL,path TEXT
+        NOT NULL,mtime INTEGER NOT NULL,files TEXT NOT NULL,PRIMARY KEY(source_id,path))
         WITHOUT ROWID;")
         .map_err(|error| classify_open_error(error, OpenStage::Migration))?;
     c.execute_batch("CREATE TEMP TABLE scan_seen(id INTEGER PRIMARY KEY);
@@ -514,6 +518,8 @@ struct Folder {
     /// Supported files directly inside, and how many of them were unreadable.
     files: u64,
     unreadable: u64,
+    /// Those files' names; None: not recorded, read the folder again.
+    unread: Option<Vec<String>>,
     playlists: Vec<String>,
     /// Unplayable audio directly inside (`unplayable`); None: not counted, read the folder again.
     unplayable: Option<unplayable::Counts>,
@@ -533,7 +539,7 @@ fn folders(c: &Connection, source: &str, free: u64) -> Result<Option<Vec<Folder>
         return Ok(None);
     }
     let mut q = c
-        .prepare_cached("SELECT f.path,f.parent,f.mtime,f.files,f.unreadable,f.playlists,u.counts FROM scan_folders f LEFT JOIN scan_folder_unplayable u ON u.source_id=f.source_id AND u.path=f.path AND u.mtime=f.mtime WHERE f.source_id=?1")
+        .prepare_cached("SELECT f.path,f.parent,f.mtime,f.files,f.unreadable,f.playlists,u.counts,r.files FROM scan_folders f LEFT JOIN scan_folder_unplayable u ON u.source_id=f.source_id AND u.path=f.path AND u.mtime=f.mtime LEFT JOIN scan_folder_unread r ON r.source_id=f.source_id AND r.path=f.path AND r.mtime=f.mtime WHERE f.source_id=?1")
         .map_err(err)?;
     let rows = q
         .query_map([source], |r| {
@@ -545,6 +551,7 @@ fn folders(c: &Connection, source: &str, free: u64) -> Result<Option<Vec<Folder>
                 unreadable: r.get::<_, i64>(4)? as u64,
                 playlists: serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or_default(),
                 unplayable: unplayable::parse(r.get(6)?),
+                unread: unread::parse(r.get(7)?),
             })
         })
         .map_err(err)?;
@@ -578,6 +585,7 @@ fn save_folders(
     tx.execute("DELETE FROM scan_volumes WHERE source_id=?1", [source])
         .map_err(err)?;
     unplayable::forget(&tx, source)?;
+    unread::forget(&tx, source)?;
     if let Some((free, folders)) = walked {
         {
             let mut q = tx
@@ -597,6 +605,7 @@ fn save_folders(
                 if let Some(counts) = &f.unplayable {
                     unplayable::record(&tx, source, &f.path, f.mtime, counts)?;
                 }
+                unread::record(&tx, source, f)?;
             }
         }
         tx.execute(
@@ -1583,7 +1592,7 @@ struct ScanBatch<'a> {
     stop: &'a AtomicBool,
     unreadable: &'a mut Unreadable,
     /// Unreadable files per folder, for the folder records (`Folder`).
-    unreadable_in: &'a mut HashMap<PathBuf, u64>,
+    unreadable_in: &'a mut HashMap<PathBuf, Vec<String>>,
     /// Threads reading tags (`scan_workers`).
     workers: usize,
 }
@@ -1691,7 +1700,11 @@ impl ScanBatch<'_> {
     fn count_unreadable(&mut self, path: &Path) {
         self.stats.unread_files.push(path.to_path_buf());
         if let Some(folder) = path.parent() {
-            *self.unreadable_in.entry(folder.to_path_buf()).or_default() += 1;
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            self.unreadable_in
+                .entry(folder.to_path_buf())
+                .or_default()
+                .push(name.into_owned());
         }
     }
     /// Account for one file's `read_tags` result and turn it into a track.
@@ -1870,7 +1883,9 @@ impl FolderWalk {
         let mtime = file_mtime(&fs::metadata(physical).ok()?)?;
         let path = logical.to_string_lossy().into_owned();
         let folder = self.walked.len();
-        let counted = |known: &&Folder| known.mtime == mtime && known.unplayable.is_some();
+        let counted = |known: &&Folder| {
+            known.mtime == mtime && known.unplayable.is_some() && known.names_unread()
+        };
         if let Some(known) = self.known.get(&path).filter(counted) {
             if let Some(counts) = &known.unplayable {
                 unplayable::add(&mut stats.unplayable, counts);
@@ -1878,6 +1893,8 @@ impl FolderWalk {
             stats.discovered += known.files;
             stats.reused += known.files.saturating_sub(known.unreadable);
             stats.unreadable += known.unreadable;
+            let unread = known.unread.iter().flatten();
+            stats.unread_files.extend(unread.map(|f| logical.join(f)));
             stats.folders_skipped += 1;
             for playlist in &known.playlists {
                 if playlists.len() < reborn_platform::playlists::MAX_PLAYLISTS {
@@ -2215,10 +2232,10 @@ fn scan_sources(
         // Only a complete walk is a base for the next quick scan.
         let walked = free.filter(|_| complete).map(|free| {
             for record in &mut walk.walked {
-                record.unreadable += unreadable_in
-                    .get(Path::new(&record.path))
-                    .copied()
-                    .unwrap_or(0);
+                if let Some(names) = unreadable_in.remove(Path::new(&record.path)) {
+                    record.unreadable += names.len() as u64;
+                    record.unread = Some(names);
+                }
             }
             (free, std::mem::take(&mut walk.walked))
         });
@@ -3964,6 +3981,9 @@ mod quick_scan_tests {
         assert_eq!(again.playlists, first.playlists);
         assert_eq!(again.playlists[0].1, vec![lib.media.join("Other/mix.m3u")]);
         assert_eq!(lib.paths().len(), 3, "rows of skipped folders are kept");
+        // The unread file is named by each scan, not only by the one that met it (Y2Reborn #304).
+        assert_eq!(first.unread_files.len(), 1);
+        assert_eq!(again.unread_files, first.unread_files);
         // And the record carries over to the scan after.
         assert_eq!(lib.scan(ScanMode::Quick, Some(7)).folders_skipped, 4);
         lib.db.stop();

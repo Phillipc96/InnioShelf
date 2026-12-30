@@ -1,7 +1,7 @@
 //! Files of the library themselves: deleting one from the player (Y2Reborn #298) and the list of
 //! those a scan could not read (Y2Reborn #304, `state/unread-files.json`).
 use crate::Runtime;
-use reborn_core::{Source, Track};
+use reborn_core::Source;
 use std::{
     collections::HashSet,
     io::ErrorKind,
@@ -24,29 +24,42 @@ fn deletable(path: &Path, sources: &[Source]) -> bool {
     stored && !climbs && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file())
 }
 
-/// The files still unread after a scan: those it met, and those from before in folders it did not
-/// open again. One that is gone or in the library now is dropped.
+/// The files still unread. `scanned`: every unread file a complete scan knows of, also in the
+/// folders it did not open again; without a scan only files that are gone are dropped. The library
+/// says nothing here: it keeps the row of a file that can no longer be read (Y2Reborn #304).
 fn still_unread(
-    before: Vec<PathBuf>,
-    met: &[PathBuf],
-    tracks: &[Track],
+    before: &[PathBuf],
+    scanned: Option<&[PathBuf]>,
     sources: &[Source],
 ) -> Vec<PathBuf> {
+    // A card taken out keeps its files on the list.
+    let away = |p: &Path| sources.iter().any(|s| !s.online && p.starts_with(&s.root));
+    let kept = before
+        .iter()
+        .filter(|p| away(p) || (scanned.is_none() && p.exists()));
     let mut seen = HashSet::new();
-    let mut files: Vec<PathBuf> = met.iter().cloned().chain(before).collect();
-    files.retain(|p| {
-        // A card taken out keeps its files on the list.
-        let away = sources.iter().any(|s| !s.online && p.starts_with(&s.root));
-        (away || p.exists()) && seen.insert(p.clone())
-    });
-    if !files.is_empty() {
-        for t in tracks.iter().filter(|t| seen.contains(&t.path)) {
-            files.retain(|p| *p != t.path);
-        }
-    }
+    let mut files: Vec<PathBuf> = scanned
+        .unwrap_or_default()
+        .iter()
+        .chain(kept)
+        .filter(|p| seen.insert(p.as_path()))
+        .cloned()
+        .collect();
     files.sort();
     files.truncate(UNREAD_MAX);
     files
+}
+
+/// Remove a file; one on the SD card inside a write window, as the card is read-only between writes
+/// (Y2Linux 8.27, Y2Reborn #298).
+fn remove(path: &Path) -> std::io::Result<()> {
+    let window = path.starts_with(reborn_platform::client::SD_ROOT)
+        && reborn_platform::client::sd_write_window(true).is_ok();
+    let removed = std::fs::remove_file(path);
+    if window {
+        let _ = reborn_platform::client::sd_write_window(false);
+    }
+    removed
 }
 
 impl Runtime {
@@ -57,15 +70,11 @@ impl Runtime {
             .unwrap_or_default();
     }
 
-    /// Bring the list of unread files up to date, with the files a scan met.
-    pub(crate) fn settle_unread(&mut self, met: &[PathBuf]) {
+    /// Bring the list of unread files up to date, after a scan with all it could not read.
+    pub(crate) fn settle_unread(&mut self, scanned: Option<&[PathBuf]>) {
         let library = &mut self.model.library;
-        let before = library.unread.clone();
-        if before.is_empty() && met.is_empty() {
-            return;
-        }
-        let now = still_unread(before.clone(), met, &library.tracks, &self.model.sources);
-        if now == before {
+        let now = still_unread(&library.unread, scanned, &self.model.sources);
+        if now == library.unread {
             return;
         }
         if let Ok(bytes) = serde_json::to_vec(&now) {
@@ -89,7 +98,7 @@ impl Runtime {
             self.ui.flash("It's playing. Play something else first");
             return Ok(());
         }
-        if let Err(error) = std::fs::remove_file(path) {
+        if let Err(error) = remove(path) {
             self.ui.flash(match error.kind() {
                 ErrorKind::ReadOnlyFilesystem => "This storage can't be written to",
                 _ => "The file could not be deleted",
@@ -109,7 +118,7 @@ impl Runtime {
         }
         self.model.library.tracks.retain(|t| t.path != path);
         self.model.library.films.forget(&path.to_string_lossy());
-        self.settle_unread(&[]);
+        self.settle_unread(None);
         self.ui.invalidate_catalog();
         let tracks = std::mem::take(&mut self.model.library.tracks);
         self.ui.leave_empty_page(&mut self.model, &tracks);
@@ -166,17 +175,25 @@ mod tests {
         for f in ["a.mp3", "b.mp3", "c.mp3"] {
             std::fs::write(dir.join(f), b"x").unwrap();
         }
-        let before = vec![dir.join("b.mp3"), dir.join("c.mp3"), dir.join("gone.mp3")];
-        let repaired = Track {
-            path: dir.join("c.mp3"),
-            ..Default::default()
-        };
+        let before = [dir.join("b.mp3"), dir.join("c.mp3"), dir.join("gone.mp3")];
+        // The scan read c.mp3 this time.
         let met = [dir.join("a.mp3"), dir.join("b.mp3")];
-        let now = still_unread(before.clone(), &met, &[repaired], &[source(&dir, true)]);
-        assert_eq!(now, met);
+        assert_eq!(
+            still_unread(&before, Some(&met), &[source(&dir, true)]),
+            met
+        );
+        // Without a scan (a file deleted, the library loaded) only what is gone leaves the list.
+        assert_eq!(
+            still_unread(&before, None, &[source(&dir, true)]),
+            before[..2]
+        );
         // The card is out: nothing is known about its files.
-        let away = still_unread(before.clone(), &[], &[], &[source(&dir, false)]);
-        assert_eq!(away.len(), before.len());
+        for scanned in [None, Some(&[][..])] {
+            assert_eq!(
+                still_unread(&before, scanned, &[source(&dir, false)]),
+                before
+            );
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

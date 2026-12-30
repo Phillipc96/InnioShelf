@@ -114,7 +114,7 @@ fn on_card(job: &Job) -> bool {
         Job::Edit { path, .. } | Job::Rename { path, .. } => path,
         Job::Duplicate(path) | Job::Delete(path) => path,
     };
-    path.starts_with("/media/sd")
+    path.starts_with(reborn_platform::client::SD_ROOT)
 }
 
 /// Playlist files known per storage root, from the last scan or walk, kept

@@ -559,6 +559,9 @@ fn sd_repair_error(error: &str) -> String {
     .into()
 }
 
+/// Where the SD card is mounted.
+pub const SD_ROOT: &str = "/media/sd";
+
 /// The SD card is read-only between writes (Y2Linux 8.27): open (or end)
 /// Reborn's write window around a change to a file on it. Off the platform,
 /// and on a damaged card (refused), the write is simply tried.
