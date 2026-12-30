@@ -1,0 +1,64 @@
+--- a/tools/update/channel.json
++++ b/tools/update/channel.json
+@@ -1,12 +1,13 @@
+ {
+   "schema": 1,
+-  "name": "stable",
+-  "manifest_url": "https://github.com/SchulzCode/Y2Linux/releases/latest/download/manifest.json",
+-  "index_url": "https://github.com/SchulzCode/Y2Linux/releases/latest/download/releases.json",
+-  "release_url": "https://github.com/SchulzCode/Y2Linux/releases/download/{tag}/manifest.json",
++  "name": "InnioShelf beta",
++  "manifest_url": "https://github.com/Phillipc96/InnioShelf/releases/download/ota-v14/manifest.json",
++  "index_url": "https://raw.githubusercontent.com/Phillipc96/InnioShelf/ota-beta/releases.json",
++  "release_url": "https://github.com/Phillipc96/InnioShelf/releases/download/{tag}/manifest.json",
+   "allowed_redirect_hosts": [
+     "github.com",
+     "objects.githubusercontent.com",
+-    "release-assets.githubusercontent.com"
++    "release-assets.githubusercontent.com",
++    "raw.githubusercontent.com"
+   ]
+ }
+--- a/tools/update/trust.json
++++ b/tools/update/trust.json
+@@ -2,20 +2,11 @@
+   "schema": 1,
+   "keys": [
+     {
+-      "id": "platform-v1-development-20260923",
+-      "purpose": "development",
+-      "status": "active",
+-      "public_key_hex": "7fc854750abbc8a94104832207db767fbc433eaf855b21c16006d8f296fa03e2",
+-      "minimum_sequence": 1,
+-      "maximum_sequence": 2147483647,
+-      "allow_downgrade": true
+-    },
+-    {
+-      "id": "platform-v1-release-20261015",
++      "id": "innioshelf-beta-01",
+       "purpose": "release",
+       "status": "active",
+-      "public_key_hex": "eb4ea600d34563f047fa6654380ef4e35ba32c7418209e749b2b7e326ef31e09",
+-      "minimum_sequence": 3500,
++      "public_key_hex": "8754539eddfe607192b916676a1cae61d9592a47470bf4076dd0e28a58ec60a6",
++      "minimum_sequence": 22800,
+       "maximum_sequence": 2147483647,
+       "allow_downgrade": false
+     }
+--- a/tools/production/release.json
++++ b/tools/production/release.json
+@@ -1,10 +1,10 @@
+ {
+-  "release_version": "1.0.0-beta.9.3.69",
+-  "rootfs_version": "2026.08-platform-v1.345",
+-  "build_id": "Y2LINUX-1.0.0-BETA-9.3.69",
++  "release_version": "1.0.0-beta.9.3.69.14",
++  "rootfs_version": "2026.08-platform-v1.346",
++  "build_id": "INNIOSHELF-BETA-V14",
+   "platform_api_version": 1,
+   "feature_contract_version": 2,
+   "battery_profile_schema": 1,
+   "low_battery_policy_schema": 2,
+-  "update_sequence": 22700
++  "update_sequence": 22800
+ }

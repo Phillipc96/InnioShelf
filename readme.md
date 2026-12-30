@@ -6,7 +6,13 @@ An Audiobookshelf client for the **Innioasis Y2**. Browse your server with the s
 
 **[Download the first beta · v1.0.0-beta.1](https://github.com/Phillipc96/InnioShelf/releases/tag/v1.0.0-beta.1)** · [Release status](docs/innio/RELEASE.md) · [User guide](docs/innio/InnioShelf-v13.md) · [Build and test](docs/innio/BUILD.md)
 
-The source corresponds to development build v13 on Y2Linux 1.0 Beta 9.3.69. The preserve-data firmware ZIP is for Y2 players already on the matching 9.3.69 layout. Physical microSD testing remains incomplete. Back up before installing. GitHub's automatic source archives cannot be flashed. Use only an explicitly listed InnioShelf firmware asset from [Releases](https://github.com/Phillipc96/InnioShelf/releases) for your exact device and supported starting version.
+The first beta corresponds to development build v13 on Y2Linux 1.0 Beta 9.3.69. The preserve-data firmware ZIP is for Y2 players already on the matching 9.3.69 layout. Physical microSD testing remains incomplete. Back up before installing. GitHub's automatic source archives cannot be flashed. Use only an explicitly listed InnioShelf firmware asset from [Releases](https://github.com/Phillipc96/InnioShelf/releases) for your exact device and supported starting version.
+
+## Wireless beta channel
+
+[How to update over Wi-Fi](docs/innio/UPDATES.md) · [Channel configuration](tools/innio/ota/beta14.patch)
+
+Development build v14 adds the InnioShelf verification key and beta feed to the v13 player. Enrollment requires a compatible USB build. The v13 release cannot enroll over Wi-Fi. A release marked **OTA files** is for the device updater only. Never flash individual payloads or GitHub source archives.
 
 ## On the player
 
@@ -23,7 +29,7 @@ Open **InnioShelf → Settings → Server Setup** and enter your own HTTPS serve
 
 Pause playback and transfers before moving books. Keep the card inserted until the move finishes. The Y2 normally protects the card between writes. InnioShelf requests temporary access during transfers.
 
-**Updates:** The built-in Y2Linux updater replaces this custom player with upstream Reborn. Back up your data before updating. See the [installation and recovery notes](docs/innio/INSTALL.md).
+**Updates:** On v13 and earlier, the built-in Y2Linux updater replaces this custom player with upstream Reborn. On enrolled v14 players, use **Settings → System → Software Update** for InnioShelf. Back up your data before updating. See the [installation and recovery notes](docs/innio/INSTALL.md).
 
 ## Community
 
