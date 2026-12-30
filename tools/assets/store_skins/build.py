@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import ROOT  # noqa: E402
 
 SKINS = ("platter", "departures", "comic", "full_bleed", "night_garden", "tuner", "grotesk", "orbit", "blueprint",
-         "gazette", "neon", "zune", "walkman", "winamp")
+         "gazette", "stray", "one_ink", "telemetry", "neon", "zune", "walkman", "winamp")
 
 
 def main():

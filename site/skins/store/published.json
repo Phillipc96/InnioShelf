@@ -1,5 +1,5 @@
 {
- "serial": 1798645217,
+ "serial": 1798646517,
  "skins": {
   "big-type": {
    "revision": 1,
@@ -2740,6 +2740,170 @@
    "swatch": [
     "#B4B3B2",
     "#A52313"
+   ]
+  },
+  "one-ink": {
+   "revision": 1,
+   "source": "0b615c677126cdf110668de767cbecd253f0512849005249fe843e42a64f17dd",
+   "recipe": 1,
+   "added": "2026-12-30",
+   "updated": "2026-12-30",
+   "package": "one-ink/1-skin-d31f0191.tar.gz",
+   "sha256": "d31f0191f18506c3c37b914c6ac153ab8a18793022c68e636a67e93dfe88d902",
+   "size": 18352,
+   "unpacked": 68306,
+   "zip": "one-ink/1-skin-054210db.zip",
+   "pictures": [
+    {
+     "path": "one-ink/1-now-playing-f9d3e420.webp",
+     "sha256": "f9d3e420978cba7e6a49745a4ce35ba8d2c7e673f4440ef53eb3d93e4896f5ad",
+     "label": "Now Playing"
+    },
+    {
+     "path": "one-ink/1-home-99f48c4e.webp",
+     "sha256": "99f48c4eb6d2941f76c820546ee03f6d20e483102475b774eea2c7a81683d048",
+     "label": "Home"
+    },
+    {
+     "path": "one-ink/1-songs-1f3ea15b.webp",
+     "sha256": "1f3ea15b3549ccc12c019a5bafd607f8bab59b19254f63abd88b647e075cbc57",
+     "label": "Songs"
+    },
+    {
+     "path": "one-ink/1-cover-flow-246ec1a4.webp",
+     "sha256": "246ec1a46d5dd155e23041d88575647ce5ccebfc8889541ddc43a12d49db4e00",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "one-ink/1-settings-c60303fc.webp",
+     "sha256": "c60303fce428a29afe0cb47e7279488be37e7e86a69e6b82092c863bdb1cde6b",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "One Ink",
+   "author": "Reborn",
+   "description": "Black, and one ink that takes its colour from each cover. Few words, a lot of room.",
+   "version": "1.0",
+   "license": "MIT, fonts OFL-1.1",
+   "needs": "1.0.0-beta.9.3.65",
+   "tags": [
+    "minimal",
+    "dark",
+    "cover colour"
+   ],
+   "swatch": [
+    "#000000",
+    "#6EA0FF"
+   ]
+  },
+  "stray": {
+   "revision": 1,
+   "source": "4d788d734d9ec0642b30a369d1fe05975b1fd98288f26893cf89832ca174e594",
+   "recipe": 1,
+   "added": "2026-12-30",
+   "updated": "2026-12-30",
+   "package": "stray/1-skin-26246cc2.tar.gz",
+   "sha256": "26246cc2ba3e5119be66f5d6ec656ba50383d416cbec42438b7a8f5b01273f78",
+   "size": 26471,
+   "unpacked": 104287,
+   "zip": "stray/1-skin-0de97fc2.zip",
+   "pictures": [
+    {
+     "path": "stray/1-now-playing-02cc3e9a.webp",
+     "sha256": "02cc3e9a04da4b60e962e8e2b4b8a3381e2a7cb692c40e6e3d88898a9efed6df",
+     "label": "Now Playing"
+    },
+    {
+     "path": "stray/1-home-1f57e77e.webp",
+     "sha256": "1f57e77e1d94df2f967a6c48b3afd3c395d73bea272a1aea9336c45b7b9222dd",
+     "label": "Home"
+    },
+    {
+     "path": "stray/1-songs-c58650d3.webp",
+     "sha256": "c58650d3c0a6ab725289dd545d7b810e6cb7e36fabb7077f7536f9c5fedbcf02",
+     "label": "Songs"
+    },
+    {
+     "path": "stray/1-cover-flow-5c96bde4.webp",
+     "sha256": "5c96bde417e84c1856129d5f707035f4d555e6be056b521b6c52922864ae6331",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "stray/1-settings-220d7e82.webp",
+     "sha256": "220d7e826e0b8c0bb7a5c8a2a80ee4308b5b6b8ad98ecb6c2aa3eecfda9f62e1",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "Stray",
+   "author": "Reborn",
+   "description": "Black, white and a cat: it walks the roof ridge as your song plays, and sits down when you pause.",
+   "version": "1.0",
+   "license": "MIT, fonts OFL-1.1",
+   "needs": "1.0.0-beta.9.3.65",
+   "tags": [
+    "dark",
+    "animated"
+   ],
+   "swatch": [
+    "#000000",
+    "#F4F4EC"
+   ]
+  },
+  "telemetry": {
+   "revision": 1,
+   "source": "386382c930c7d8356699bcb11f28de20114f5d066140de6db9cdb5f73289eb8d",
+   "recipe": 1,
+   "added": "2026-12-30",
+   "updated": "2026-12-30",
+   "package": "telemetry/1-skin-aa7f6022.tar.gz",
+   "sha256": "aa7f60228e3198061e8c2472477ef2ea109e6bcf9fb8c8c39cbc5b3a927803b5",
+   "size": 23713,
+   "unpacked": 81521,
+   "zip": "telemetry/1-skin-b03f5534.zip",
+   "pictures": [
+    {
+     "path": "telemetry/1-now-playing-d079346c.webp",
+     "sha256": "d079346c904d8e814d7a905fb2a295b414b7e90e8b861d08b56e2b400f1a3115",
+     "label": "Now Playing"
+    },
+    {
+     "path": "telemetry/1-home-68568ece.webp",
+     "sha256": "68568ece16312415b7867ecf35e45ce4733a752f83f6ede4e095a795de249cf9",
+     "label": "Home"
+    },
+    {
+     "path": "telemetry/1-songs-896e2037.webp",
+     "sha256": "896e2037f941f190c5e32e8d59421882ebdd2bca81c9c60979e64a9328c4eb56",
+     "label": "Songs"
+    },
+    {
+     "path": "telemetry/1-cover-flow-a4d3e295.webp",
+     "sha256": "a4d3e2957d8992f3beeefd6ff86ac3ff18a8d7afc192dd2796f67918cd25174b",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "telemetry/1-settings-f9f6f3d7.webp",
+     "sha256": "f9f6f3d7e6c4a46dc711977d3ff4d1f7a332e366cff8b9fb5ab471cba58165a7",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "Telemetry",
+   "author": "Reborn",
+   "description": "A signal-yellow instrument panel: big level bars, rulers and lamps, every value a reading.",
+   "version": "1.0",
+   "license": "MIT, fonts OFL-1.1",
+   "needs": "1.0.0-beta.9.3.65",
+   "tags": [
+    "light",
+    "meters",
+    "dense"
+   ],
+   "swatch": [
+    "#E9F000",
+    "#0B0C00"
    ]
   }
  },

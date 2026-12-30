@@ -324,6 +324,10 @@ FONTS = {
     "Doto": ("Doto[ROND,wght].ttf", "doto", {"ROND": 100, "wght": 900}),
     "Lilita": ("LilitaOne-Regular.ttf", "lilitaone", None),
     "Nunito": ("Nunito[wght].ttf", "nunito", {"wght": 800}),
+    "Jersey": ("Jersey20-Regular.ttf", "jersey20", None),
+    "Silkscreen": ("Silkscreen-Regular.ttf", "silkscreen", None),
+    "DotGothic": ("DotGothic16-Regular.ttf", "dotgothic16", None),
+    "Martian": ("MartianMono[wdth,wght].ttf", "martianmono", {"wdth": 75, "wght": 700}),
     "OldStandardItalic": ("OldStandard-Italic.ttf", "oldstandardtt", None),
 }
 

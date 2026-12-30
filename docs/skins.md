@@ -346,6 +346,11 @@ For each screen, Reborn looks for the most specific layout your skin has, and fa
 2. its group: `list` for lists, `page` for pages with a heading or facts (About, Storage);
 3. Reborn's own layout, in your colours.
 
+**Settings** and the pages with your player's settings are always Reborn's newest: the rows on the left, what the
+row in focus is and does on the right. Reborn makes them from your `list` layout: its background and title bar,
+its highlight, its fonts and colours. You have nothing to do for them, and when Reborn's settings change, your
+skin has the change too. (Only a skin without a `list` layout is asked for these pages by their own name.)
+
 `home` falls back to `list`, so a skin with a `list` layout changes the main menu too unless it also has `home`.
 Some screens are always Reborn's, in your colours: pairing a Bluetooth device, installing an update, the Quick
 Menu, starting and turning off. Cover Flow, the equalizer and the keyboard use only their own name, never `list`.
@@ -518,7 +523,7 @@ The screen names `screens` can use. Each falls back as described in
 | `radio`, `radio_stations`, `radio_categories`, `radio_info` | Radio, a station list, countries or genres, Station Info |
 | `cover_flow` | Albums in Cover Flow (only this name): see [step 5](#step-5-cover-flow-and-square-covers) |
 | `equalizer` | the equalizer (only this name) |
-| `settings`, `wifi`, `bluetooth`, `sound`, `balance`, `playback`, `crossfade`, `output`, `headphone_level`, `dac_filter`, `display`, `theme`, `customize`, `home_menu`, `screen_off`, `library`, `computer` | Settings and its pages; `theme` is the Skin picker |
+| `settings`, `wifi`, `bluetooth`, `sound`, `balance`, `playback`, `crossfade`, `output`, `headphone_level`, `dac_filter`, `display`, `theme`, `customize`, `home_menu`, `screen_off`, `library`, `computer` | Settings and its pages. Settings itself, `sound`, `playback`, `crossfade`, `output`, `headphone_level`, `dac_filter`, `display`, `customize`, `library` and `screen_off` are [made from your `list`](#how-reborn-chooses-what-to-draw) |
 | `updates`, `time_zone`, `date_time`, `error_reports`, `maintenance`, `about`, `storage`, `battery`, `sleep`, `service`, `diagnostics`, `diagnostic`, `value`, `song_info` | System pages and the service menu |
 | `sheet` | menus and pickers that slide up over a screen |
 | `dialog` | questions such as "Reset settings?" (else `sheet`) |
@@ -628,23 +633,25 @@ song lengths on album pages (`{row_duration}`) and the seek screen (`scrub`). Ea
 made by `tools/assets/build_classic_skin.py`, Neon Night, Lowercase, Tangerine and Green Display by
 `tools/assets/store_skins/`, and most others by `tools/assets/build_skins.py`; Luna XP is written by hand.
 
-Ten more are only in the store ([`store-skins/`](https://github.com/SchulzCode/Y2Reborn/tree/main/store-skins)):
-Platter, Departures, Comic, Full Bleed, Night Garden, Tuner, Grotesk, Orbit, Blueprint and Gazette. Each has a layout
-of its own, made by one short file in `tools/assets/store_skins/`.
+Thirteen more are only in the store ([`store-skins/`](https://github.com/SchulzCode/Y2Reborn/tree/main/store-skins)):
+Platter, Departures, Comic, Full Bleed, Night Garden, Tuner, Grotesk, Orbit, Blueprint, Gazette, Stray, One Ink and
+Telemetry. Each has a layout of its own, made by one short file in `tools/assets/store_skins/`.
 
 Where to see the newer parts of the engine:
 
 | Feature | In |
 | --- | --- |
-| Sprite sheets (`frames`, `fps`) | Cassette (turning reels), Terminal (cursor), Pixel Quest (text-box arrow), Bunny Bow (sparkles), Gilded Grove (fireflies) |
+| Sprite sheets (`frames`, `fps`) | Cassette (turning reels), Terminal (cursor), Pixel Quest (text-box arrow), Bunny Bow (sparkles), Gilded Grove (fireflies), Stray (a cat's tail) |
 | `fill_mode` | Terminal (`tile`), Neon Night (`reveal`) |
 | `screen_` conditions in `volume` | Classic, Mono |
 | `icons` | Pixel Quest, Bunny Bow |
 | `angle`, `volume_wheel`, `no_cover` | the example skins Ember and Console |
-| `spin`; meters (`level`) | Platter, Orbit; Tuner, Green Display |
+| `spin`; meters (`level`) | Platter, Orbit; Tuner, Green Display, Telemetry |
+| An accent that takes the cover's colour (`"accent": "cover"`) | One Ink, Full Bleed |
+| A figure at the tip of a bar (`fill_image` with `slice`) | Stray (a walking cat), Departures (a plane) |
 | `fill_mode: reveal` with a drawn bar | Night Garden (a vine that blooms), Orbit (a flight path), Neon Night (a skyline), Lowercase (a word) |
 | Tilted words and covers (`angle`) | Comic, Blueprint, Grotesk |
-| A Cover Flow of your own (a `list` with `rows` 1) | all ten, Neon Night, Lowercase, Tangerine and Green Display |
+| A Cover Flow of your own (a `list` with `rows` 1) | all thirteen, Neon Night, Lowercase, Tangerine and Green Display |
 | `spin`, meters (`level`), `output_` and `usb` conditions, Play All rows | the example skins Ember and Console |
 | `scroll`, `pan`, `source` `focused`, `{row_duration}`, the `scrub` and `storage_usage` screens | Poster; Classic and Mono |
 
