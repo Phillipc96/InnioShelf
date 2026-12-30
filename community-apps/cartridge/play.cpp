@@ -1,5 +1,6 @@
 /* One game, from the shelf until it is left. SPDX-License-Identifier: GPL-2.0-only */
 #include "app.h"
+#include "look.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -8,23 +9,23 @@
 void cartridge_set_rumble(unsigned) {}
 
 namespace {
-enum { FRAMES_LATE = 3, LOOK_FRAMES = 60, SPEEDS = 3 };
+enum { FRAMES_LATE = 3, LOOK_FRAMES = 60 };
 constexpr double FRAME_MS = 1000 / 59.7275;          /* the game's own pace; the player's screen is a little faster */
 constexpr unsigned FRAME_SAMPLES = 35112, SPARE_SAMPLES = 2064;
-enum class then { GO_ON, MENU, LEAVE, END };
+enum class next { GO_ON, MENU, DARK, END };
 
 class session {
 public:
     session(y2_program *p, const game &chosen, settings &s, const std::vector<uint8_t> &file)
-        : p(p), chosen(chosen), s(s), file(file), buttons(s.buttons), pixels(ACROSS * DOWN), samples(FRAME_SAMPLES + 2 * SPARE_SAMPLES) {}
+        : p(p), chosen(chosen), s(s), file(file), pixels(ACROSS * DOWN), samples(FRAME_SAMPLES + 2 * SPARE_SAMPLES) {}
     bool load();
-    bool run();
+    then run();
 private:
     void frame();
     bool turn(int frames);
-    then events(double until);
-    then pause(const char *title);
-    then choose(int item);
+    void mark_speed();
+    next events(double until);
+    then pause(const char *note);
     void restart();
     void keep_all();
     y2_program *p;
@@ -37,7 +38,7 @@ private:
     std::unique_ptr<gambatte::GB> gb;
     std::unique_ptr<keeper> kept;
     speaker sound;
-    int speed = 1, until_look = LOOK_FRAMES;
+    int until_look = LOOK_FRAMES;
     bool lost_save = false;
 };
 
@@ -45,7 +46,7 @@ bool session::load() {
     gb = std::make_unique<gambatte::GB>();
     gb->setInputGetter(&buttons);
     if (gb->load(file.data(), static_cast<unsigned>(file.size()))) return false;
-    picture_colours(*gb, file, s.colours);
+    picture_colours(*gb, file);
     kept = std::make_unique<keeper>(p, *gb, file, chosen.path);
     return true;
 }
@@ -53,11 +54,12 @@ bool session::load() {
 void session::restart() {
     kept->save();
     gb->reset();
-    picture_colours(*gb, file, s.colours);
+    picture_colours(*gb, file);
 }
 void session::keep_all() {
     lost_save = !kept->save();
     kept->keep("left");
+    picture_keep(p, chosen, pixels.data());
 }
 /* Until the game has drawn a picture, or as long as one takes: with its screen off it draws none. */
 void session::frame() {
@@ -72,103 +74,81 @@ void session::frame() {
 /* False when the headphones went. */
 bool session::turn(int frames) {
     for (int i = 0; i < frames; i++) {
-        bool heard = sound.begin_frame(speed);
-        for (int k = 0; k < speed; k++) { buttons.next_frame(); frame(); }
+        bool heard = sound.begin_frame(s.speed);
+        for (int k = 0; k < s.speed; k++) { buttons.next_frame(y2_ms()); frame(); }
         sound.end_frame();
         if (!heard) return false;
     }
     if ((until_look -= frames) <= 0) { kept->look(); until_look = LOOK_FRAMES; }
     if (pixels == shown) return true;
-    picture_show(p, pixels.data(), s.size);
+    picture_show(p, pixels.data());
+    if (s.speed > 1) mark_speed();
     y2_present(p);
     shown = pixels;
     return true;
 }
-then session::events(double until) {
+void session::mark_speed() {
+    std::string words = std::to_string(s.speed) + "×";
+    int w = text_width(words, SMALL) + 18, x = y2_width(p) - w - 8;
+    slab(p, x, 8, w, 24, 12, NIGHT, 170);
+    text(p, x + 9, 10, words, INK, SMALL);
+}
+next session::events(double until) {
     for (;;) {
         y2_event e = y2_wait(p, std::max(0, static_cast<int>(std::ceil(until - static_cast<double>(y2_ms())))));
-        if (e.kind == Y2_END) return then::END;
-        if (e.kind == Y2_NOTHING) return then::GO_ON;
-        if (!buttons.take(e)) continue;
-        return pause(chosen.name.c_str());
+        if (e.kind == Y2_END) return next::END;
+        if (e.kind == Y2_MENU) return next::MENU;
+        if (e.kind == Y2_NOTHING) return y2_lit(p) ? next::GO_ON : next::DARK;
+        buttons.take(e, y2_ms());
     }
 }
-then session::choose(int item) {
-    int answer = 0;
-    switch (item) {
-    case 0: return then::GO_ON;
-    case 1: y2_working(p, kept->keep("kept") ? "This moment is kept." : "There is no room to keep it.", -1); y2_wait(p, 900); break;
-    case 2:
-        answer = y2_confirm(p, "Back to the kept moment?", "What you did in the game since then is lost, also what the game saved.", "Go Back");
-        if (answer == 1 && kept->go_back("kept")) { picture_colours(*gb, file, s.colours); return then::GO_ON; }
-        break;
-    case 3: speed = speed % SPEEDS + 1; break;
-    case 4: s.size = (s.size + 1) % SIZES; break;
-    case 5: s.colours = (s.colours + 1) % COLOURS; picture_colours(*gb, file, s.colours); break;
-    case 6: s.sound = !s.sound; break;
-    case 7: if (!volume_page(p)) answer = Y2_MUST_END; break;
-    case 8: answer = y2_message(p, "Buttons", layout_help[s.buttons]); break;
-    case 9:
-        answer = y2_confirm(p, "Restart the game?", "It begins as if it was switched off and on. What the game saved stays.", "Restart");
-        if (answer == 1) { restart(); return then::GO_ON; }
-        break;
-    default: return then::LEAVE;
-    }
-    return answer == Y2_MUST_END ? then::END : then::MENU;
-}
-then session::pause(const char *title) {
-    static const char *const speeds[SPEEDS] = {"Normal", "Double", "Triple"};
+/* The game waits; it is kept first, whatever comes. */
+then session::pause(const char *note) {
     sound.close();
     buttons.let_go();
     keep_all();
-    if (lost_save) title = "No room to save";
-    for (int row = 0;;) {
-        const y2_item items[] = {{"Go On", nullptr}, {"Keep This Moment", nullptr},
-            {"Back to the Kept Moment", kept->has("kept") ? nullptr : "none"}, {"Speed", speeds[speed - 1]}, {"Picture", size_names[s.size]},
-            {"Colours", gb->isCgb() ? "of the game" : colour_names[s.colours]}, {"Sound", s.sound ? "On" : "Off"}, {"Volume", nullptr},
-            {"Buttons", nullptr}, {"Restart the Game", nullptr}, {"Another Game", nullptr}};
-        constexpr int COUNT = sizeof(items) / sizeof(*items);
-        row = y2_menu(p, title, items, COUNT, row);
-        if (row == Y2_MUST_END) return then::END;
-        if (row == Y2_WENT_BACK) row = 0;
-        if (row == 2 && !kept->has("kept")) continue;
-        then what = choose(row);
-        if (what == then::MENU) continue;
-        if (what == then::GO_ON) {
-            shown.clear();
-            y2_fill(p, 0, 0, y2_width(p), y2_height(p), 0);
-            if (s.sound) sound.open(p);
-        }
-        return what;
+    if (lost_save) note = "No room to save";
+    pause_menu menu(p, chosen, s, pixels.data());
+    for (;;) {
+        auto answer = menu.ask(note, kept->has("kept"));
+        if (answer == pause_menu::SAVE) { menu.saved(kept->keep("kept")); continue; }
+        if (answer == pause_menu::END) return then::END;
+        settings_save(p, s);
+        if (answer == pause_menu::LIBRARY) return then::LIBRARY;
+        if (answer == pause_menu::LOAD && !kept->go_back("kept")) { note = "The state can't be read"; continue; }
+        if (answer == pause_menu::LOAD) picture_colours(*gb, file);
+        if (answer == pause_menu::RESTART) restart();
+        shown.clear();
+        sound.open(p);
+        return then::GO_ON;
     }
 }
-bool session::run() {
+then session::run() {
     kept->go_back("left");
-    picture_colours(*gb, file, s.colours);
+    picture_colours(*gb, file);
     y2_fill(p, 0, 0, y2_width(p), y2_height(p), 0);
-    if (s.sound) sound.open(p);
-    then what = then::GO_ON;
-    for (double due = static_cast<double>(y2_ms()); what == then::GO_ON;) {
+    sound.open(p);
+    for (double due = static_cast<double>(y2_ms());;) {
         int late = static_cast<int>((static_cast<double>(y2_ms()) - due) / FRAME_MS);
         if (late >= FRAMES_LATE) { due = static_cast<double>(y2_ms()); late = 0; }      /* it was paused */
-        bool heard = turn(1 + late);
+        const char *note = turn(1 + late) ? nullptr : "Headphones unplugged";
         due += FRAME_MS * (1 + late);
-        if (!heard) what = pause("The headphones are out");
-        else if (!y2_lit(p)) what = pause(chosen.name.c_str());
-        else what = events(due);
+        next what = note ? next::MENU : events(due);
+        if (what == next::GO_ON) continue;
+        then after = what == next::END ? then::END : pause(note);
+        if (after == then::GO_ON) continue;
+        sound.close();
+        keep_all();
+        return after;
     }
-    sound.close();
-    keep_all();
-    return what != then::END;
 }
 }
 
-bool play(y2_program *p, const game &chosen, settings &s) {
+then play(y2_program *p, const game &chosen, settings &s) {
     const char *why;
-    y2_working(p, chosen.name.c_str(), -1);
     std::vector<uint8_t> file = read_game(p, chosen.path, &why);
-    if (file.empty()) return y2_message(p, chosen.name.c_str(), why) != Y2_MUST_END;
+    if (file.empty()) return text_page(p, chosen.shown.c_str(), why);
     session now(p, chosen, s, file);
-    if (!now.load()) return y2_message(p, chosen.name.c_str(), "This kind of cartridge can't be played here, or the file is damaged.") != Y2_MUST_END;
+    if (!now.load()) return text_page(p, chosen.shown.c_str(), "This kind of cartridge can't be played here, or the file is damaged.");
     return now.run();
 }

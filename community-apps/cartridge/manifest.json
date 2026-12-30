@@ -2,10 +2,11 @@
   "schema": 1,
   "id": "cartridge",
   "name": "Cartridge",
-  "version": "1",
-  "api": 2,
+  "version": "2",
+  "api": 4,
   "role": "app",
   "exec": "cartridge",
   "description": "Plays your own Game Boy and Game Boy Color games from the SD card or Internal Storage. Comes without games.",
-  "permissions": ["files", "sound"]
+  "permissions": ["files", "sound"],
+  "buttons": "game"
 }

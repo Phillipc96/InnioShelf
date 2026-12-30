@@ -22,6 +22,12 @@ bool is_games_folder(const char *name) {
         if (!strcasecmp(name, known)) return true;
     return false;
 }
+std::string plain(const std::string &name) {
+    size_t end = name.find_first_of("([");
+    if (end == std::string::npos) return name;
+    while (end && name[end - 1] == ' ') end--;
+    return end ? name.substr(0, end) : name;
+}
 void look(y2_program *p, const std::string &folder, int depth, std::vector<game> &found) {
     y2_entry *entries = nullptr;
     int count = y2_list(p, folder.c_str(), &entries);
@@ -30,7 +36,8 @@ void look(y2_program *p, const std::string &folder, int depth, std::vector<game>
         if (entries[i].folder) {
             if (name[0] != '.' && depth < DEPTH_MAX && (depth || is_games_folder(entries[i].name))) look(p, path, depth + 1, found);
         } else if (is_game(name)) {
-            found.push_back({path, name.substr(0, name.rfind('.'))});
+            size_t dot = name.rfind('.');
+            found.push_back({path, name.substr(0, dot), plain(name.substr(0, dot)), !strcasecmp(name.c_str() + dot, ".gbc")});
         }
     }
     if (count >= 0) free(entries);
@@ -42,6 +49,10 @@ std::vector<game> find_games(y2_program *p) {
     look(p, "sd", 0, found);
     look(p, "internal", 0, found);
     std::stable_sort(found.begin(), found.end(), [](const game &a, const game &b) { return strcasecmp(a.name.c_str(), b.name.c_str()) < 0; });
+    /* Two versions of one game keep their full names. */
+    for (size_t i = 1; i < found.size(); i++)
+        if (!strcasecmp(plain(found[i - 1].name).c_str(), plain(found[i].name).c_str()))
+            for (size_t k : {i - 1, i}) found[k].shown = found[k].name;
     return found;
 }
 std::vector<uint8_t> read_game(y2_program *p, const std::string &path, const char **why) {

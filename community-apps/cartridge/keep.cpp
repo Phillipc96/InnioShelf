@@ -12,14 +12,6 @@ constexpr int LOOKS_AT_MOST = 30;                 /* a game that never stops wri
 constexpr char KIND[4] = {'C', 'R', 'T', '1'};
 struct head { char kind[4]; uint32_t battery; };
 
-uint32_t sum_of(const std::vector<uint8_t> &data) {
-    uint32_t crc = ~0U;
-    for (uint8_t byte : data) {
-        crc ^= byte;
-        for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320U : 0);
-    }
-    return ~crc;
-}
 std::vector<uint8_t> load(y2_program *p, const std::string &name) {
     size_t size = 0;
     char *data = y2_load(p, name.c_str(), &size);
@@ -43,8 +35,17 @@ std::vector<uint8_t> beside(y2_program *p, const std::string &path) {
 }
 }
 
+uint32_t sum_of(const void *data, size_t size) {
+    uint32_t crc = ~0U;
+    for (const uint8_t *at = static_cast<const uint8_t *>(data), *end = at + size; at < end; at++) {
+        crc ^= *at;
+        for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320U : 0);
+    }
+    return ~crc;
+}
+
 keeper::keeper(y2_program *p, gambatte::GB &gb, const std::vector<uint8_t> &file, const std::string &path)
-    : p(p), gb(gb), mark(sum_of(file)) {
+    : p(p), gb(gb), mark(sum_of(file.data(), file.size())) {
     std::vector<uint8_t> found = load(p, name("battery"));
     /* Some emulators write the clock behind it. */
     if (found.empty() && (found = beside(p, path)).size() < gb.savedata_size()) found.clear();
@@ -91,7 +92,8 @@ void keeper::look() {
 bool keeper::keep(const char *what) {
     head h;
     memcpy(h.kind, KIND, sizeof(KIND));
-    h.battery = sum_of(battery());
+    std::vector<uint8_t> own = battery();
+    h.battery = sum_of(own.data(), own.size());
     std::vector<uint8_t> all(sizeof(h) + gb.stateSize());
     memcpy(all.data(), &h, sizeof(h));
     gb.saveState(all.data() + sizeof(h));
@@ -104,6 +106,7 @@ bool keeper::go_back(const char *what) {
     if (all.size() <= sizeof(h)) return false;
     memcpy(&h, all.data(), sizeof(h));
     if (memcmp(h.kind, KIND, sizeof(KIND))) return false;
-    if (!strcmp(what, "left") && h.battery != sum_of(battery())) return false;
+    std::vector<uint8_t> own = battery();
+    if (!strcmp(what, "left") && h.battery != sum_of(own.data(), own.size())) return false;
     return gb.loadState(all.data() + sizeof(h), all.size() - sizeof(h));
 }
