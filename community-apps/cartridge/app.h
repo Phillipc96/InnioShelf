@@ -13,6 +13,7 @@ struct settings {
     int speed = 1;                         /* 1 to SPEEDS, as many times as fast */
     std::string last;                      /* the game played last, as in `game::path` */
     bool knows_buttons = false;            /* the page with the buttons was seen */
+    int starts = 0;                        /* games opened: the first few times one says how to get the menu */
 };
 void settings_save(y2_program *, const settings &);
 

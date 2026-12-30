@@ -9,7 +9,7 @@
 void cartridge_set_rumble(unsigned) {}
 
 namespace {
-enum { FRAMES_LATE = 3, LOOK_FRAMES = 60 };
+enum { FRAMES_LATE = 3, LOOK_FRAMES = 60, HINT_FRAMES = 300, HINTS = 5 };
 constexpr double FRAME_MS = 1000 / 59.7275;          /* the game's own pace; the player's screen is a little faster */
 constexpr unsigned FRAME_SAMPLES = 35112, SPARE_SAMPLES = 2064;
 enum class next { GO_ON, MENU, DARK, END };
@@ -23,7 +23,7 @@ public:
 private:
     void frame();
     bool turn(int frames);
-    void mark_speed();
+    void marks();
     next events(double until);
     then pause(const char *note);
     void restart();
@@ -38,7 +38,7 @@ private:
     std::unique_ptr<gambatte::GB> gb;
     std::unique_ptr<keeper> kept;
     speaker sound;
-    int until_look = LOOK_FRAMES;
+    int until_look = LOOK_FRAMES, hint = 0;
     bool lost_save = false;
 };
 
@@ -80,14 +80,23 @@ bool session::turn(int frames) {
         if (!heard) return false;
     }
     if ((until_look -= frames) <= 0) { kept->look(); until_look = LOOK_FRAMES; }
+    if (hint > 0 && (hint -= frames) <= 0) shown.clear();
     if (pixels == shown) return true;
     picture_show(p, pixels.data());
-    if (s.speed > 1) mark_speed();
+    marks();
     y2_present(p);
     shown = pixels;
     return true;
 }
-void session::mark_speed() {
+/* The little that lies over the picture. */
+void session::marks() {
+    if (hint > 0) {
+        const char *const words = "Hold Power for the menu";
+        int wide = text_width(words, BODY) + 36, left = (y2_width(p) - wide) / 2, top = y2_height(p) - 52;
+        slab(p, left, top, wide, 40, 20, NIGHT, 225);
+        text(p, left + 18, top + 6, words, INK, BODY);
+    }
+    if (s.speed < 2) return;
     std::string words = std::to_string(s.speed) + "×";
     int w = text_width(words, SMALL) + 18, x = y2_width(p) - w - 8;
     slab(p, x, 8, w, 24, 12, NIGHT, 170);
@@ -128,6 +137,7 @@ then session::run() {
     picture_colours(*gb, file);
     y2_fill(p, 0, 0, y2_width(p), y2_height(p), 0);
     sound.open(p);
+    if (s.starts < HINTS) { s.starts++; hint = HINT_FRAMES; }
     for (double due = static_cast<double>(y2_ms());;) {
         int late = static_cast<int>((static_cast<double>(y2_ms()) - due) / FRAME_MS);
         if (late >= FRAMES_LATE) { due = static_cast<double>(y2_ms()); late = 0; }      /* it was paused */

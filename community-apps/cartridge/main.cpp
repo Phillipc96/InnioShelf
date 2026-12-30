@@ -14,9 +14,10 @@ const char *const WHERE =
 settings load(y2_program *p) {
     settings s;
     char *text = y2_load(p, "settings", nullptr);
-    int version = 0, speed = 1, used = 0, old[3];
-    if (text && sscanf(text, "2 %d%n", &speed, &used) == 1 && speed >= 1 && speed <= SPEEDS) {
+    int version = 0, speed = 1, starts = 0, used = 0, old[3];
+    if (text && sscanf(text, "2 %d %d%n", &speed, &starts, &used) == 2 && starts >= 0 && speed >= 1 && speed <= SPEEDS) {
         s.speed = speed;
+        s.starts = starts;
         s.knows_buttons = true;
     } else if (!text || sscanf(text, "%d %*d %d %d %d%n", &version, &old[0], &old[1], &old[2], &used) != 4 || version != 1) used = 0;
     if (used && text[used] == '\n') s.last = text + used + 1;
@@ -26,12 +27,12 @@ settings load(y2_program *p) {
 void run(y2_program *p) {
     settings s = load(p);
     std::vector<game> games = find_games(p);
-    if (games.empty()) { text_page(p, "Your Games", WHERE); return; }
     if (!s.knows_buttons) {
         if (controls_page(p, true) == then::END) return;
         s.knows_buttons = true;
         settings_save(p, s);
     }
+    if (games.empty()) { text_page(p, "Your Games", WHERE); return; }
     for (int row; (row = library(p, games, s)) >= 0;) {
         const game &chosen = games[static_cast<size_t>(row)];
         s.last = chosen.path;
@@ -42,7 +43,7 @@ void run(y2_program *p) {
 }
 
 void settings_save(y2_program *p, const settings &s) {
-    std::string text = "2 " + std::to_string(s.speed) + "\n" + s.last;
+    std::string text = "2 " + std::to_string(s.speed) + " " + std::to_string(s.starts) + "\n" + s.last;
     y2_save(p, "settings", text.data(), text.size());
 }
 

@@ -9,7 +9,7 @@
 
 namespace {
 /* A card has the shape of the screen, so a picture looks as it did in the game. */
-enum { CARD_W = 264, CARD_H = 198, SIDE_W = 176, SIDE_H = 132, APART = 238, CARDS_Y = 156, SLIDE_MS = 220, CARDS_KEPT = 24 };
+enum { CARD_W = 264, CARD_H = 198, SIDE_W = 176, SIDE_H = 132, APART = 238, CARDS_Y = 146, SLIDE_MS = 220, CARDS_KEPT = 24 };
 
 struct card { picture pixels; uint32_t tint; bool played; };
 
@@ -110,9 +110,10 @@ void shelf::draw() {
     for (int apart = 2; apart >= 0; apart--)      /* the one in the middle last, over the others */
         for (int i : {nearest - apart, nearest + apart})
             if (i >= 0 && i < count() && (apart || i == nearest)) draw_card(i, i * 1000 - now);
-    text_middle(p, width / 2, 266, games[static_cast<size_t>(at)].shown, INK, TITLE, width - 40);
-    slab(p, width / 2 - 62, 312, 124, 32, 16, ACCENT);
-    text_middle(p, width / 2, 314, card_of(at).played ? "Continue" : "Play", ON_ACCENT, BODY);
+    text_middle(p, width / 2, 251, games[static_cast<size_t>(at)].shown, INK, TITLE, width - 40);
+    slab(p, width / 2 - 62, 293, 124, 32, 16, ACCENT);
+    text_middle(p, width / 2, 295, card_of(at).played ? "Continue" : "Play", ON_ACCENT, BODY);
+    text_middle(p, width / 2, 332, "Centre: play     Left, Right: choose     Hold Power: exit", SOFT, SMALL);
 }
 int shelf::choose() {
     for (keys k;;) {
