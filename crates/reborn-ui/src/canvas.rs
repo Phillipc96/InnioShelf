@@ -162,7 +162,7 @@ impl Icon {
     /// a tenth of a sprite's edge snaps to that edge (drawn 1:1, sharp); a size between sprites uses the
     /// smallest that is not smaller (resampled down, never stretched up); past the biggest, the biggest.
     /// Sizes up to the 32 px grid draw as asked.
-    fn fit(self, size: f32) -> ([u16; 4], f32) {
+    pub(crate) fn fit(self, size: f32) -> ([u16; 4], f32) {
         let native = self.src();
         let larger = self.larger();
         if size <= f32::from(native[2]) {

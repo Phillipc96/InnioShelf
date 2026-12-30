@@ -500,6 +500,9 @@ pub fn placeholder(c: &mut Canvas, x: f32, y: f32, size: f32, radius: f32, key: 
     placeholder_of(c, x, y, size, radius, key, None);
 }
 
+/// A placeholder's icon: its share of the tile and how strongly it shows.
+pub const PLACEHOLDER_ICON: (f32, f32) = (0.34, 0.35);
+
 /// The placeholder for `track`'s cover: a book for an audiobook, a note for everything else.
 pub fn placeholder_of(
     c: &mut Canvas,
@@ -520,8 +523,8 @@ pub fn placeholder_of(
             },
             x + size / 2.,
             y + size / 2.,
-            (size * 0.34).round(),
-            fade(color::TEXT, 0.35),
+            (size * PLACEHOLDER_ICON.0).round(),
+            fade(color::TEXT, PLACEHOLDER_ICON.1),
         );
     }
 }

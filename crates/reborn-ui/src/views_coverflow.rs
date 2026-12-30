@@ -2,9 +2,10 @@
 //! listener and the others turn toward it. The wheel glides the row; Select
 //! flies the centre cover into the album page.
 use crate::{
-    canvas::Canvas,
+    canvas::{Canvas, Icon},
     components::{self, art_key},
     flow::{self, TransitionKind},
+    play_options,
     screens::screen_title,
     text::{self, Face},
     theme::{alpha, color, fade, mix, HEIGHT, WIDTH},
@@ -44,6 +45,38 @@ fn warp(tex: Tex, src: [u16; 4], corners: [[f32; 2]; 4], colors: [u32; 4]) -> Qu
         warp: Some(Warp { corners, colors }),
         ..Quad::rect(0., 0., 1., 1., colors[0])
     }
+}
+
+/// The icon on a card without a picture: a book for an audiobook, a note for an album, and Play
+/// All's or Shuffle All's own.
+fn card_icon(screen: Screen, key: &str) -> Icon {
+    match play_options::header_choice(key) {
+        Some(play_options::Choice::Play) => Icon::Play,
+        Some(_) => Icon::Shuffle,
+        None if screen == Screen::Audiobooks => Icon::Book,
+        None => Icon::Note,
+    }
+}
+
+/// `icon` lying on the card `d` places from the middle, or on its way from the album page's cover
+/// box (`landing`, 0 to 1).
+fn icon_on_card(icon: Icon, d: f32, landing: Option<f32>, color: u32) -> Quad {
+    let (share, _) = components::PLACEHOLDER_ICON;
+    // Shuffle has no larger sprite: at its own size it stays sharp.
+    let side = if icon == Icon::Shuffle {
+        f32::from(icon.fit(1.).0[2])
+    } else {
+        flow::SIZE * share
+    };
+    let (src, side) = icon.fit(side.round());
+    let mut corners = flow::square_corners(d, side);
+    if let Some(t) = landing {
+        let (x, y, s) = PAGE_COVER;
+        let page = icon.fit((s * share).round()).1;
+        let inset = (s - page) / 2.;
+        corners = lerp_corners(box_corners(x + inset, y + inset, page), corners, t);
+    }
+    warp(Tex::Mask, src, corners, [color; 4])
 }
 
 pub fn albums(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bool) {
@@ -135,6 +168,13 @@ pub fn albums(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
         c.draw.push(warp(tex, src, corners, [tint; 4]));
         if index == focus {
             focus_quad = Some(at);
+        }
+        if tex == Tex::Solid {
+            let shown = components::PLACEHOLDER_ICON.1 * level * fade;
+            let color = alpha(color::TEXT, (255. * shown).round() as u8);
+            let icon = card_icon(m.screen, &row.key);
+            let landing = landing.filter(|_| index == focus);
+            c.draw.push(icon_on_card(icon, d, landing, color));
         }
     }
     // The reflections melt into the background above the titles.

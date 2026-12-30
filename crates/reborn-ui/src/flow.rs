@@ -133,13 +133,18 @@ pub fn centre_x(d: f32) -> f32 {
 }
 
 pub fn cover_corners(d: f32) -> [[f32; 2]; 4] {
+    square_corners(d, SIZE)
+}
+
+/// A square of side `side` in the middle of that cover, turned and pushed back with it.
+pub fn square_corners(d: f32, side: f32) -> [[f32; 2]; 4] {
     let near = d.abs().min(1.);
     let x = centre_x(d) - CENTRE_X;
     // Left covers face right: their outer (left) edge comes toward the viewer.
     let angle = -d.clamp(-1., 1.) * MAX_ANGLE;
     let (sin, cos) = angle.sin_cos();
     let z_off = DEPTH * near;
-    let half = SIZE / 2.;
+    let half = side / 2.;
     let project = |lx: f32, ly: f32| {
         let px = lx * cos;
         let pz = lx * sin + z_off;

@@ -4708,6 +4708,38 @@ fn albums_use_cover_flow_by_default_and_the_grid_by_setting() {
 }
 
 #[test]
+fn cover_flow_puts_an_icon_on_a_card_without_a_picture() {
+    use crate::maskdata as mask;
+    let mut ui = radios();
+    ui.motion_fixed = true;
+    let icons = |ui: &Ui, m: &AppModel, sprite: [u16; 4]| {
+        ui.draw(m, &m.library.tracks, false)
+            .iter()
+            .filter(|q| q.warp.is_some() && q.tex == reborn_graphics::Tex::Mask && q.src == sprite)
+            .count()
+    };
+    // Albums: a note on each.
+    let mut m = app(Screen::Albums);
+    assert!(icons(&ui, &m, mask::NOTE_48) >= 1);
+    // A genre's albums open with All Songs and Shuffle All, which has its own icon.
+    let genre = m.library.tracks[0].genre.clone();
+    m.navigation.filter = format!("genre:{genre}");
+    assert_eq!(icons(&ui, &m, mask::SHUFFLE), 1);
+    assert!(icons(&ui, &m, mask::NOTE_48) >= 2);
+    // A cover that is there stands without one: only All Songs, which never has a cover, keeps it.
+    ui.set_resident_thumbs(m.library.tracks.iter().map(crate::components::art_key));
+    assert_eq!(icons(&ui, &m, mask::NOTE_48), 1);
+    // Audiobooks: a book.
+    let mut m = app(Screen::Audiobooks);
+    m.navigation.filter = "all".into();
+    with_book(&mut m);
+    ui.invalidate_catalog();
+    ui.set_resident_thumbs([]);
+    assert_eq!(icons(&ui, &m, mask::BOOK_48), 1);
+    assert_eq!(icons(&ui, &m, mask::NOTE_48), 0);
+}
+
+#[test]
 fn cover_flow_shows_where_you_are_in_its_title() {
     // Y2Reborn #70: "n of m" under the album took the room bigger text needed.
     let ui = radios();
