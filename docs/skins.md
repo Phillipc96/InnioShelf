@@ -40,7 +40,7 @@ see [When something goes wrong](#when-something-goes-wrong).
 
 ## The fastest start: change a shipped skin
 
-Reborn comes with 22 skins, and each is a complete example. The easiest way to make your own is to copy one and
+Reborn comes with 14 skins, and each is a complete example. The easiest way to make your own is to copy one and
 change it:
 
 1. Download a skin folder from [`skins/`](https://github.com/SchulzCode/Y2Reborn/tree/main/skins) on GitHub, for
@@ -329,7 +329,7 @@ stretched fill would squeeze it into the filled part.
 
 **The volume where it belongs.** The `volume` layout knows the screen under it (`screen_now_playing` and the other
 `screen_` names) and whether the wheel or the buttons changed the volume (`volume_wheel`, `volume_buttons`).
-Classic, Nano Glass and the Minis show it in the progress bar's place on Now Playing, as an iPod does; Green Display leaves
+Classic shows it in the progress bar's place on Now Playing, as an iPod does; Green Display leaves
 it out on Now Playing, which shows the volume already; Console turns it upright for the buttons.
 
 **Your own icons.** `"icons"` swaps Reborn's icons for your pictures in `icon` and `indicators` elements: Pixel
@@ -621,13 +621,17 @@ them white to take the element's colour, or give that element `"#FFFFFF"` to kee
 
 ### The shipped skins
 
-Reborn ships 22 skins in [`skins/`](https://github.com/SchulzCode/Y2Reborn/tree/main/skins): Classic (from Monty
-Anderson's y2k), Mono, Colour, Video, Nano Glass, Tangerine, Terminal, Green Display, Paper, Big Type, Cassette, Neon Night,
-Lowercase, Bunny Bow, Pixel Quest, Gilded Grove, Mini Silver, Pink, Blue, Green and Gold, and Luna XP (contributed by
-eNKay). Mono, Colour, Video and Classic follow the click-wheel players from 2004 to 2009, one look each, and show
+Reborn ships 14 skins in [`skins/`](https://github.com/SchulzCode/Y2Reborn/tree/main/skins): Classic (from Monty
+Anderson's y2k), Mono, Tangerine, Terminal, Green Display, Paper, Big Type, Cassette, Neon Night,
+Lowercase, Bunny Bow, Pixel Quest, Gilded Grove and Luna XP (contributed by
+eNKay). Mono and Classic follow the click-wheel players from 2004 to 2009, one look each, and show
 song lengths on album pages (`{row_duration}`) and the seek screen (`scrub`). Each is a complete example to read and copy. Classic's pictures are
 made by `tools/assets/build_classic_skin.py` and most others by `tools/assets/build_skins.py`; Luna XP is written by
 hand.
+
+Ten more are only in the store ([`store-skins/`](https://github.com/SchulzCode/Y2Reborn/tree/main/store-skins)):
+Platter, Departures, Comic, Full Bleed, Night Garden, Tuner, Grotesk, Orbit, Blueprint and Gazette. Each has a layout
+of its own, made by one short file in `tools/assets/store_skins/`.
 
 Where to see the newer parts of the engine:
 
@@ -635,11 +639,15 @@ Where to see the newer parts of the engine:
 | --- | --- |
 | Sprite sheets (`frames`, `fps`) | Cassette (turning reels), Terminal (cursor), Pixel Quest (text-box arrow), Bunny Bow (sparkles), Gilded Grove (fireflies) |
 | `fill_mode` | Terminal (`tile`), Neon Night (`reveal`) |
-| `screen_` conditions in `volume` | Classic, Nano Glass, the Minis, Green Display |
+| `screen_` conditions in `volume` | Classic, Mono, Green Display |
 | `icons` | Pixel Quest, Bunny Bow |
 | `angle`, `volume_wheel`, `no_cover` | the example skins Ember and Console |
+| `spin`; meters (`level`) | Platter, Orbit; Tuner |
+| `fill_mode: reveal` with a drawn bar | Night Garden (a vine that blooms), Orbit (a flight path), Blueprint |
+| Tilted words and covers (`angle`) | Comic, Blueprint, Grotesk |
+| A Cover Flow of your own (a `list` with `rows` 1) | all ten |
 | `spin`, meters (`level`), `output_` and `usb` conditions, Play All rows | the example skins Ember and Console |
-| `scroll`, `pan`, `source` `focused`, `{row_duration}`, the `scrub` and `storage_usage` screens | Poster; Classic, Video, Colour and Mono |
+| `scroll`, `pan`, `source` `focused`, `{row_duration}`, the `scrub` and `storage_usage` screens | Poster; Classic and Mono |
 
 `spin`, meters and those conditions need Beta 9.3.62 or later, the last row Beta 9.3.65. Up to Beta 9.3.64 a skin
 that uses anything its player does not know is greyed out and names it; `play_all` and `shuffle_all` pictures are

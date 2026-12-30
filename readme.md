@@ -98,7 +98,7 @@ where available. [All settings](docs/ui/REBORN-SETTINGS-MAP.md)
   <img src="docs/images/reborn-skins.png" alt="Eight versions of Now Playing with different skins" width="100%">
 </p>
 
-Open **Settings → Skins** to preview the 22 bundled skins. **Get Skins** opens the
+Open **Settings → Skins** to preview the 14 bundled skins. **Get Skins** opens the
 [community gallery](https://schulzcode.github.io/Y2Reborn/skins/). A skin changes how Reborn looks.
 You can start with a name and five colours in `skin.json`, then add images, fonts or custom layouts.
 

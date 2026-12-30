@@ -541,8 +541,6 @@ def clock(**kw):
 IPOD = {"x": 32, "y": 0, "w": 60, "h": 30, "text": "{clock}", "font": "bartitle", "color": "bar_text"}
 # The time in each title bar, in the skin's idiom; `title` narrows the title beside it.
 CLOCKS = {
-    **{sid: (IPOD, {"x": 100, "w": 280}) for sid in
-       ("mini-blue", "mini-gold", "mini-green", "mini-pink", "mini-silver", "nano-glass", "colour", "video")},
     "mono": ({**IPOD, "y": 0, "h": 32}, {"x": 100, "w": 280}),
     "cassette": ({"x": 32, "y": 0, "w": 64, "h": 32, "text": "{clock}", "font": "bartitle",
                   "color": "bar_text", "tracking": 1}, {"x": 104, "w": 272}),
@@ -600,9 +598,7 @@ IPOD_STATUS = {"bar": [status(436, 7, 16, 4, "bar_text", "bar_text/45")],
 # clear of four icons, clocks get room for "12:55 PM" (Y2Linux #72). Keys of "title": the title's
 # "if" (None: every title).
 STATUS = {
-    **{sid: IPOD_STATUS for sid in
-       ("mini-blue", "mini-gold", "mini-green", "mini-pink", "mini-silver", "nano-glass", "mono", "colour",
-        "video")},
+    "mono": IPOD_STATUS,
     "classic": {"bar": [status(436, 7, 16, 4, "text", "text/40")],
                 "clock": {"w": 72}, "title": {None: {"x": 120, "w": 240}}},
     "cassette": {"bar": [status(436, 9, 14, 4, "bar_text", "bar_text/45")],
@@ -794,11 +790,7 @@ def add_sleep(sid, doc):
 HEART = "#FF5A7A"
 # Where each skin marks a Favorites song: the end of its quality line.
 HEARTS = {
-    **{sid: {"x": 442, "y": 153, "size": 16, "color": HEART} for sid in
-       ("mini-blue", "mini-gold", "mini-green", "mini-pink", "mini-silver", "nano-glass")},
     "mono": {"x": 376, "y": 50, "size": 16, "color": "text"},
-    "colour": {"x": 440, "y": 157, "size": 16, "color": HEART},
-    "video": {"x": 440, "y": 187, "size": 16, "color": HEART},
     "cassette": {"x": 428, "y": 156, "size": 16, "color": HEART},
     "neon": {"x": 448, "y": 175, "size": 16, "color": HEART},
     "paper": {"x": 446, "y": 170, "size": 16, "color": "text"},
@@ -815,51 +807,6 @@ def add_heart(sid, doc):
 
 
 # ------------------------------------------------------------------ the skins
-
-def nano_glass():
-    s = Skin("nano-glass", "Nano Glass", "Black glass with a silver-blue highlight, a dark partner to Classic.")
-    s.palette = {"bg": "#000000", "text": "#FFFFFF", "muted": "#AEB3BB", "dim": "#8C929B", "accent": "#4FA3FF",
-                 "glass": "#FFFFFF", "scrim": "#000000", "sheet": "#1C1E22", "track": "#33363B",
-                 "danger": "#FF6B5E", "success": "#4CD07A", "warning": "#FFC24A"}
-    s.colors = {"bar_text": "#FFFFFF", "panel": "#0E0F11", "accent_text": "#FFFFFF", "white": "#FFFFFF", "pale": "#E4EEFF"}
-    s.fonts = {"menu": ("OpenSans-Bold", 17, None), "title2": ("OpenSans-Bold", 15, None),
-               "bartitle": ("OpenSans-Bold", 15, None), "big": ("OpenSans-Bold", 19, None),
-               "detail": ("OpenSans-Regular", 15, None), "body": ("OpenSans-Regular", 14, None),
-               "small": ("OpenSans-SemiBold", 12, None)}
-    bar_im = vgrad(4, 30, [(0, "#6B6F76"), (0.48, "#34373C"), (0.5, "#1D1F22"), (1, "#111214")])
-    s.images = {"titlebar": line(bar_im, 29, "#000000"),
-                "highlight": line(line(vgrad(4, 34, [(0, "#B9D8FF"), (0.48, "#6EA6F2"), (0.5, "#3F7FE0"), (1, "#2F6BCB")]), 0, "#D6E8FF"), 33, "#1F4F9E"),
-                "track": frame(vgrad(8, 12, [(0, "#1C1D20"), (1, "#3A3D42")]), "#55595F"),
-                "fill": frame(vgrad(8, 12, [(0, "#A9CCFF"), (0.5, "#5B95EC"), (1, "#2D66C4")]), "#2357AE"),
-                "battery": battery_pictures("#D0D3D8"), "battery_fill": vgrad(4, 10, [(0, "#9BE38B"), (1, "#3AA32C")]),
-                "battery_low": vgrad(4, 10, [(0, "#FF9C8A"), (1, "#D93025")]),
-                "floor": vgrad(4, 60, [(0, "#00000000"), (1, "#1A1C20FF")])}
-    st = Style(row_h=33, top=30, ffg="white", fmuted="pale", icon_ffg="white",
-               highlight=lambda w, h: [I(0, 0, w, h, "highlight")],
-               bar_track_image="track", bar_fill_image="fill", bar_slice=[3, 3, 3, 3],
-               toast_bg="#2B2E33F0", sheet_frame="#4A4E55")
-    s.parts["titlebar"] = [I(0, 0, 480, 30, "titlebar"),
-                           {"type": "icon", "if": "playing", "x": 10, "y": 7, "size": 16, "icon": "play", "color": "accent"},
-                           {"type": "icon", "if": "paused", "x": 10, "y": 7, "size": 16, "icon": "pause", "color": "accent"},
-                           {"type": "icon", "if": "charging", "x": 420, "y": 7, "size": 16, "icon": "bolt", "color": "success"},
-                           *battery_part(440, 8)]
-    s.parts["title"] = [T(60, 0, 360, 30, "{screen}", "bartitle", "bar_text", "center")]
-    np = [P("titlebar"), T(60, 0, 360, 30, "{queue_index} of {queue_length}", "bartitle", "bar_text", "center"),
-          {"type": "art", "x": 24, "y": 46, "size": 176},
-          I(24, 222, 176, 30, "floor"),
-          T(222, 50, 236, 50, "{title}", "big", lines=2, line_height=25),
-          T(222, 104, 236, 22, "{artist}", "detail"),
-          T(222, 126, 236, 22, "{album}", "detail", "muted"),
-          T(222, 152, 236, 18, "{quality}", "small", "dim", case="upper"),
-          {"type": "icon", "if": "shuffle", "x": 222, "y": 180, "size": 20, "icon": "shuffle", "color": "accent"},
-          {"type": "icon", "if": "repeat", "x": 252, "y": 180, "size": 20, "icon": "repeat_mode", "color": "accent"},
-          bar(st, 24, 266, 432, 12, "progress"),
-          T(24, 282, 100, 20, "{elapsed}", "small"), T(356, 282, 100, 20, "{remaining}", "small", "text", "right"),
-          T(24, 314, 432, 34, "{output}", "body", "muted", "center")]
-    standard(s, st, np)
-    s.screens["volume"] = ipod_volume(st, 266)
-    return s
-
 
 def walkman():
     s = Skin("walkman", "Tangerine", "Black with a bold orange accent, after the portable players of the 2000s.")
@@ -904,56 +851,6 @@ def walkman():
     s.parts["row300"] = row_elements(st, 300, False)
     s.parts["row300_focused"] = row_elements(st, 300, True)
     standard(s, st, np, home)
-    return s
-
-
-def mini(colour_id, name, bar_top, bar_bottom, hl_top, hl_bottom, accent):
-    s = Skin(f"mini-{colour_id}", f"Mini {name}", f"Classic menus in {name.lower()}, after the coloured minis.")
-    s.palette = {"bg": "#FFFFFF", "text": "#000000", "muted": "#4F545C", "dim": "#6B7079", "accent": accent,
-                 "glass": "#000000", "scrim": "#FFFFFF", "sheet": "#FFFFFF", "track": "#D5D7DB",
-                 "danger": "#C5221F", "success": "#1E8E3E", "warning": "#A35A00"}
-    s.colors = {"bar_text": "#000000", "panel": bar_top, "accent_text": "#FFFFFF", "white": "#FFFFFF", "pale": "#FFFFFFD0"}
-    s.fonts = {"menu": ("OpenSans-Bold", 17, None), "title2": ("OpenSans-Bold", 15, None),
-               "bartitle": ("OpenSans-Bold", 15, None), "big": ("OpenSans-Bold", 19, None),
-               "detail": ("OpenSans-Regular", 15, None), "body": ("OpenSans-Regular", 14, None),
-               "small": ("OpenSans-SemiBold", 12, None)}
-    s.images = {"titlebar": line(vgrad(4, 30, [(0, "#FFFFFF"), (1, bar_top)]), 29, bar_bottom),
-                "highlight": line(vgrad(4, 33, [(0, hl_top), (1, hl_bottom)]), 0, "#FFFFFF80"),
-                "track": frame(vgrad(8, 12, [(0, "#C9CBCF"), (1, "#F1F2F4")]), "#8F939A"),
-                "fill": frame(vgrad(8, 12, [(0, hl_top), (1, hl_bottom)]), bar_bottom),
-                "battery": battery_pictures("#4A4E55"), "battery_fill": vgrad(4, 10, [(0, "#9BE38B"), (1, "#3AA32C")]),
-                "battery_low": vgrad(4, 10, [(0, "#FF9C8A"), (1, "#D93025")])}
-    st = Style(row_h=33, top=30, ffg="white", fmuted="pale", icon_ffg="white",
-               highlight=lambda w, h: [I(0, 0, w, h, "highlight")],
-               bar_track_image="track", bar_fill_image="fill", bar_slice=[3, 3, 3, 3],
-               scroll={"x": -7, "w": 5, "track": "#E4E6E9", "thumb": hl_bottom}, sheet_frame=bar_bottom, scrim="#00000059")
-    s.parts["titlebar"] = [I(0, 0, 480, 30, "titlebar"),
-                           {"type": "icon", "if": "playing", "x": 10, "y": 7, "size": 16, "icon": "play", "color": hl_bottom},
-                           {"type": "icon", "if": "paused", "x": 10, "y": 7, "size": 16, "icon": "pause", "color": hl_bottom},
-                           {"type": "icon", "if": "charging", "x": 420, "y": 7, "size": 16, "icon": "bolt", "color": "success"},
-                           *battery_part(440, 8)]
-    s.parts["title"] = [T(60, 0, 360, 30, "{screen}", "bartitle", "bar_text", "center")]
-    np = [P("titlebar"), T(60, 0, 360, 30, "{queue_index} of {queue_length}", "bartitle", "bar_text", "center"),
-          {"type": "art", "x": 24, "y": 48, "size": 180},
-          T(222, 50, 236, 50, "{title}", "big", lines=2, line_height=25),
-          T(222, 104, 236, 22, "{artist}", "detail"), T(222, 126, 236, 22, "{album}", "detail", "muted"),
-          T(222, 152, 236, 18, "{quality}", "small", "dim", case="upper"),
-          {"type": "icon", "if": "shuffle", "x": 222, "y": 180, "size": 20, "icon": "shuffle", "color": "accent"},
-          {"type": "icon", "if": "repeat", "x": 252, "y": 180, "size": 20, "icon": "repeat_mode", "color": "accent"},
-          bar(st, 24, 252, 432, 12, "progress"),
-          T(24, 268, 100, 20, "{elapsed}", "small"), T(356, 268, 100, 20, "{remaining}", "small", "text", "right"),
-          R(0, 302, 480, 1, "#C8CBD0"), T(24, 310, 432, 40, "{output}", "body", "muted", "center")]
-    home = home_split(st, panel=[
-        {"type": "gradient", "x": 240, "y": 30, "w": 240, "h": 330, "top": "#FFFFFF", "bottom": bar_top},
-        R(240, 30, 1, 330, bar_bottom),
-        {"type": "art", "if": "has_art", "x": 270, "y": 58, "size": 180},
-        {"type": "icon", "if": "!has_art", "x": 320, "y": 108, "size": 80, "icon": "note", "color": hl_bottom},
-        T(250, 246, 220, 22, "{title}", "title2", "text", "center", **{"if": "has_track"}),
-        T(250, 268, 220, 20, "{artist}", "body", "muted", "center", **{"if": "has_track"}),
-        bar(st, 270, 300, 180, 10, "progress") | {"if": "has_track"},
-        T(250, 246, 220, 22, "Nothing playing", "title2", "muted", "center", **{"if": "!has_track"})])
-    standard(s, st, np, home)
-    s.screens["volume"] = ipod_volume(st, 252)
     return s
 
 
@@ -2388,9 +2285,8 @@ def gilded_grove():
 
 
 # ------------------------------------------------------------------ click-wheel generations
-# Three looks of the click-wheel players before Classic (2007, its own script): the grey 2004
-# screen, the first colour screen (2004-05) and the 2005 video players. Original pictures and
-# open-licence fonts; no maker's names or marks.
+# The look of the click-wheel players before Classic (2007, its own script): the grey 2004 screen.
+# Original pictures and open-licence fonts; no maker's names or marks.
 
 def walk_elements(elements):
     for e in elements:
@@ -2513,113 +2409,10 @@ def mono():
     return s
 
 
-def colour():
-    """The first colour screen (2004-05): white menus, a soft blue selection, a small cover."""
-    s = Skin("colour", "Colour", "White menus with a soft blue selection and a small cover, after the first colour click-wheel players.")
-    s.palette = {"bg": "#FFFFFF", "text": "#000000", "muted": "#4A4F57", "dim": "#6B7079", "accent": "#2F78D2",
-                 "glass": "#000000", "scrim": "#FFFFFF", "sheet": "#FFFFFF", "track": "#D8DBE0",
-                 "danger": "#C5221F", "success": "#2E9A2E", "warning": "#A35A00"}
-    s.colors = {"bar_text": "#000000", "panel": "#EEF1F5", "accent_text": "#FFFFFF", "white": "#FFFFFF", "pale": "#E6F0FC"}
-    s.fonts = {"menu": ("NotoSans-Bold", 18, None), "title2": ("NotoSans-Bold", 15, None),
-               "bartitle": ("NotoSans-Bold", 15, None), "big": ("NotoSans-Bold", 20, None),
-               "detail": ("NotoSans-Regular", 15, None), "body": ("NotoSans-Regular", 14, None),
-               "small": ("NotoSans-Medium", 12, None)}
-    s.images = {"titlebar": line(vgrad(4, 30, [(0, "#F6FAFF"), (1, "#C4D8F0")]), 29, "#7E98B8"),
-                "highlight": line(line(vgrad(4, 34, [(0, "#A9D4FA"), (1, "#5AA2E8")]), 0, "#D2E9FC"), 33, "#3F84CC"),
-                "track": frame(vgrad(8, 12, [(0, "#CDD1D6"), (1, "#F3F4F6")]), "#9298A0"),
-                "fill": frame(vgrad(8, 12, [(0, "#9CC6F5"), (1, "#3D82D6")]), "#2D67B5"),
-                "battery": battery_pictures("#4A4E55"), "battery_fill": vgrad(4, 10, [(0, "#A3E08F"), (1, "#3C9E2E")]),
-                "battery_low": vgrad(4, 10, [(0, "#FF9C8A"), (1, "#D93025")])}
-    st = Style(row_h=34, top=30, ffg="white", fmuted="pale", icon_ffg="white",
-               highlight=lambda w, h: [I(0, 0, w, h, "highlight")],
-               bar_track_image="track", bar_fill_image="fill", bar_slice=[3, 3, 3, 3],
-               scroll={"x": -7, "w": 5, "track": "#E4E6E9", "thumb": "#3D82D6"}, sheet_frame="#8E949C",
-               scrim="#00000059")
-    s.parts["titlebar"] = [I(0, 0, 480, 30, "titlebar"),
-                           {"type": "icon", "if": "playing", "x": 10, "y": 7, "size": 16, "icon": "play", "color": "accent"},
-                           {"type": "icon", "if": "paused", "x": 10, "y": 7, "size": 16, "icon": "pause", "color": "accent"},
-                           {"type": "icon", "if": "charging", "x": 420, "y": 7, "size": 16, "icon": "bolt", "color": "success"},
-                           *battery_part(440, 8)]
-    s.parts["title"] = [T(60, 0, 360, 30, "{screen}", "bartitle", "bar_text", "center")]
-    np = [P("titlebar"), T(60, 0, 360, 30, "Now Playing", "bartitle", "bar_text", "center"),
-          T(24, 40, 300, 20, "{queue_index} of {queue_length}", "body", "muted"),
-          R(23, 69, 122, 122, "#B9BEC6"), {"type": "art", "x": 24, "y": 70, "size": 120},
-          T(162, 72, 296, 28, "{title}", "big"),
-          T(162, 104, 296, 22, "{artist}", "detail"), T(162, 128, 296, 22, "{album}", "detail", "muted"),
-          T(162, 156, 296, 18, "{quality}", "small", "dim", case="upper"),
-          {"type": "icon", "if": "shuffle", "x": 400, "y": 40, "size": 18, "icon": "shuffle", "color": "accent"},
-          {"type": "icon", "if": "repeat", "x": 428, "y": 40, "size": 18, "icon": "repeat_mode", "color": "accent"},
-          bar(st, 24, 222, 432, 12, "progress"),
-          T(24, 240, 100, 20, "{elapsed}", "small"), T(356, 240, 100, 20, "{remaining}", "small", "text", "right"),
-          R(0, 296, 480, 1, "#D5D8DD"), *output_line(310)]
-    standard(s, st, np, full_home(st))
-    song_lengths(s, st)
-    s.screens["volume"] = ipod_volume(st, 222)
-    s.screens["scrub"] = scrub_layout(st, 222, "accent")
-    s.finish = [moving_text]
-    return s
-
-
-def video():
-    """The 2005 video players: glossy silver bar, a deep blue gloss selection, a large cover beside the song."""
-    s = Skin("video", "Video", "A glossy silver bar, a deep blue selection and a large cover, after the 2005 video click-wheel players.")
-    s.palette = {"bg": "#FFFFFF", "text": "#000000", "muted": "#454A52", "dim": "#686D76", "accent": "#1E63CF",
-                 "glass": "#000000", "scrim": "#FFFFFF", "sheet": "#FFFFFF", "track": "#D5D7DB",
-                 "danger": "#C5221F", "success": "#2E9A2E", "warning": "#A35A00"}
-    s.colors = {"bar_text": "#000000", "panel": "#EDEFF2", "accent_text": "#FFFFFF", "white": "#FFFFFF", "pale": "#DCE9FB"}
-    s.fonts = {"menu": ("OpenSans-Bold", 18, None), "title2": ("OpenSans-Bold", 15, None),
-               "bartitle": ("OpenSans-Bold", 15, None), "big": ("OpenSans-Bold", 20, None),
-               "detail": ("OpenSans-SemiBold", 15, None), "body": ("OpenSans-Regular", 14, None),
-               "small": ("OpenSans-SemiBold", 12, None)}
-    s.images = {"titlebar": line(vgrad(4, 30, [(0, "#FDFDFD"), (0.5, "#E3E5E8"), (0.52, "#D2D5DA"), (1, "#B9BDC4")]), 29, "#6F747C"),
-                "highlight": line(line(vgrad(4, 34, [(0, "#79AEF2"), (0.5, "#3C7FE0"), (0.52, "#1F63CB"), (1, "#1A55B3")]), 0, "#A9CBF8"), 33, "#123F86"),
-                "track": frame(vgrad(8, 12, [(0, "#FFFFFF"), (0.5, "#E9EAEC"), (0.52, "#DCDEE1"), (1, "#F2F3F4")]), "#A3A8AF"),
-                "fill": frame(vgrad(8, 12, [(0, "#9FC6FA"), (0.5, "#5996EC"), (0.52, "#2E72DA"), (1, "#4C8CEB")]), "#1F5BB8"),
-                "battery": battery_pictures("#45494F"), "battery_fill": vgrad(4, 10, [(0, "#B4EC92"), (1, "#3AA32C")]),
-                "battery_low": vgrad(4, 10, [(0, "#FF9C8A"), (1, "#D93025")])}
-    st = Style(row_h=34, top=30, ffg="white", fmuted="pale", icon_ffg="white",
-               highlight=lambda w, h: [I(0, 0, w, h, "highlight")],
-               bar_track_image="track", bar_fill_image="fill", bar_slice=[3, 3, 3, 3],
-               scroll={"x": -7, "w": 5, "track": "#E4E6E9", "thumb": "#1F63CB"}, sheet_frame="#6F747C",
-               scrim="#00000059")
-    s.parts["titlebar"] = [I(0, 0, 480, 30, "titlebar"),
-                           {"type": "icon", "if": "playing", "x": 10, "y": 7, "size": 16, "icon": "play", "color": "accent"},
-                           {"type": "icon", "if": "paused", "x": 10, "y": 7, "size": 16, "icon": "pause", "color": "accent"},
-                           {"type": "icon", "if": "charging", "x": 420, "y": 7, "size": 16, "icon": "bolt", "color": "success"},
-                           *battery_part(440, 8)]
-    s.parts["title"] = [T(60, 0, 360, 30, "{screen}", "bartitle", "bar_text", "center")]
-    np = [P("titlebar"), T(60, 0, 360, 30, "Now Playing", "bartitle", "bar_text", "center"),
-          R(19, 45, 182, 182, "#A9AEB6"), {"type": "art", "x": 20, "y": 46, "size": 180},
-          T(220, 50, 240, 22, "{queue_index} of {queue_length}", "small", "muted"),
-          T(220, 84, 240, 30, "{title}", "big"),
-          T(220, 134, 240, 22, "{artist}", "detail"), T(220, 158, 240, 22, "{album}", "detail", "muted"),
-          T(220, 186, 240, 18, "{quality}", "small", "dim", case="upper"),
-          {"type": "icon", "if": "shuffle", "x": 400, "y": 50, "size": 18, "icon": "shuffle", "color": "accent"},
-          {"type": "icon", "if": "repeat", "x": 428, "y": 50, "size": 18, "icon": "repeat_mode", "color": "accent"},
-          bar(st, 70, 252, 340, 12, "progress"),
-          T(0, 246, 62, 24, "{elapsed}", "title2", "text", "right"), T(418, 246, 62, 24, "{remaining}", "title2"),
-          R(0, 298, 480, 1, "#D5D8DD"), *output_line(310)]
-    standard(s, st, np, full_home(st))
-    song_lengths(s, st)
-    s.screens["volume"] = ipod_volume(st, 252)
-    s.screens["scrub"] = scrub_layout(st, 252, "accent")
-    s.finish = [moving_text]
-    return s
-
-
 def main():
     OUT.mkdir(exist_ok=True)
-    skins = [nano_glass(), walkman(), terminal(), winamp(), paper(), big_type(), cassette(), neon(), zune(),
-             bunny_bow(), pixel_quest(), gilded_grove()]
-    for colour_id, name, bt, bb, ht, hb, acc in [
-        ("silver", "Silver", "#D5D9DF", "#9AA0A8", "#B9C0C9", "#7D858F", "#5E6670"),
-        ("pink", "Pink", "#F7C6D9", "#D9799E", "#F29BBE", "#D9558A", "#C2386F"),
-        ("blue", "Blue", "#BFDDF5", "#6FA6D6", "#8EC2EE", "#3E86C9", "#2F6FAD"),
-        ("green", "Green", "#CFE9B5", "#86B75E", "#A7D97E", "#5C9E33", "#3F7F1F"),
-        ("gold", "Gold", "#EEDFAE", "#C4A24C", "#E3C66E", "#B48D24", "#8A6A12"),
-    ]:
-        skins.append(mini(colour_id, name, bt, bb, ht, hb, acc))
-    skins += [mono(), colour(), video()]
+    skins = [walkman(), terminal(), winamp(), paper(), big_type(), cassette(), neon(), zune(),
+             bunny_bow(), pixel_quest(), gilded_grove(), mono()]
     # Only the skins named on the command line, when any are (the others keep their files).
     only = set(sys.argv[1:])
     for skin in skins:

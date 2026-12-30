@@ -20,6 +20,10 @@ its GitHub Pages: there is no server, no account but GitHub's, and no secret on 
 4. **`python3 tools/skins/skins.py publish`**, on the maintainer's computer, cleans, packs, pictures and signs every
    new or changed skin into `site/skins/store/`. With the push of `main` it is in the gallery and on the players.
 
+The store offers three folders: `skins/` (also part of every Reborn), `store-skins/` (Reborn's own, only in the store;
+made by `tools/assets/store_skins/build.py`, fonts from its `fonts.sh`) and `community-skins/`. A skin whose folder is
+gone is no longer offered at the next `publish`; players that have it keep it.
+
 ## What protects the player
 
 A skin is data: a text file, pictures and fonts. Nothing in it is ever run, and the storage it lies on can't run
