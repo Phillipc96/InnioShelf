@@ -1,28 +1,29 @@
-y2reborn-apps/1 apps-2026-a 2bc7ba2a8f2cfd5efbb893e040b197aba84f613b72e8cc2fed66da3589bc9a137e681326fae310274218cc51bb9a0fccda8d7d253fb77ecd02d0dc916442260c
+y2reborn-apps/1 apps-2026-a 490aef74382f555689495d676dfcb83c9d42aa79962b0510c45e5b0e75bbd19a58f96577eb9eb928d99f9e7ee754169ac589fff5348426dac83a4ed315f4fd07
 {
  "schema": 1,
- "serial": 1798570441,
+ "serial": 1798641869,
  "apps": [
   {
    "id": "cartridge",
-   "revision": 1,
+   "revision": 2,
    "added": "2026-12-29",
-   "updated": "2026-12-29",
-   "package": "cartridge/1-app-ea2e8291.tar.gz",
-   "sha256": "ea2e829136f23360b9f96132394ee128bb3d6ad5fc9708ae7911702817d3575a",
-   "size": 227331,
-   "unpacked": 615559,
-   "zip": "cartridge/1-app-90aed5d6.zip",
+   "updated": "2026-12-30",
+   "package": "cartridge/2-app-9e4cb14c.tar.gz",
+   "sha256": "9e4cb14c9e9af6217de10c1a06ccb52bb08d2672e784bd2506a11ae412e72786",
+   "size": 363596,
+   "unpacked": 832048,
+   "zip": "cartridge/2-app-09ca88dc.zip",
    "pictures": [
-    "cartridge/1-1-your-games-39a26da5.webp",
-    "cartridge/1-2-buttons-9465ecad.webp"
+    "cartridge/2-1-controls-1bcbd874.webp",
+    "cartridge/2-2-try-a-button-a8ace771.webp",
+    "cartridge/2-3-your-games-6a32e9e0.webp"
    ],
    "name": "Cartridge",
    "author": "SchulzCode",
-   "description": "Plays your own Game Boy and Game Boy Color games from the SD card or Internal Storage. Comes without games.",
-   "version": "1",
+   "description": "Plays your own Game Boy (Color) games; none included. Wheel edges: move. Centre: A. Volume +: B. Volume –: Start, hold for Select. Hold Power: menu and exit.",
+   "version": "2",
    "license": "GPL-2.0-only",
-   "api": 2,
+   "api": 4,
    "permissions": [
     "files",
     "sound"
