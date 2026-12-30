@@ -165,6 +165,9 @@ impl Runtime {
         let mut got = false;
         while let Ok((path, marks)) = reader.results.try_recv() {
             match marks {
+                // A file without chapters shows nothing new. Taken in, each one had every shelf
+                // row and the page made again, 1 000 times for a book of 1 000 files (Y2Linux #192).
+                Ok(marks) if marks.is_empty() => {}
                 Ok(marks) => {
                     self.model.library.chapters.insert(path, marks);
                     got = true;

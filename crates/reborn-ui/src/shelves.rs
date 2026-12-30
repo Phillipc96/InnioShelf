@@ -440,7 +440,7 @@ fn book_shelf_rows(ui: &Ui, m: &AppModel, tracks: &[Track], shelf: Shelf, view: 
     match view {
         View::Start => start_rows(m, tracks, shelf, &all),
         View::Groups if podcast => shows(m, tracks, &all),
-        View::Groups => views_books::series_rows(&all),
+        View::Groups => views_books::series_rows(tracks, &all),
         View::Group(key, _) if podcast => {
             let mut list = books::episodes(&all, tracks, key);
             // What was begun first, as Audiobooks does; the rest stays newest first.
@@ -457,7 +457,7 @@ fn book_shelf_rows(ui: &Ui, m: &AppModel, tracks: &[Track], shelf: Shelf, view: 
                 .collect()
         }
         View::Group(key, _) => items(books::series_books(&all, key)),
-        View::Authors => authors(&all),
+        View::Authors => authors(tracks, &all),
         View::Author(name) => items(all.iter().filter(|b| b.author == name).collect()),
         View::All if podcast => recent(tracks, &all, items),
         View::Recent => recent(tracks, &all, items),
@@ -529,7 +529,7 @@ fn start_rows(m: &AppModel, tracks: &[Track], shelf: Shelf, all: &[Book]) -> Vec
             crate::components::count(groups, "series", "series"),
         ));
     }
-    let names = authors(all).len();
+    let names = authors(tracks, all).len();
     if all.iter().any(|b| !b.author.is_empty()) {
         rows.push(shelf.page_row(
             "Authors",
@@ -543,12 +543,12 @@ fn start_rows(m: &AppModel, tracks: &[Track], shelf: Shelf, all: &[Book]) -> Vec
 }
 
 /// The authors A to Z, each with how many books; books without one last.
-fn authors(all: &[Book]) -> Vec<Item> {
+fn authors(tracks: &[Track], all: &[Book]) -> Vec<Item> {
     let mut by_name: BTreeMap<&str, (usize, Option<usize>)> = BTreeMap::new();
     for b in all {
         let entry = by_name.entry(&b.author).or_default();
         entry.0 += 1;
-        entry.1 = entry.1.or(b.art);
+        entry.1 = books::better_cover(tracks, entry.1, b.art);
     }
     let mut names: Vec<_> = by_name.into_iter().collect();
     names.sort_by_cached_key(|(name, _)| (name.is_empty(), name_key(name)));
@@ -578,7 +578,7 @@ fn shows(m: &AppModel, tracks: &[Track], all: &[Book]) -> Vec<Item> {
             .or_insert((show.name.as_str(), 0, 0, None));
         entry.1 += 1;
         entry.2 += usize::from(views_books::standing(m, tracks, b).0 == 1);
-        entry.3 = entry.3.or(b.art);
+        entry.3 = books::better_cover(tracks, entry.3, b.art);
     }
     let mut shows: Vec<_> = by_key.into_iter().collect();
     shows.sort_by_cached_key(|(_, (name, ..))| name_key(name));

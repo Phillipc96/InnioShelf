@@ -95,10 +95,18 @@ impl Ui {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How often a book's chapters were put together.
+    pub(crate) static LISTENINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A book with its chapters as far as they are known (the playing book's
 /// own, else from the marks read so far, else one per file). The playing
 /// book's are read where they are: its row and page ask on every frame.
 pub(crate) fn listening<'a>(m: &'a AppModel, tracks: &[Track], book: &Book) -> Cow<'a, Listening> {
+    #[cfg(test)]
+    LISTENINGS.with(|n| n.set(n.get() + 1));
     if let Some(playing) = m.book.as_ref().filter(|l| l.key == book.key) {
         return Cow::Borrowed(playing);
     }
@@ -143,7 +151,21 @@ pub(crate) fn status(m: &AppModel, tracks: &[Track], book: &Book) -> String {
     if finished(m, tracks, book) {
         return FINISHED.into();
     }
-    place_line(book, &listening(m, tracks, book), place(m, tracks, book))
+    let at = place(m, tracks, book);
+    if at.is_none() && book.duration_ms > 0 {
+        // A new book's line needs no chapters: most of a shelf, made again on each return to it.
+        return about(book, length(book.duration_ms));
+    }
+    place_line(book, &listening(m, tracks, book), at)
+}
+
+/// A new book's author and size.
+fn about(book: &Book, size: String) -> String {
+    [book.author.clone(), size]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// How far the listener is in `book`, in thousandths; none for a new or finished one.
@@ -181,18 +203,11 @@ fn place_line(book: &Book, l: &Listening, at: Option<(usize, u64)>) -> String {
             }
             s
         }
-        None => [
-            book.author.clone(),
-            if book.duration_ms > 0 {
-                length(book.duration_ms)
-            } else {
-                components::count(l.chapters.len(), "chapter", "chapters")
-            },
-        ]
-        .into_iter()
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(" · "),
+        None if book.duration_ms > 0 => about(book, length(book.duration_ms)),
+        None => about(
+            book,
+            components::count(l.chapters.len(), "chapter", "chapters"),
+        ),
     }
 }
 
@@ -257,7 +272,7 @@ pub(crate) fn book_rows(m: &AppModel, tracks: &[Track], all: &[Book]) -> Vec<Ite
         }
     }
     for (key, &at) in &series {
-        describe_series(&mut rows[at].1, all, key);
+        describe_series(&mut rows[at].1, tracks, all, key);
     }
     // A new series stands among the new books A to Z by its name.
     for (order, item) in &mut rows {
@@ -270,9 +285,11 @@ pub(crate) fn book_rows(m: &AppModel, tracks: &[Track], all: &[Book]) -> Vec<Ite
 }
 
 /// A series' cover, how many books it has and their author when they share one.
-fn describe_series(item: &mut Item, all: &[Book], key: &str) {
+fn describe_series(item: &mut Item, tracks: &[Track], all: &[Book], key: &str) {
     let members = books::series_books(all, key);
-    item.art = members.iter().find_map(|b| b.art);
+    item.art = members
+        .iter()
+        .fold(None, |art, b| books::better_cover(tracks, art, b.art));
     let author = members
         .iter()
         .map(|b| b.author.as_str())
@@ -294,7 +311,7 @@ fn describe_series(item: &mut Item, all: &[Book], key: &str) {
 }
 
 /// Every series A to Z.
-pub(crate) fn series_rows(all: &[Book]) -> Vec<Item> {
+pub(crate) fn series_rows(tracks: &[Track], all: &[Book]) -> Vec<Item> {
     let mut series: std::collections::BTreeMap<&str, &books::Series> = Default::default();
     for s in all.iter().filter_map(|b| b.series.as_ref()) {
         series.entry(&s.key).or_insert(s);
@@ -303,7 +320,7 @@ pub(crate) fn series_rows(all: &[Book]) -> Vec<Item> {
         .into_iter()
         .map(|(key, s)| {
             let mut item = Item::new(s.name.clone(), series_filter(s));
-            describe_series(&mut item, all, key);
+            describe_series(&mut item, tracks, all, key);
             item
         })
         .collect();
@@ -319,7 +336,8 @@ pub(crate) fn page_rows(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
 /// How many rows the page has.
 pub(crate) fn page_len(ui: &Ui, m: &AppModel, tracks: &[Track]) -> usize {
     ui.book(tracks, &m.navigation.filter).map_or(0, |book| {
-        page_buttons(m, tracks, &book).len() + ui.page_chapters(m, tracks, &book).chapters.len()
+        let l = ui.page_chapters(m, tracks, &book);
+        page_buttons(m, tracks, &book, &l).len() + l.chapters.len()
     })
 }
 
@@ -334,8 +352,8 @@ pub(crate) fn page_window(
     let Some(book) = ui.book(tracks, &m.navigation.filter) else {
         return vec![];
     };
-    let buttons = page_buttons(m, tracks, &book);
     let l = ui.page_chapters(m, tracks, &book);
+    let buttons = page_buttons(m, tracks, &book, &l);
     let end = (buttons.len() + l.chapters.len()).min(offset.saturating_add(count));
     (offset..end)
         .filter_map(|row| match row.checked_sub(buttons.len()) {
@@ -345,19 +363,20 @@ pub(crate) fn page_window(
         .collect()
 }
 
-fn page_buttons(m: &AppModel, tracks: &[Track], book: &Book) -> Vec<Item> {
+fn page_buttons(m: &AppModel, tracks: &[Track], book: &Book, l: &Listening) -> Vec<Item> {
     let begun = place(m, tracks, book).is_some();
     buttons(
         begun,
         finished(m, tracks, book),
-        chapters_button(m, tracks, book),
+        chapters_button(m, book, l),
     )
 }
 
-/// Hide Chapters or Show Chapters, for a book whose files have marks inside (Y2Reborn #322).
-fn chapters_button(m: &AppModel, tracks: &[Track], book: &Book) -> Option<Item> {
-    crate::list_actions::has_chapters(m, tracks, book).then(|| {
-        let hidden = m.library.shelf.whole.contains(&book.key);
+/// Hide Chapters or Show Chapters, for a book whose files have marks inside (Y2Reborn #322): `l`
+/// is the page's own, kept between frames, as this is asked for every row (Y2Linux #192).
+fn chapters_button(m: &AppModel, book: &Book, l: &Listening) -> Option<Item> {
+    let hidden = m.library.shelf.whole.contains(&book.key);
+    (hidden || l.chapters.len() > book.parts.len()).then(|| {
         let label = if hidden {
             "Show Chapters"
         } else {
@@ -425,7 +444,7 @@ pub(crate) fn book_page(
     let at = place(m, tracks, &book);
     let is_finished = finished(m, tracks, &book);
     let l = ui.page_chapters(m, tracks, &book);
-    let buttons = buttons(at.is_some(), is_finished, chapters_button(m, tracks, &book));
+    let buttons = buttons(at.is_some(), is_finished, chapters_button(m, &book, &l));
     let pills = buttons.len();
     let count = pills + l.chapters.len();
     let focus = m.navigation.focus.min(count.saturating_sub(1));

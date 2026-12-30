@@ -1,6 +1,6 @@
 //! What a list's rows can do beside opening: the Play button on the row chosen, one of a song's
 //! artists, favorite artists, and deleting a file.
-use crate::{catalog, shelves, views_books, Item, Ui};
+use crate::{catalog, shelves, Item, Ui};
 use reborn_core::{AppModel, BookStart, ConfirmAction, Effect, Modal, Screen, Track};
 use std::path::PathBuf;
 
@@ -206,14 +206,4 @@ pub(crate) fn unread_rows(m: &AppModel) -> Vec<Item> {
             Item::new(text(path.file_name()), format!("{UNREAD_FILE}{i}")).with_secondary(folder)
         })
         .collect()
-}
-
-/// Whether a book's page offers to hide its chapters: its files have marks inside.
-pub(crate) fn has_chapters(
-    m: &AppModel,
-    tracks: &[Track],
-    book: &reborn_core::books::Book,
-) -> bool {
-    m.library.shelf.whole.contains(&book.key)
-        || views_books::listening(m, tracks, book).chapters.len() > book.parts.len()
 }

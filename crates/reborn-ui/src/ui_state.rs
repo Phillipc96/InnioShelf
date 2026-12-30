@@ -757,8 +757,12 @@ impl Ui {
     /// #289): for no song at all, or a thumbnail found to have no cover.
     pub(crate) fn skin_no_cover(&self, key: Option<u64>) -> Option<[u16; 4]> {
         let src = self.skin.as_deref()?.no_cover?;
-        key.is_none_or(|k| self.covers_missing.contains(&k))
-            .then_some(src)
+        key.is_none_or(|k| self.cover_missing(k)).then_some(src)
+    }
+
+    /// `key`'s cover was looked for and there is none.
+    pub(crate) fn cover_missing(&self, key: u64) -> bool {
+        self.covers_missing.contains(&key)
     }
 
     /// The skin's picture for a Play All or Shuffle All row (`images.play_all`,

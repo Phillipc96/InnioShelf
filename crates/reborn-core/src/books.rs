@@ -311,10 +311,11 @@ fn candidate(tracks: &[Track], parts: &[usize], folder: Option<&Path>) -> Option
     let all = || parts.iter().map(|&i| &tracks[i]);
     let part = shared(all().map(|t| t.series_part.as_str())).and_then(part_of);
     if let Some(name) = shared(all().map(|t| t.series.as_str())) {
+        let (key, place) = series_key(name);
         return Some(Series {
-            key: format!("tag:{}", fold(name)),
+            key: format!("tag:{key}"),
             name: name.to_owned(),
-            part,
+            part: part.or(place),
         });
     }
     let folder = folder?;
@@ -325,13 +326,67 @@ fn candidate(tracks: &[Track], parts: &[usize], folder: Option<&Path>) -> Option
     })
 }
 
-/// Keeps a series only where two or more books share it, named as the
-/// first of them (A to Z) spells it.
-fn keep_shared_series(books: &mut [Book]) {
-    let mut seen: HashMap<String, (usize, String)> = HashMap::new();
-    for s in books.iter().filter_map(|b| b.series.as_ref()) {
-        seen.entry(s.key.clone()).or_insert((0, s.name.clone())).0 += 1;
+/// What the spellings of one series share, and the book's place if the name carries it: "The Hunger
+/// Games", "Hunger Games Series" and "The Hunger Games, Book 5" are one (Y2Reborn #369).
+fn series_key(name: &str) -> (String, Option<u64>) {
+    let folded = fold(name);
+    let mut words: Vec<&str> = folded.split(' ').collect();
+    let mut place = None;
+    if let [.., mark, number] = words[..] {
+        let numbered = number.bytes().all(|b| b.is_ascii_digit());
+        let marked = matches!(mark, "book" | "volume" | "vol" | "part" | "band" | "teil");
+        let hash = name.trim_end().ends_with(&format!("#{number}"));
+        if numbered && (marked || hash) && words.len() > 1 + usize::from(marked) {
+            place = part_of(number);
+            words.truncate(words.len() - 1 - usize::from(marked));
+        }
     }
+    if words.len() > 1 && matches!(words[0], "the" | "a" | "an") {
+        words.remove(0);
+    }
+    let last = words.last().copied().unwrap_or_default();
+    if words.len() > 1 && matches!(last, "series" | "saga" | "trilogy" | "novel" | "novels") {
+        words.pop();
+    }
+    (words.join(" "), place)
+}
+
+/// Keeps a series only where two or more books share it, named as most of them spell it (of equals
+/// the first A to Z).
+fn keep_shared_series(books: &mut [Book]) {
+    // A book without the tag in a folder named as a tagged series belongs to that series.
+    let tagged: std::collections::HashSet<String> = books
+        .iter()
+        .filter_map(|b| b.series.as_ref())
+        .filter(|s| s.key.starts_with("tag:"))
+        .map(|s| s.key.clone())
+        .collect();
+    for s in books.iter_mut().filter_map(|b| b.series.as_mut()) {
+        let key = format!("tag:{}", series_key(&s.name).0);
+        if s.key.starts_with("dir:") && tagged.contains(&key) {
+            s.key = key;
+        }
+    }
+    let mut spellings: HashMap<String, Vec<(String, usize)>> = HashMap::new();
+    for s in books.iter().filter_map(|b| b.series.as_ref()) {
+        let names = spellings.entry(s.key.clone()).or_default();
+        match names.iter_mut().find(|(name, _)| *name == s.name) {
+            Some((_, n)) => *n += 1,
+            None => names.push((s.name.clone(), 1)),
+        }
+    }
+    let seen: HashMap<String, (usize, String)> = spellings
+        .into_iter()
+        .map(|(key, names)| {
+            let count = names.iter().map(|(_, n)| n).sum();
+            let most = names.iter().map(|(_, n)| *n).max().unwrap_or(0);
+            let name = names.into_iter().find(|(_, n)| *n == most);
+            (
+                key,
+                (count, name.map_or_else(String::new, |(name, _)| name)),
+            )
+        })
+        .collect();
     for b in books {
         if b.podcast {
             continue;
@@ -359,6 +414,13 @@ pub fn series_books<'a>(books: &'a [Book], key: &str) -> Vec<&'a Book> {
             .then_with(|| a.key.cmp(&b.key))
     });
     list
+}
+
+/// Of two books' covers the one to show for both (a series, an author): the first with a picture
+/// in its file, else the first, whose folder may hold one.
+pub fn better_cover(tracks: &[Track], a: Option<usize>, b: Option<usize>) -> Option<usize> {
+    let inside = |i: &usize| tracks.get(*i).is_some_and(|t| t.artwork);
+    a.filter(inside).or(b.filter(inside)).or(a).or(b)
 }
 
 /// The value every item shares, if there is one and it is not empty.
@@ -418,7 +480,13 @@ pub fn books(tracks: &[Track]) -> Vec<Book> {
             } else {
                 all().map(|t| t.duration_ms).sum()
             };
-            let art = parts.iter().copied().find(|&i| tracks[i].artwork);
+            // Without a picture in its files the folder's cover.jpg may be the cover, which only
+            // the picture loader finds (Y2Linux #215).
+            let art = parts
+                .iter()
+                .copied()
+                .find(|&i| tracks[i].artwork)
+                .or_else(|| parts.first().copied());
             let podcast = tracks[parts[0]].podcast;
             let series = if podcast {
                 Some(show(&tracks[parts[0]]))
@@ -1431,5 +1499,51 @@ mod tests {
         assert_eq!(part_of("Book 10"), Some(10_000));
         assert_eq!(part_of("1,5"), Some(1500));
         assert_eq!(part_of("x"), None);
+    }
+
+    #[test]
+    fn a_series_spelled_or_tagged_differently_stays_one() {
+        // Y2Reborn #369: four of five books stood in the series.
+        let mut tracks = vec![
+            file("/m/Audiobooks/The Hunger Games.m4b"),
+            file("/m/Audiobooks/Catching Fire.m4b"),
+            file("/m/Audiobooks/Mockingjay.m4b"),
+            file("/m/Audiobooks/Ballad.m4b"),
+            file("/m/Audiobooks/Hunger Games/Sunrise on the Reaping/01.mp3"),
+        ];
+        for (t, name) in tracks.iter_mut().zip([
+            "The Hunger Games",
+            "Hunger Games Series",
+            "The Hunger Games",
+            "The Hunger Games, Book 4",
+        ]) {
+            t.series = name.into();
+        }
+        let books = books(&tracks);
+        for b in &books {
+            let name = series_of(&books, &b.title);
+            assert_eq!(name.as_deref(), Some("The Hunger Games"), "{}", b.title);
+        }
+        assert_eq!(series_key("The Expanse #3"), ("expanse".into(), Some(3000)));
+        // A number or a word that is the name itself stays.
+        assert_eq!(series_key("Area 51").0, "area 51");
+        assert_eq!(series_key("The Saga").0, "saga");
+        assert_eq!(series_key("Book 5").0, "book 5");
+        assert_ne!(series_key("Mistborn").0, series_key("Mistborn Era 2").0);
+    }
+
+    #[test]
+    fn a_book_with_only_a_picture_in_its_folder_has_a_cover_to_look_for() {
+        // Y2Linux #215.
+        let mut tracks = vec![
+            file("/m/Audiobooks/Momo/01.mp3"),
+            file("/m/Audiobooks/Momo/02.mp3"),
+        ];
+        assert_eq!(books(&tracks)[0].art, Some(0));
+        tracks[1].artwork = true;
+        assert_eq!(books(&tracks)[0].art, Some(1), "a picture in a file first");
+        assert_eq!(better_cover(&tracks, Some(0), Some(1)), Some(1));
+        assert_eq!(better_cover(&tracks, Some(0), None), Some(0));
+        assert_eq!(better_cover(&tracks, None, Some(0)), Some(0));
     }
 }
