@@ -623,20 +623,16 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    /// A stand-in curl: records argv and stdin, answers from a file.
+    /// A stand-in curl: records argv and stdin, answers from a file. The script is a checked-in
+    /// one: starting one that was just written fails with "text file busy" while another test
+    /// starts a program.
     fn fake_curl(root: &Path, reply: &str) -> PathBuf {
-        let script = root.join("curl");
         fs::write(root.join("reply.json"), reply).unwrap();
-        fs::write(
-            &script,
-            format!(
-                "#!/bin/sh\necho \"$@\" > {r}/argv\ncat > {r}/body\ncat {r}/reply.json\n",
-                r = root.display()
-            ),
-        )
-        .unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        let script = root.join("curl");
+        if !script.exists() {
+            let stand_in = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/stand-ins/curl");
+            std::os::unix::fs::symlink(stand_in, &script).unwrap();
+        }
         script
     }
 

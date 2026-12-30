@@ -208,6 +208,8 @@ jobs:
       # the /data record compatibility and Reborn's contract test; prints GATE OK or GATE FAIL <stage>.
       - name: Platform gate
         working-directory: Y2Linux
+        env:
+          Y2_GATE_REBORN: contract   # the other job does the rest of Y2Reborn, with FFmpeg
         run: tools/development/platform-gate.sh
       # The gate prints only "GATE FAIL Reborn contract" when that last stage fails; this shows why.
       - name: Reborn contract test, in full
