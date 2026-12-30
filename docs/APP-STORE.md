@@ -11,6 +11,9 @@ a person reads that source.
 
 ## What an app has to be
 
+The rules in short. [What makes a good app](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-STANDARD.md) explains them
+and has a list to go through.
+
 - Something Reborn doesn't do already. **No music players:** playing the library is Reborn's own job, and an app ends when
   it is left and can't use Bluetooth headphones.
 - Made with the SDK, in C or C++, and built by `y2app build` alone. A `Makefile` or a finished program in it is ignored or

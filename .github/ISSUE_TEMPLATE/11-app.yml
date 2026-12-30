@@ -8,6 +8,7 @@ body:
       value: |
         New here? [Every step, from the first line to the store](https://schulzcode.github.io/Y2Reborn/apps/submit.html), and the [app guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md).
 
+        Please go through [What makes a good app](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-STANDARD.md): apps for everybody, easy to set up, with clean code.
         Run `y2app check` first; it finds most of what would come back.
         Your app is built from the source you name here, then a person reads its code. **Everything here is public**, also if the app isn't accepted.
   - type: input
