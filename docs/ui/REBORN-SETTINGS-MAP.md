@@ -64,13 +64,15 @@ Settings                     (beside the places: what stands on the one in focus
 │  └ Sound Quality           Codec Preference · each codec's Quality and Auto Rate the headphones offer
 ├ Wi-Fi                      networks, Other Network…
 ├ Sound                      Equalizer › · Normalize Volume · Balance › · Playback › · Output ›
-│  ├ Playback                Gapless Playback · Crossfade ›
+│  ├ Playback                Gapless Playback · Crossfade › · Keep Playing
 │  └ Output                  Headphone Jack / Bluetooth devices · Speaker · Headphone Level › · DAC Filter ›
 ├ Skins                      a gallery: Get Skins › · the skin in use · Reborn · Reborn Light · every other skin
 ├ Home & Lists               Home Menu › · Cover Flow · Sorting › · Play and Shuffle All · Artists List
 │  ├ Home Menu               the places on Home and their order, Now Playing last (a switch, no place to move to)
 │  └ Sorting                 Sort Albums · Artist's Albums › · Sort Genres · Ignore “The” and “A” · Audiobook Series
-├ Music & Storage            Scan for Music · Storage › · Wi-Fi Share › · Last.fm ›
+├ Music & Storage            Scan for Music · Storage › · Wi-Fi Share › · Last.fm › · Listening History ›
+│  ├ Listening History         Learn from What I Play · Suggest New Music · Import from Last.fm (signed in) ·
+│  │                           Clear Listening History…
 │  └ Unreadable Files          the files a scan could not read (under Scan for Music, only while there are any)
 ├ Display & Battery          Brightness · Screen Off After › · Battery Saver ›
 ├ Buttons & Wheel            Buttons › · Hold Time › · Scrolling › · Wheel Click · Haptics ›

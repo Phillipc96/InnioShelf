@@ -92,6 +92,11 @@ fn native_screen(
             views_playing::now_playing(c, ui, m, tracks, has_art, interactive)
         }
         Screen::Home => views_library::home(c, ui, m, tracks, has_art, interactive),
+        Screen::Music if crate::for_you::item(m).is_some() => {
+            if let Some(what) = crate::for_you::item(m) {
+                crate::for_you::draw_item(c, ui, m, what, interactive);
+            }
+        }
         Screen::Music => views_library::music(c, ui, m, tracks, interactive),
         Screen::Albums
         | Screen::Artists
@@ -292,6 +297,8 @@ pub(crate) fn skin_layout<'s>(
         || crate::buttons_page::face(m).is_some()
         // The gallery and the store's pages hold pictures, which no list layout shows.
         || m.screen == Screen::Theme
+        // A suggestion shows a code to scan.
+        || crate::for_you::item(m).is_some()
         // The apps are a place of their own, drawn by Reborn.
         || crate::apps_page::on(m)
         || film_playing(m)
@@ -866,6 +873,7 @@ fn in_settings(screen: Screen) -> bool {
 fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
     match screen {
         Screen::Home => String::new(),
+        Screen::Music if filter.starts_with(crate::for_you::PAGE) => crate::for_you::title(filter),
         Screen::Music => "Music".into(),
         Screen::Albums => match filter.strip_prefix("genre:") {
             Some("") => "No Genre".into(),
@@ -944,6 +952,7 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
         Screen::SettingsLibrary if filter == crate::list_actions::UNREAD => {
             "Unreadable Files".into()
         }
+        Screen::SettingsLibrary if filter == crate::for_you::HISTORY => "Listening History".into(),
         Screen::SettingsLibrary => "Music & Storage".into(),
         Screen::SettingsDisplay if filter == crate::BATTERY_SAVER => "Battery Saver".into(),
         Screen::SettingsDisplay => "Display & Battery".into(),

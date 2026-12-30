@@ -359,6 +359,71 @@ fn at(screen: Screen, filter: &str) -> AppModel {
 }
 
 /// `at` over `tracks` as the whole library, playing `current` (an index).
+/// For You as after some weeks, with suggestions from Last.fm.
+fn for_you(ui: &mut Ui, m: &mut AppModel) {
+    use reborn_core::recommend::{ForYou, Kind, MadeList, Phase, Suggestion, Wish};
+    let songs: Vec<i64> = m.library.tracks.iter().map(|t| t.id).collect();
+    let list = |key: &str, title: &str, about: &str, from: usize| MadeList {
+        key: key.into(),
+        title: title.into(),
+        about: about.into(),
+        songs: songs.iter().skip(from).copied().collect(),
+    };
+    let what = |kind, artist: &str, name: &str, why: &str| Suggestion {
+        kind,
+        artist: artist.into(),
+        name: name.into(),
+        why: format!("Because you like {why}."),
+        url: String::new(),
+    };
+    let album = what(
+        Kind::Album,
+        "Saltmarsh",
+        "The Long Shallows",
+        "Quiet Harbour",
+    );
+    ui.lastfm.available = true;
+    m.settings.outside_music = true;
+    m.for_you = std::sync::Arc::new(ForYou {
+        phase: Phase::Ready,
+        lists: vec![
+            list("mix1", "Daily Mix 1", "Northark, Quiet Harbour, Marlowe", 0),
+            list("mix2", "Daily Mix 2", "Verdant, Ines Calder, Lowlands", 6),
+            list("repeat", "On Repeat", "What you play most now", 2),
+            list(
+                "rediscover",
+                "Rediscover",
+                "Loved, but not heard for months",
+                4,
+            ),
+            list("new", "Not Played Yet", "Songs of yours to discover", 8),
+        ],
+        artists: vec![
+            what(Kind::Artist, "Saltmarsh", "", "Quiet Harbour and Lowlands"),
+            what(Kind::Artist, "The Paper Lanterns", "", "Ines Calder"),
+        ],
+        albums: vec![album.clone()],
+        songs: vec![what(
+            Kind::Song,
+            "The Paper Lanterns",
+            "Everything We Left Beside the River",
+            "“Paper Moons” and “Orbit”",
+        )],
+        wishes: vec![
+            Wish {
+                what: album,
+                arrived: false,
+            },
+            Wish {
+                what: what(Kind::Song, "Marlowe", "Amber", "Marlowe"),
+                arrived: true,
+            },
+        ],
+        plays: 1284,
+        ..ForYou::default()
+    });
+}
+
 fn library_at(screen: Screen, filter: &str, tracks: Vec<Track>, current: usize) -> AppModel {
     let mut m = at(screen, filter);
     m.replace_queue(tracks.clone(), current).unwrap();
@@ -2616,6 +2681,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             m.navigation.focus = 2;
         }
+    );
+    // For You: its lists, and music that is not on the player.
+    case!("f1-for-you", at(Screen::Music, "for_you"), for_you);
+    case!("f1b-for-you-new", at(Screen::Music, "for_you"), |_, m| {
+        m.for_you = std::sync::Arc::new(reborn_core::recommend::ForYou {
+            phase: reborn_core::recommend::Phase::Ready,
+            ..Default::default()
+        });
+    });
+    case!("f2-daily-mix", at(Screen::Tracks, "for:mix1"), for_you);
+    case!(
+        "f3-outside-off",
+        at(Screen::Music, "for_you:outside"),
+        |ui, m| {
+            ui.lastfm.available = true;
+            m.settings.outside_music = false;
+        }
+    );
+    case!("f4-outside", at(Screen::Music, "for_you:outside"), for_you);
+    case!(
+        "f4b-outside-artists",
+        at(Screen::Music, "for_you:artist"),
+        for_you
+    );
+    case!("f4c-wishlist", at(Screen::Music, "for_you:wishes"), for_you);
+    case!(
+        "f5-outside-song",
+        at(Screen::Music, "for_you:song"),
+        |ui, m| {
+            for_you(ui, m);
+            ui.model_action(m, Action::Select);
+        }
+    );
+    case!(
+        "f5b-outside-artist",
+        at(Screen::Music, "for_you:artist"),
+        |ui, m| {
+            for_you(ui, m);
+            ui.model_action(m, Action::Select);
+        }
+    );
+    case!(
+        "f6-listening-history",
+        at(Screen::SettingsLibrary, "listening_history"),
+        |ui, m| {
+            for_you(ui, m);
+            ui.lastfm.user = Some("listener".into());
+        }
+    );
+    case!(
+        "f7-keep-playing",
+        at(Screen::SettingsPlayback, ""),
+        |_, m| m.navigation.focus = 2
     );
     // Y2Linux #128: Software Update → What's New, with a real release text.
     case!("78-whats-new", at(Screen::WhatsNew, ""), |ui, _| {

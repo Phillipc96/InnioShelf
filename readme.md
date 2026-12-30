@@ -48,6 +48,13 @@ The connection is unencrypted. [How Wi-Fi Share works](https://github.com/Schulz
 - Mark favourites with the heart, create playlists on the player or copy over `.m3u` and `.m3u8` files.
   Reborn saves edits back to the playlist file. **Delete…** asks for confirmation before removing a media file.
 
+### Mixes from your own music
+
+Open **Music → For You**. Reborn learns from what you play, finish and skip, and makes daily mixes, a list of
+songs you haven't heard in a while and one of songs you never played. Hold **Select** on a song, album, artist or
+genre and choose **Start Mix** for more that goes with it. What it learns stays on the player.
+**[How For You works](https://github.com/SchulzCode/Y2Linux/blob/main/docs/FOR-YOU.md)**.
+
 ### Listen to an album all the way through
 
 Use gapless playback for a live recording, or set a crossfade of up to 12 seconds. **Shuffle Albums** picks

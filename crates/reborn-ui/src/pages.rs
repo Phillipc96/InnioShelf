@@ -130,6 +130,11 @@ fn music(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
         }
     };
     let mut rows = vec![
+        row(
+            "For You",
+            crate::for_you::PAGE,
+            "Mixes made from what you play",
+        ),
         row("Artists", "artists", counted(artists, "artist", "artists")),
         row("Albums", "albums", counted(albums, "album", "albums")),
         row("Songs", "tracks", counted(songs, "song", "songs")),
@@ -140,7 +145,7 @@ fn music(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
     // (Y2Linux #86).
     if let Some(n) = album_artists {
         let n = counted(n, "artist", "artists");
-        rows.insert(1, row("Album Artists", "album_artists", n));
+        rows.insert(2, row("Album Artists", "album_artists", n));
     }
     rows.into_iter()
         // Recently Added, Recently Played, Most Played (Y2Reborn #109, #158).
@@ -220,6 +225,7 @@ pub fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
 fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     match m.screen {
         Screen::Home => Page::rows(home_rows(&m.settings, ui.home_shelves(tracks))),
+        Screen::Music if crate::for_you::on(m) => crate::for_you::page(ui, m),
         Screen::Music => Page::rows(music(ui, m, tracks)),
         Screen::HomeMenu => home_menu(ui, m, tracks),
         Screen::NowPlaying if m.current().is_none() => Page::hero(
@@ -456,6 +462,7 @@ fn playback_rows(m: &AppModel) -> Vec<Item> {
             crate::crossfade_label(m.settings.crossfade_ms),
         )
         .with_kind(RowKind::Chevron),
+        row("Keep Playing", "keep_playing", "").with_kind(RowKind::Toggle(m.settings.keep_playing)),
     ]
 }
 

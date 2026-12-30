@@ -106,6 +106,39 @@ fn share_code(c: &mut Canvas, ui: &Ui, page: &Page, focus: usize, interactive: b
     );
 }
 
+/// A QR code at the page's left, at most `room` wide; how wide it became.
+pub(crate) fn qr_code(c: &mut Canvas, code: &crate::qr::Code, room: f32) -> f32 {
+    let module = (room / (code.size as f32 + 8.)).floor().max(2.);
+    let side = module * (code.size as f32 + 8.);
+    let (x0, y0) = (24., 46.);
+    // Near-black and near-white: a skin's palette remap changes pure
+    // black and white, and a phone needs the contrast.
+    c.rrect(x0, y0, side, side, 10., QR_LIGHT);
+    let inner = x0 + module * 4.;
+    let top = y0 + module * 4.;
+    for y in 0..code.size {
+        let mut x = 0;
+        while x < code.size {
+            if !code.dark(x, y) {
+                x += 1;
+                continue;
+            }
+            let start = x;
+            while x < code.size && code.dark(x, y) {
+                x += 1;
+            }
+            c.rect(
+                inner + start as f32 * module,
+                top + y as f32 * module,
+                (x - start) as f32 * module,
+                module,
+                QR_DARK,
+            );
+        }
+    }
+    side
+}
+
 /// A QR code on the left (at most `room` wide: a short address has few, large modules, and the
 /// text starts at 240), a title and lines on the right, the page's first row as a button below.
 fn code_page(
@@ -118,34 +151,7 @@ fn code_page(
     selected: bool,
 ) {
     if let Some(code) = code {
-        let module = (room / (code.size as f32 + 8.)).floor().max(2.);
-        let side = module * (code.size as f32 + 8.);
-        let (x0, y0) = (24., 46.);
-        // Near-black and near-white: a skin's palette remap changes pure
-        // black and white, and a phone needs the contrast.
-        c.rrect(x0, y0, side, side, 10., QR_LIGHT);
-        let inner = x0 + module * 4.;
-        let top = y0 + module * 4.;
-        for y in 0..code.size {
-            let mut x = 0;
-            while x < code.size {
-                if !code.dark(x, y) {
-                    x += 1;
-                    continue;
-                }
-                let start = x;
-                while x < code.size && code.dark(x, y) {
-                    x += 1;
-                }
-                c.rect(
-                    inner + start as f32 * module,
-                    top + y as f32 * module,
-                    (x - start) as f32 * module,
-                    module,
-                    QR_DARK,
-                );
-            }
-        }
+        qr_code(c, &code, room);
     }
     let tx = 240.;
     let mut y = 58.;

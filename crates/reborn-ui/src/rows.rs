@@ -43,7 +43,7 @@ impl Ui {
             .filter(|_| m.settings.repeat != RepeatMode::Track)
             .map(|t| track_title(t).to_owned())
             .unwrap_or_default();
-        vec![
+        let mut rows = vec![
             Item::new("Up Next", "show_queue").with_secondary(next),
             Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, false)),
             Item::new("Shuffle", "toggle_shuffle")
@@ -62,7 +62,12 @@ impl Ui {
                 Some(label @ "Go to Artist") => Item::new(label, "go_source"),
                 _ => Item::new("Go to Artist", "go_artist"),
             },
-        ]
+            Item::new("Start Mix", for_you::START_MIX),
+        ];
+        if for_you::offers_less(m) {
+            rows.push(Item::new("Less Like This", for_you::LESS));
+        }
+        rows
     }
 
     pub fn rows(&self, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
@@ -389,11 +394,15 @@ impl Ui {
             let mut rows = vec![
                 Item::new("Play Next", "play_next"),
                 Item::new("Add to Queue", "add_queue"),
+                Item::new("Start Mix", for_you::START_MIX),
                 self.favorite_row(m, tracks, Some(index)),
                 Item::new("Add to Playlist…", "add_playlist"),
                 Item::new("Go to Album", "go_album"),
                 Item::new("Go to Artist", "go_artist"),
             ];
+            if for_you::offers_less(m) {
+                rows.push(Item::new("Less Like This", for_you::LESS));
+            }
             if Self::selects(m.screen) {
                 rows.push(Item::new("Select Songs…", "select_songs"));
             }

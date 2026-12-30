@@ -98,6 +98,9 @@ impl Ui {
                     ConfirmAction::ForgetAllWifi => Effect::ForgetAllWifi,
                     ConfirmAction::ForgetAllBluetooth => Effect::ForgetAllBluetooth,
                     ConfirmAction::ClearCache => Effect::ClearCache,
+                    ConfirmAction::ClearHistory => {
+                        Effect::ForYou(reborn_core::recommend::Request::Clear)
+                    }
                     ConfirmAction::DeleteFile => self
                         .delete_target
                         .take()
@@ -343,6 +346,9 @@ impl Ui {
             if let Some(effect) = self.playlist_context_action(m, tracks, &source_key, menu_key) {
                 return effect;
             }
+        }
+        if let Some(effect) = self.mix_action(m, tracks, &source_key, menu_key, track_index) {
+            return effect;
         }
         match menu_key {
             "go_artist" => {
@@ -678,6 +684,7 @@ impl Ui {
             Screen::Search => "Go to Search",
             Screen::Tracks if origin.filter.starts_with("genre:") => "Go to Genre",
             Screen::Tracks if origin.filter.is_empty() => "Go to Songs",
+            Screen::Tracks if crate::for_you::has_page(&origin.filter) => "Go to For You",
             _ => return None,
         })
     }

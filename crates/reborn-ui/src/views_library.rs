@@ -195,6 +195,14 @@ pub(crate) const MUSIC_ROWS: usize = 5;
 
 pub fn music(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bool) {
     components::status_bar(c, ui, m, &screen_title(m), true);
+    if crate::for_you::on(m) {
+        let page = crate::pages::page(ui, m, tracks);
+        // Words in place of a list, or above what can still be done.
+        if page.hero.is_some() {
+            let focus = m.navigation.focus.min(page.rows.len().saturating_sub(1));
+            return crate::views_settings::group_page(c, ui, m, &page, focus, interactive, 38.);
+        }
+    }
     let rows = ui.rows(m, tracks);
     let focus = m.navigation.focus.min(rows.len().saturating_sub(1));
     let first = components::list_window(m, focus, MUSIC_ROWS);
@@ -208,6 +216,9 @@ pub fn music(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
             "list:recent:added" => (0xFFC14DFF, Icon::Plus),
             "list:recent:played" => (0xFF6FAEFF, Icon::Refresh),
             "list:most:played" => (0xFF5C7AFF, Icon::Trend),
+            key if key == crate::for_you::PAGE || crate::for_you::on(m) => {
+                crate::for_you::mark(key)
+            }
             key if crate::Ui::is_shelf(m.screen) => shelf_mark(key, m.screen == Screen::Videos),
             _ => (0x5CCB7AFF, Icon::Folder),
         };
@@ -1004,6 +1015,10 @@ pub(crate) fn empty_copy(m: &AppModel) -> (&'static str, &'static str, Option<&'
             "Songs appear here after you play them.",
             None,
         );
+    }
+    if m.screen == Screen::Tracks && filter.starts_with(reborn_core::listening::FOR_YOU) {
+        let (title, body) = crate::for_you::empty_list(m);
+        return (title, body, None);
     }
     (
         "No Music Yet",

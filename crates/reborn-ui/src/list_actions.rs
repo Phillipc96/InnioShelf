@@ -47,6 +47,9 @@ fn artist_of_row(key: &str) -> Option<&str> {
 /// What a group's hold menu has beside playing it.
 pub(crate) fn group_extras(m: &AppModel, key: &str) -> Vec<Item> {
     let mut rows = vec![];
+    if !key.starts_with("folder:") && key != crate::catalog::SEARCH_PLAY_ALL {
+        rows.push(Item::new("Start Mix", crate::for_you::START_MIX));
+    }
     if let Some(name) = artist_of_row(key).filter(|_| m.screen == Screen::Artists) {
         let on = m.settings.favorite_artists.iter().any(|a| a == name);
         rows.push(Item::new(

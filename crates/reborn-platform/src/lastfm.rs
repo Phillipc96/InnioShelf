@@ -12,6 +12,8 @@
 //! it has no Last.fm. The listener's session key lives only in
 //! `/data/reborn/state/lastfm.json` (0600). A password (fallback sign-in) is
 //! used for one request and never stored. Nothing here logs a secret.
+mod listen;
+pub use listen::PAGE;
 use reborn_core::scrobble::Scrobble;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -28,6 +30,8 @@ pub const CREDENTIALS: &str = "/usr/share/reborn/lastfm-api.json";
 /// Last.fm takes at most 50 plays per scrobble request.
 pub const BATCH: usize = 50;
 const CURL: &str = "/usr/bin/curl";
+/// A page of the listener's plays is the longest answer (some 200 KiB).
+const MAX_REPLY: u64 = 1024 * 1024;
 
 fn curl() -> String {
     std::env::var("REBORN_CURL").unwrap_or_else(|_| CURL.into())
@@ -425,7 +429,7 @@ fn post(curl: &str, url: &str, body: &[u8]) -> Result<Vec<u8>, Error> {
     }
     let mut reply = vec![];
     if let Some(mut out) = child.stdout.take() {
-        let _ = out.by_ref().take(256 * 1024).read_to_end(&mut reply);
+        let _ = out.by_ref().take(MAX_REPLY).read_to_end(&mut reply);
     }
     let status = child.wait().map_err(|e| Error::Offline(e.to_string()))?;
     // Last.fm answers errors with a JSON body and HTTP 4xx; curl still exits 0.

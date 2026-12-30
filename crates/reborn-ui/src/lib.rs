@@ -45,6 +45,7 @@ pub use playlists_ui::{is_favorites as playlists_is_favorites, PlaylistsView};
 mod actions;
 mod context_menus;
 mod drawing;
+pub mod for_you;
 mod list_actions;
 mod navigation;
 mod rows;
@@ -860,6 +861,7 @@ fn confirm_action(name: &str) -> Option<ConfirmAction> {
         "forget_wifi" => ConfirmAction::ForgetAllWifi,
         "forget_bluetooth" => ConfirmAction::ForgetAllBluetooth,
         "clear_cache" => ConfirmAction::ClearCache,
+        "clear_history" => ConfirmAction::ClearHistory,
         "update_apply" | "update_cancel" | "update_rollback" | "storage_benchmark"
         | "library_benchmark" | "internal_setup" | "sd_repair" => {
             ConfirmAction::Platform(platform_task(name))
@@ -885,7 +887,7 @@ fn confirm_label(action: ConfirmAction) -> &'static str {
         ConfirmAction::ForgetAllWifi => "Forget All",
         ConfirmAction::ForgetAllBluetooth => "Remove All",
         ConfirmAction::ResetSettings => "Reset",
-        ConfirmAction::ClearCache => "Clear",
+        ConfirmAction::ClearCache | ConfirmAction::ClearHistory => "Clear",
         ConfirmAction::DeletePlaylist | ConfirmAction::DeleteFile => "Delete",
         ConfirmAction::ClearPlaylist => "Clear",
         ConfirmAction::PowerOff => "Power Off",
@@ -952,6 +954,11 @@ fn confirm_copy(action: ConfirmAction) -> (&'static str, &'static str) {
             "Clear cached artwork?",
             "This removes saved copies of covers. They'll reload as you browse. Your music \
                  won't change.",
+        ),
+        ConfirmAction::ClearHistory => (
+            "Clear your listening history?",
+            "Your mixes, Most Played and Recently Played start over. Your music, playlists and \
+                 Wishlist stay.",
         ),
         ConfirmAction::PowerOff => (
             "Turn off the player?",
@@ -1214,7 +1221,7 @@ pub(crate) fn source_label(m: &AppModel) -> String {
         Screen::Tracks => match filter.strip_prefix("genre:") {
             Some("") => "No Genre".into(),
             Some(genre) => genre.to_owned(),
-            None => "Songs".into(),
+            None => screens::screen_title(m),
         },
         _ => screens::screen_title(m),
     }

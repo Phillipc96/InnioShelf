@@ -8,6 +8,7 @@ mod diagnostics;
 mod eq_files;
 mod files;
 mod fm;
+mod for_you;
 mod graphics_recovery;
 mod lyrics;
 mod main_loop;
@@ -393,6 +394,8 @@ struct Runtime {
     radio_art_pending: Option<u64>,
     /// The key of the picture asked for the song restored at boot (see `track_art`).
     resume_art: Option<u64>,
+    /// What plays is written down, and For You is made from it.
+    listener: for_you::Listener,
     /// Playlist files are read and written on their own thread.
     playlist_worker: Option<playlists::Worker>,
     headless: bool,

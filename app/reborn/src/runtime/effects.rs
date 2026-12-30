@@ -17,6 +17,7 @@ impl Runtime {
             self.model.playback,
             PlaybackState::Playing | PlaybackState::Buffering
         );
+        self.listening_heard_press(&e);
         let result = self.run_effect(e);
         self.sleep_timer_follows_listener(before, was_playing);
         result
@@ -148,6 +149,7 @@ impl Runtime {
             }
             Effect::Radio(request) => self.radio(request)?,
             Effect::LastFm(request) => self.lastfm_request(request)?,
+            Effect::ForYou(request) => self.for_you_request(request)?,
             Effect::SetScrobbleLog(on) => {
                 self.model.settings.scrobble_log = on;
                 self.checkpoint();

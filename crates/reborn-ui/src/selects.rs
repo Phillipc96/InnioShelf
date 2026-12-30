@@ -330,6 +330,9 @@ impl Ui {
                 Effect::None
             }
             "repeat" => Effect::SetRepeat(next_repeat(m.settings.repeat)),
+            "learn" | "outside_music" | "outside_on" | "keep_playing" | "lastfm_import" => {
+                crate::for_you::setting(m, key)?
+            }
             "gapless" => Effect::SetGapless(!m.settings.gapless_enabled),
             "scrobble_log" => Effect::SetScrobbleLog(!m.settings.scrobble_log),
             "sd_disk" => Effect::Platform(PlatformTask::SdDisk(!m.platform.snapshot.sd_disk?)),

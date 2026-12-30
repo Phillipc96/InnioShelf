@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 pub mod benchmark;
 mod files;
+pub mod history;
 #[cfg(test)]
 mod platform_tests;
 pub use files::supported;

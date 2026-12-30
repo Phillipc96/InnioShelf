@@ -43,6 +43,7 @@ Every page of this repository, checked by Y2Linux's `tools/development/check-doc
 | [Reborn Settings v2: places that say what they hold, and every setting explained](ui/REBORN-SETTINGS-V2-PLAN.md) | Why settings are explained the way they are |
 | [Reborn: the app drawer on its own, Skins up front, Settings with room](ui/REBORN-APPS-SKINS-SETTINGS-PLAN.md) | App drawer, skin gallery, settings pages |
 | [Reborn: one way to browse every kind of media](ui/REBORN-UNIFIED-BROWSING-PLAN.md) | One way of browsing music, videos, audiobooks, podcasts |
+| [For You: recommendations from what you listen to](ui/REBORN-FOR-YOU-PLAN.md) | What is recorded, how mixes are made, what Y2Wrapped can use |
 | [Reborn Audiobooks](ui/REBORN-AUDIOBOOKS.md) | Audiobooks: places, chapters, series |
 | [Button Mapper](ui/REBORN-BUTTON-MAPPER.md) | Button layouts and why nobody gets locked out |
 | [Wheel cadence: how fast a spin is (Y2Linux #64, Y2Reborn #256)](ui/REBORN-WHEEL-CADENCE.md) | Wheel speed, measured on a player |

@@ -13,6 +13,7 @@ pub mod films;
 pub use fast_scroll::FastScroll;
 pub mod home;
 pub use home::{HOME_HIDEABLE, HOME_PINNABLE};
+pub mod listening;
 pub mod lyrics;
 mod names;
 pub mod output_eq;
@@ -22,6 +23,7 @@ pub mod play_stats;
 pub mod playlist;
 pub mod queue;
 mod radio;
+pub mod recommend;
 mod saver;
 pub use saver::{BatterySaver, SAVER_BRIGHTNESS, SAVER_PERCENT, SAVER_TIMEOUT_SECONDS};
 mod screens;
@@ -787,6 +789,8 @@ pub enum ConfirmAction {
     ForgetAllWifi,
     ForgetAllBluetooth,
     ClearCache,
+    /// Forget what was played (Listening History).
+    ClearHistory,
     DeletePlaylist,
     /// Take every song out of a playlist (Y2Linux #103).
     ClearPlaylist,
@@ -1068,6 +1072,15 @@ pub struct Settings {
     pub lastfm_scrobble: bool,
     #[serde(default = "default_true")]
     pub lastfm_now_playing: bool,
+    /// Write down what plays, for For You and Y2Wrapped (on the player only).
+    #[serde(default = "default_true")]
+    pub learn: bool,
+    /// Suggest music that is not on the player: artist and song names go to Last.fm.
+    #[serde(default)]
+    pub outside_music: bool,
+    /// After the queue's last song, songs that go with it.
+    #[serde(default)]
+    pub keep_playing: bool,
     /// The one-time "Set Up Internal Storage?" question was shown.
     #[serde(default)]
     pub internal_setup_asked: bool,
@@ -1431,6 +1444,9 @@ impl Default for Settings {
             scrobble_log: false,
             lastfm_scrobble: true,
             lastfm_now_playing: true,
+            learn: true,
+            outside_music: false,
+            keep_playing: false,
             internal_setup_asked: false,
             update_notifications: false,
             whats_new_after_update: false,
@@ -1658,6 +1674,12 @@ pub struct AppModel {
     /// What was played, for Music's Recently Played and Most Played (kept in its own file).
     #[serde(skip)]
     pub play_stats: play_stats::PlayStats,
+    /// For You's lists and suggestions, from its worker.
+    #[serde(skip)]
+    pub for_you: std::sync::Arc<recommend::ForYou>,
+    /// The entries Keep Playing added to this queue.
+    #[serde(skip)]
+    pub queue_similar: Vec<QueueEntryId>,
     #[serde(skip)]
     pub screen_off: bool,
     #[serde(skip)]
@@ -1698,6 +1720,7 @@ pub enum Effect {
     Radio(RadioRequest),
     Playlist(Box<PlaylistRequest>),
     LastFm(LastFmRequest),
+    ForYou(recommend::Request),
     SetScrobbleLog(bool),
     /// Settings → System → Software Update → Update Notifications (Y2Reborn #97).
     SetUpdateNotices(bool),
@@ -1945,6 +1968,7 @@ impl AppModel {
             .map(|id| QueueEntryId(id as u64))
             .collect();
         self.queue_queued.clear();
+        self.queue_similar.clear();
         self.queue_order = self.queue_entry_ids.clone();
         self.queue_source.clear();
         self.queue_origin = None;

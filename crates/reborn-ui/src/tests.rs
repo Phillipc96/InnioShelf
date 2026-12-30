@@ -311,6 +311,7 @@ fn music_holds_the_library_lists_and_back_returns_through_it() {
     assert_eq!(
         keys,
         [
+            "for_you",
             "artists",
             "albums",
             "tracks",
@@ -321,7 +322,8 @@ fn music_holds_the_library_lists_and_back_returns_through_it() {
             "list:most:played"
         ]
     );
-    assert!(rows[0].secondary.ends_with("artists") || rows[0].secondary.ends_with("artist"));
+    assert!(rows[1].secondary.ends_with("artists") || rows[1].secondary.ends_with("artist"));
+    m.navigation.focus = 1;
     ui.action(&mut m, &tracks, Action::Select);
     assert_eq!(m.screen, Screen::Artists);
     ui.action(&mut m, &tracks, Action::Back);
@@ -383,6 +385,7 @@ fn home_menu_switches_pin_and_unpin_from_library() {
         keys,
         [
             "home_show:music",
+            "home_pin:for_you",
             "home_audiobooks",
             "home_show:podcasts",
             "home_show:videos",
@@ -397,28 +400,29 @@ fn home_menu_switches_pin_and_unpin_from_library() {
             "home_show:now_playing"
         ]
     );
-    assert_eq!(rows[1].kind, crate::RowKind::Toggle(true));
-    assert_eq!(rows[3].kind, crate::RowKind::Toggle(true), "Videos");
-    assert_eq!(rows[4].kind, crate::RowKind::Toggle(false));
-    assert_eq!(rows[10].kind, crate::RowKind::Toggle(true));
-    m.navigation.focus = 4;
+    assert_eq!(rows[1].kind, crate::RowKind::Toggle(false), "For You");
+    assert_eq!(rows[2].kind, crate::RowKind::Toggle(true));
+    assert_eq!(rows[4].kind, crate::RowKind::Toggle(true), "Videos");
+    assert_eq!(rows[5].kind, crate::RowKind::Toggle(false));
+    assert_eq!(rows[11].kind, crate::RowKind::Toggle(true));
+    m.navigation.focus = 5;
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomePin("artists".into(), true)
     );
     m.settings.pin_home("artists", true);
-    assert_eq!(ui.rows(&m, &tracks)[4].kind, crate::RowKind::Toggle(true));
+    assert_eq!(ui.rows(&m, &tracks)[5].kind, crate::RowKind::Toggle(true));
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomePin("artists".into(), false)
     );
-    m.navigation.focus = 10;
+    m.navigation.focus = 11;
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomeShown("radio".into(), false)
     );
     m.settings.show_on_home("radio", false);
-    assert_eq!(ui.rows(&m, &tracks)[10].kind, crate::RowKind::Toggle(false));
+    assert_eq!(ui.rows(&m, &tracks)[11].kind, crate::RowKind::Toggle(false));
     assert_eq!(
         ui.action(&mut m, &tracks, Action::Select),
         Effect::SetHomeShown("radio".into(), true)
@@ -469,6 +473,7 @@ fn home_places_can_be_hidden_but_settings_stays() {
     assert_eq!(
         keys(&m),
         [
+            "for_you",
             "artists",
             "albums",
             "tracks",
@@ -5232,7 +5237,13 @@ fn wifi_share_is_a_page_of_library_that_stops_with_back() {
     };
     assert_eq!(
         keys(&ui, &m),
-        ["scan_library", "storage", "wifi_share", "lastfm"]
+        [
+            "scan_library",
+            "storage",
+            "wifi_share",
+            "lastfm",
+            "listening_history"
+        ]
     );
     assert_eq!(select_key(&mut ui, &mut m, "wifi_share"), Effect::None);
     assert_eq!(
@@ -6785,8 +6796,8 @@ fn lastfm_settings_follow_the_account_and_the_sign_in() {
     assert_eq!(row(&ui, &m).secondary, "Off");
     m.settings.scrobble_log = true;
     assert_eq!(row(&ui, &m).secondary, "Log file");
-    // Music & Storage: Scan for Music, Storage, Wi-Fi Share and Last.fm.
-    assert_eq!(ui.rows(&m, &m.library.tracks).len(), 4);
+    // Music & Storage: Scan for Music, Storage, Wi-Fi Share, Last.fm and Listening History.
+    assert_eq!(ui.rows(&m, &m.library.tracks).len(), 5);
     assert_eq!(select_key(&mut ui, &mut m, "lastfm"), Effect::None);
     assert_eq!(m.screen, Screen::LastFm);
     // A build without the app key: the log still works.
@@ -7970,6 +7981,7 @@ fn albums_artists_genres_and_search_results_queue_as_a_whole() {
             "Play Next",
             "Add to Queue",
             "Add to Playlist…",
+            "Start Mix",
             "Select…"
         ]
     );
@@ -8086,7 +8098,7 @@ fn now_playing_go_rows(ui: &mut Ui, m: &mut AppModel) -> Vec<(String, String)> {
     let tracks = m.library.tracks.clone();
     let rows = ui.modal_rows_public(m, &tracks);
     ui.model_action(m, Action::Back);
-    assert_eq!(rows.len(), 9, "{rows:?}");
+    assert_eq!(rows.len(), 10, "{rows:?}");
     rows.into_iter()
         .filter(|r| r.label.starts_with("Go to"))
         .map(|r| (r.label, r.key))
@@ -8245,6 +8257,7 @@ fn every_menu_lists_its_shared_actions_in_one_order() {
         [
             "Play Next",
             "Add to Queue",
+            "Start Mix",
             "Add to Favorites",
             "Add to Playlist…",
             "Go to Album",
@@ -8285,7 +8298,7 @@ fn every_menu_lists_its_shared_actions_in_one_order() {
     // Now Playing leaves the whole list to Up Next.
     let mut m = app(Screen::NowPlaying);
     let now = menu_labels(&mut ui, &mut m);
-    assert_eq!(now.len(), 9, "{now:?}");
+    assert_eq!(now.len(), 10, "{now:?}");
     assert!(!now.iter().any(|l| l.contains("as Playlist")));
     // An album, a playlist and a playlist's song.
     let mut m = app(Screen::Albums);
@@ -9747,15 +9760,15 @@ fn home_menu_moves_a_place_and_home_follows_its_order() {
         m.navigation.modal.is_none(),
         "no menu: the place is carried"
     );
-    for _ in 0..11 {
+    for _ in 0..12 {
         ui.model_action(&mut m, Action::WheelClockwise(1));
     }
     assert_eq!(
-        keys(&ui, &m)[11],
+        keys(&ui, &m)[12],
         "home_show:music",
         "drawn at its new place"
     );
-    assert_eq!(m.navigation.focus, 11);
+    assert_eq!(m.navigation.focus, 12);
     let Effect::SetHomeOrder(order) = ui.model_action(&mut m, Action::Select) else {
         panic!("Select places it");
     };
@@ -9782,7 +9795,7 @@ fn home_menu_moves_a_place_and_home_follows_its_order() {
     ui.model_action(&mut m, Action::WheelClockwise(1));
     assert_eq!(ui.model_action(&mut m, Action::Back), Effect::None);
     assert_eq!(m.screen, Screen::HomeMenu);
-    assert_eq!(keys(&ui, &m)[0], "home_audiobooks");
+    assert_eq!(keys(&ui, &m)[0], "home_pin:for_you");
 }
 
 #[test]
@@ -9823,7 +9836,7 @@ fn a_playlist_moves_to_another_place_in_the_playlists_list() {
     assert_eq!(names(&ui, &m), ["Favorites", "Road Trip", "another"]);
 }
 
-/// Y2Reborn #74: with Playlists and Search off Home, Music has ten lists; turning down reaches
+/// Y2Reborn #74: with Playlists and Search off Home, Music has eleven lists; turning down reaches
 /// the last, which scrolls into view as in every list (it stayed below the screen).
 #[test]
 fn music_scrolls_its_lists_into_view() {
@@ -9833,11 +9846,11 @@ fn music_scrolls_its_lists_into_view() {
     m.settings.show_on_home("playlists", false);
     m.settings.show_on_home("search", false);
     let tracks = m.library.tracks.clone();
-    assert_eq!(ui.rows(&m, &tracks).len(), 10);
-    for _ in 0..9 {
+    assert_eq!(ui.rows(&m, &tracks).len(), 11);
+    for _ in 0..10 {
         ui.model_action(&mut m, Action::WheelClockwise(1));
     }
-    assert_eq!(m.navigation.focus, 9);
+    assert_eq!(m.navigation.focus, 10);
     let quads = ui.draw(&m, &tracks, false);
     let text = drawn_text(&quads);
     assert!(

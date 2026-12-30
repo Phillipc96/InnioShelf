@@ -811,6 +811,9 @@ impl Ui {
             }
             return Effect::None;
         }
+        if let Some(effect) = self.select_for_you(m, key) {
+            return effect;
+        }
         if key == "playlists" {
             Self::go(m, Screen::Playlists, "");
             self.playlists.loading = !self.playlists.loaded;

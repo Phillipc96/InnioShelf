@@ -439,8 +439,7 @@ impl Catalog {
             m.screen,
             m.navigation.filter.clone(),
             Sorting::of(&m.settings),
-            crate::play_options::follows_plays(&m.navigation.filter)
-                .then(|| m.play_stats.generation()),
+            crate::play_options::changes_with(m),
         );
         if self.stamp.as_ref() == Some(&stamp) {
             return;

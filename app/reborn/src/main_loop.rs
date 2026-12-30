@@ -369,6 +369,7 @@ pub(crate) fn run() -> Result<(), String> {
         resume_art: None,
         art_owner: None,
         art_held: None,
+        listener: for_you::Listener::new(&root, headless),
         playlist_worker: playlists::Worker::spawn(Some(root.join("cache/playlists.json"))),
         headless,
         last_activity: Instant::now(),
@@ -731,6 +732,7 @@ fn shut_down(
             thread::sleep(Duration::from_millis(34).saturating_sub(started.elapsed()));
         }
     }
+    rt.listening_stop();
     rt.model.invalidate();
     let mut shutdown_ready = true;
     if let Err(e) = rt.playback.shutdown(rt.model.generation) {
@@ -1605,6 +1607,10 @@ impl MainLoop {
                             }
                         }
                         rt.model.library.tracks = t;
+                        if rt.listener.library == 0 {
+                            rt.listening_seed();
+                        }
+                        rt.listener.library += 1;
                         rt.settle_unread(None);
                         // A restored queue names its songs: their details now.
                         rt.model.rehydrate_queue();
@@ -1669,6 +1675,7 @@ impl MainLoop {
         rt.scrobble_tick();
         rt.note_history();
         rt.lastfm_tick();
+        rt.for_you_tick();
     }
 
     /// Bluetooth events, a lost peer, the Bluetooth volume and the automatic output.

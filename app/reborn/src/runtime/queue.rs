@@ -5,6 +5,7 @@ impl Runtime {
     /// Playlist requests from the Playlist screens and song menus.
     pub(crate) fn playlist(&mut self, request: reborn_core::PlaylistRequest) -> Result<(), String> {
         use reborn_core::PlaylistRequest as R;
+        self.listening_note_playlist(&request);
         let worker = self
             .playlist_worker
             .as_ref()

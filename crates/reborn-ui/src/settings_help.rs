@@ -140,6 +140,36 @@ const HELP: &[Help] = &[
          playlists. For albums recorded as one continuous performance, use Gapless Playback.",
     ),
     help(
+        "keep_playing",
+        "When the queue ends, go on with songs that fit.",
+        "After the last song, the player adds songs from your library that go with what you \
+         heard. It doesn't apply with Repeat on, or to audiobooks, podcasts and radio.",
+    ),
+    help("listening_history", "Choose what For You learns from.", ""),
+    help(
+        "learn",
+        "Remember what you play to make your mixes.",
+        "The player notes which songs you play, finish and skip. This record stays on the player \
+         and isn't part of error reports. Turn it off to stop learning. What it already knows \
+         stays until you clear it.",
+    ),
+    help(
+        "outside_music",
+        "Suggest music that isn't on this player.",
+        "Over Wi-Fi, the player sends the names of artists and songs you like to Last.fm and gets \
+         similar ones back. You don't need an account. Find the suggestions in For You.",
+    ),
+    help(
+        "lastfm_import",
+        "Learn from the plays in your Last.fm account.",
+        "",
+    ),
+    help(
+        "confirm:clear_history",
+        "Start over with an empty history.",
+        "",
+    ),
+    help(
         "output_set:wired",
         "Use the headphone jack or, if enabled, the speaker.",
         "",
@@ -551,6 +581,9 @@ pub(crate) fn default_label(key: &str) -> Option<String> {
     let on_off = |on: bool| if on { "On" } else { "Off" }.to_owned();
     Some(match key {
         "replay_gain" => on_off(d.replay_gain != reborn_core::ReplayGainMode::Off),
+        "learn" => on_off(d.learn),
+        "outside_music" => on_off(d.outside_music),
+        "keep_playing" => on_off(d.keep_playing),
         "gapless" => on_off(d.gapless_enabled),
         "crossfade" => crate::crossfade_label(d.crossfade_ms).to_owned(),
         "balance" => crate::pages::balance_label(d.balance),
@@ -588,6 +621,14 @@ pub(crate) fn restore(m: &AppModel, key: &str) -> Option<Effect> {
         "replay_gain" => {
             differs(s.replay_gain == d.replay_gain)?;
             Effect::SetReplayGain(d.replay_gain)
+        }
+        "learn" | "outside_music" | "keep_playing" => {
+            differs(match key {
+                "learn" => s.learn == d.learn,
+                "outside_music" => s.outside_music == d.outside_music,
+                _ => s.keep_playing == d.keep_playing,
+            })?;
+            crate::for_you::setting(m, key)?
         }
         "gapless" => {
             differs(s.gapless_enabled == d.gapless_enabled)?;
