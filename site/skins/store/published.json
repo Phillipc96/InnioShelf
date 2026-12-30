@@ -1,5 +1,5 @@
 {
- "serial": 1798646517,
+ "serial": 1798651693,
  "skins": {
   "big-type": {
    "revision": 1,
@@ -2904,6 +2904,61 @@
    "swatch": [
     "#E9F000",
     "#0B0C00"
+   ]
+  },
+  "rainbow-kittens-deluxe": {
+   "revision": 1,
+   "source": "1b34f1db42287cf47605b47f1ddcc8ad285f8ba3e9be352eabab82065ece68d2",
+   "recipe": 1,
+   "added": "2026-12-30",
+   "updated": "2026-12-30",
+   "package": "rainbow-kittens-deluxe/1-skin-0ca20ae8.tar.gz",
+   "sha256": "0ca20ae8fbc175785b5e8741310f98430ee9ccc3a100cdd7dd44e16b6cb2236e",
+   "size": 160060,
+   "unpacked": 194962,
+   "zip": "rainbow-kittens-deluxe/1-skin-fc54d864.zip",
+   "pictures": [
+    {
+     "path": "rainbow-kittens-deluxe/1-now-playing-9597a05f.webp",
+     "sha256": "9597a05ffa8633adf3347424c0ccc9861cfd4d8af8e5c63b25afbcc4721aa27a",
+     "label": "Now Playing"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-home-cedefaa4.webp",
+     "sha256": "cedefaa428cdb412183230e620186ba6d212fae1fa3a9017f1c8b1493cdd93c6",
+     "label": "Home"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-songs-c7e32add.webp",
+     "sha256": "c7e32add4a95020f0a45ba769318a78e45833ec67089f4dcc4a5ee804817f42f",
+     "label": "Songs"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-cover-flow-761d6ea8.webp",
+     "sha256": "761d6ea8bd6de3b1b3e205dc67e13cd704107286de43466efb593bf670acddf8",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-settings-d465c602.webp",
+     "sha256": "d465c6021626c295bd5948f6b7033b1efd194e3a8f0cc286463fc3f1efef95c4",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [
+    "text on bg has a contrast of 3.5:1 (4.5:1 recommended)"
+   ],
+   "name": "Rainbow Kittens Deluxe",
+   "author": "Julia / custom artwork",
+   "description": "Kitten backgrounds, hot pink, rainbow selection and cotton-candy Cover Flow. Updated for Reborn Beta 10.",
+   "version": "5.0",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#FF1493",
+    "#FFFFFF"
    ]
   }
  },

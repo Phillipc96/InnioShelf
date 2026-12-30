@@ -1,7 +1,7 @@
-y2reborn-skins/1 skins-2026-a 8fb571785d156e9f1431a97331f0e3b939dd601e15d29a2c107f96acf5dde0dea12290cf3a947685e0007e76d8b4ec8bf48aca92f2f5b51915675f85c3063306
+y2reborn-skins/1 skins-2026-a 182227387d9140275790c528bde82e970afbe3ed6bb415136a3c1c1ddfe3796e580cb5594ca2978ce0d6a95a56c54d512b87269d2522c9c35d65c546887c1304
 {
  "schema": 1,
- "serial": 1798646517,
+ "serial": 1798651693,
  "skins": [
   {
    "id": "adwaita-blue",
@@ -2171,6 +2171,57 @@ y2reborn-skins/1 skins-2026-a 8fb571785d156e9f1431a97331f0e3b939dd601e15d29a2c10
    "swatch": [
     "#F3E6CC",
     "#C8401A"
+   ]
+  },
+  {
+   "id": "rainbow-kittens-deluxe",
+   "revision": 1,
+   "added": "2026-12-30",
+   "updated": "2026-12-30",
+   "package": "rainbow-kittens-deluxe/1-skin-0ca20ae8.tar.gz",
+   "sha256": "0ca20ae8fbc175785b5e8741310f98430ee9ccc3a100cdd7dd44e16b6cb2236e",
+   "size": 160060,
+   "unpacked": 194962,
+   "zip": "rainbow-kittens-deluxe/1-skin-fc54d864.zip",
+   "pictures": [
+    {
+     "path": "rainbow-kittens-deluxe/1-now-playing-9597a05f.webp",
+     "sha256": "9597a05ffa8633adf3347424c0ccc9861cfd4d8af8e5c63b25afbcc4721aa27a",
+     "label": "Now Playing"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-home-cedefaa4.webp",
+     "sha256": "cedefaa428cdb412183230e620186ba6d212fae1fa3a9017f1c8b1493cdd93c6",
+     "label": "Home"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-songs-c7e32add.webp",
+     "sha256": "c7e32add4a95020f0a45ba769318a78e45833ec67089f4dcc4a5ee804817f42f",
+     "label": "Songs"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-cover-flow-761d6ea8.webp",
+     "sha256": "761d6ea8bd6de3b1b3e205dc67e13cd704107286de43466efb593bf670acddf8",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "rainbow-kittens-deluxe/1-settings-d465c602.webp",
+     "sha256": "d465c6021626c295bd5948f6b7033b1efd194e3a8f0cc286463fc3f1efef95c4",
+     "label": "Settings"
+    }
+   ],
+   "name": "Rainbow Kittens Deluxe",
+   "author": "Julia / custom artwork",
+   "description": "Kitten backgrounds, hot pink, rainbow selection and cotton-candy Cover Flow. Updated for Reborn Beta 10.",
+   "version": "5.0",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#FF1493",
+    "#FFFFFF"
    ]
   },
   {
