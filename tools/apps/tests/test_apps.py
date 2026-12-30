@@ -192,6 +192,31 @@ class Submissions(unittest.TestCase):
             with self.subTest(form), self.assertRaises(Problem):
                 submission.wishes(event(**form))
 
+    def test_a_source_that_cannot_be_fetched_says_why(self):
+        with tempfile.TemporaryDirectory() as work:
+            repository = Path(work) / "app"
+            repository.mkdir()
+            git = ["git", "-C", str(repository), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+            subprocess.run([*git, "init", "-q"], check=True)
+
+            def said(where, reference: str) -> str:
+                with self.assertRaises(source.Problem) as problem:
+                    submission.fetch(str(where), reference, "")
+                return str(problem.exception)
+            self.assertIn("is empty", said(repository, ""))
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "a"], check=True)
+            self.assertIn("no tags yet", said(repository, "V1.3"))
+            subprocess.run([*git, "tag", "v1.3"], check=True)
+            self.assertIn("no tag or commit `V1.3`. Its tags are: `v1.3`", said(repository, "V1.3"))
+            self.assertIn("40 characters", said(repository, "d2871339"))
+            self.assertIn("can't open the repository", said(repository.parent / "none", ""))
+
+    def test_the_maker_sees_which_check_stopped_it(self):
+        text = submission.progress({"problem": "x", "step": 1})
+        self.assertEqual([line[2] for line in text.strip().splitlines()], ["✅", "❌", "⬜", "⬜"])
+        for report in ({"problem": "", "step": 3}, {"problem": "x"}, {"problem": "x", "step": "1"}, {"problem": "x", "step": 9}):
+            self.assertEqual(submission.progress(report), "")
+
     def test_a_link_in_the_repository_is_no_way_out(self):
         with tempfile.TemporaryDirectory() as folder:
             repository = Path(folder, "chess")

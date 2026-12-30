@@ -221,7 +221,7 @@ def build(files: dict[str, bytes], pictures: bool = True) -> Built:
             code, said = sandboxed(["/usr/bin/python3", "-I", str(SDK / "y2app"), *command], work, compiler)
             if code:
                 said = said.replace(str(work), "").replace("`", "'").strip()
-                raise Problem(f"`y2app {command[0]}` failed:\n{said[-2500:]}")
+                raise Problem(f"`y2app {command[0]}` failed. It said:\n\n```\n{said[-2500:]}\n```")
 
         tool("build", str(app))
         out = app / "build" / about["id"]

@@ -30,6 +30,10 @@ FOLDER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9_][A-Za-z0-9 ._-
 LICENSES = {"MIT": "MIT", "Apache 2.0": "Apache-2.0", "BSD 3-Clause": "BSD-3-Clause", "MPL 2.0": "MPL-2.0",
             "GPL 2.0 or later": "GPL-2.0-or-later", "GPL 3.0 or later": "GPL-3.0-or-later", "0BSD": "0BSD"}
 TREE_MAX = 64 << 20
+STEPS = ("The form", "Getting your source", "The files and `manifest.json`", "Building it and taking its pictures")
+
+NEXT = ("**It is not accepted yet.** Next, a person reads the code. If something has to change, they write it here in this issue. You have "
+        "nothing to do until then. To change something yourself, push it and write a comment with `/check` here.")
 
 
 def wishes(event: dict) -> dict:
@@ -66,6 +70,23 @@ def read_tar(data: bytes) -> dict[str, bytes]:
     return files
 
 
+def not_there(repository: str, reference: str, named: str | None) -> str:
+    """Why the source can't be fetched. `named`: what `git ls-remote` lists, None when the repository can't be opened."""
+    if named is None:
+        return (f"I can't open the repository {repository}. Please check that the address is right and that the repository is public "
+                "(on GitHub: Settings, at the very bottom, Change visibility).")
+    if not reference:
+        return f"The repository {repository} is there, but it is empty. Please push your app first."
+    if re.fullmatch(r"[0-9a-f]{4,39}", reference):
+        return (f"The repository is there, but I can't look up the short commit number `{reference}`. Please write the whole number "
+                "(40 characters), or a tag.")
+    tags = [name for name in re.findall(r"\trefs/tags/(\S+)$", named, re.M) if REFERENCE.fullmatch(name)]
+    there = "Its tags are: " + ", ".join(f"`{name}`" for name in tags[-8:]) if tags else "It has no tags yet"
+    return (f"The repository is there, but it has no tag or commit `{reference}`. {there}. Capital letters count, and the title of a "
+            "release or the version in `manifest.json` is not a tag by itself. Create the tag, or leave **Commit or tag** empty for "
+            "the newest.")
+
+
 def fetch(repository: str, reference: str, folder: str) -> tuple[str, dict[str, bytes]]:
     """The commit, and the app's files in it."""
     with tempfile.TemporaryDirectory() as work:
@@ -80,7 +101,11 @@ def fetch(repository: str, reference: str, folder: str) -> tuple[str, dict[str, 
             git("fetch", "-q", "--depth", "1", "--no-tags", "--", repository, reference or "HEAD")
             commit = git("rev-parse", "FETCH_HEAD^{commit}").decode().strip()
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            raise Problem("I can't fetch that repository at that commit or tag. Is it public?") from None
+            try:
+                named = git("ls-remote", "--heads", "--tags", "--", repository).decode("utf-8", "replace")
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                named = None
+            raise Problem(not_there(repository, reference, named)) from None
         try:
             tree = git("archive", "--format=tar", f"{commit}:{folder}" if folder else commit)
         except subprocess.CalledProcessError:
@@ -93,12 +118,15 @@ def fetch(repository: str, reference: str, folder: str) -> tuple[str, dict[str, 
 def examine(event: dict, out: Path) -> None:
     """The first job: OUT/report.json, and the source and pictures of the app when it builds."""
     out.mkdir(parents=True)
-    report = {"problem": "", "commit": "", "size": 0, "hints": []}
+    report = {"problem": "", "commit": "", "size": 0, "hints": [], "step": 0}
     try:
         wish = wishes(event)
+        report["step"] = 1
         report["commit"], files = fetch(wish["repository"], wish["reference"], wish["folder"])
+        report["step"] = 2
         files = source.checked(files)
         report["hints"] = source.sdk().app_standard.hints(source.manifest(files), files)
+        report["step"] = 3
         built = source.build(files)
         report["size"] = sum(map(len, built.files.values()))
         source.write_folder(out / "source", files)
@@ -133,6 +161,15 @@ def hint_lines(report: dict) -> str:
     return "\n".join(f"- {hint}" for hint in said)
 
 
+def progress(report: dict) -> str:
+    """Which checks passed and which one stopped it, or "" when that isn't what stopped it."""
+    step = report.get("step")
+    if not report["problem"] or not isinstance(step, int) or not 0 <= step < len(STEPS):
+        return ""
+    return "\n".join(f"- {'✅' if at < step else '❌' if at == step else '⬜'} {name}{'' if at <= step else ' (not checked yet)'}"
+                     for at, name in enumerate(STEPS)) + "\n\n"
+
+
 def advice(report: dict) -> str:
     """The same for the maker, to follow a comment."""
     lines = hint_lines(report)
@@ -163,7 +200,7 @@ def request_text(about: dict, wish: dict, report: dict, login: str, number: int,
                "(Y2Linux `docs/developer/SYNC-APPS.md`)\n" if "music" in wanted else "") +
             "- [ ] No code that is hard to read on purpose, and no copied logos, pictures or music\n\n"
             "Merging accepts the app. `tools/apps/apps.py publish` builds it from this source, signs it and puts it into the "
-            f"store.\n\nCloses #{number}\n")
+            f"store. Something has to change first? Write it in #{number}: the maker reads it there.\n\nCloses #{number}\n")
 
 
 def propose(event: dict, result: Path) -> None:
@@ -181,7 +218,7 @@ def propose(event: dict, result: Path) -> None:
         about = source.manifest(files)
         folder, listed = place(about, login)
     except Problem as problem:
-        comment(number, f"Thanks for your app! Something needs fixing before it can go on:\n\n{problem}\n\n"
+        comment(number, f"Thanks for your app! Something needs fixing before it can go on:\n\n{progress(report)}**What to fix:** {problem}\n\n"
                 "When it's fixed and pushed, edit the issue (a new commit or tag), or write a comment with `/check`. It is "
                 "looked at again by itself. `y2app check` and `y2app sim --shots pictures` do the same on your computer; the "
                 "[guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md) explains the rest." + advice(report))
@@ -204,8 +241,7 @@ def propose(event: dict, result: Path) -> None:
     open_one = run("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", "--jq", ".[0].number")
     if open_one:
         run("gh", "pr", "edit", open_one, "--title", title, "--body-file", "-", input=text)
-        comment(number, f"Your new version passed the checks and is in the same pull request: #{open_one}." + advice(report))
+        comment(number, f"Your new version builds and starts. It is in the same pull request: #{open_one}.\n\n{NEXT}" + advice(report))
     else:
         url = run("gh", "pr", "create", "--head", branch, "--base", "main", "--title", title, "--body-file", "-", input=text)
-        comment(number, f"Your app builds and passed the checks! It now waits for a person to read its code: {url}\n\n"
-                "To change something, push it and write a comment with `/check` here." + advice(report))
+        comment(number, f"Your app builds and starts: {url}\n\n{NEXT}" + advice(report))
