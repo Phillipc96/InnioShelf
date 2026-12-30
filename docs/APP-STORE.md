@@ -30,7 +30,8 @@ and has a list to go through.
   an example to build on.
 - Nothing that hides what it does, copies someone's work, collects what people do, or needs a paid key in its code.
 
-`y2app check` finds the first two, and `y2app sim --shots pictures` shows the pictures.
+`y2app check` finds the first two and gives hints from the standard (`sdk/app_standard.py` in Y2Linux; the store writes the same
+hints into the issue and the pull request, and none refuses an app), and `y2app sim --shots pictures` shows the pictures.
 
 ## From a maker to a player
 

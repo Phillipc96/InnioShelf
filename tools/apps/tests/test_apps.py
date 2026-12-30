@@ -204,6 +204,31 @@ class Submissions(unittest.TestCase):
                 submission.fetch(str(repository), "", "nothing")
 
 
+class Hints(unittest.TestCase):
+    def test_hints_reach_the_maker_and_the_reader_as_plain_words(self):
+        report = {"commit": "a" * 40, "size": 2048, "hints": ["Long files: a.c (900 lines).", "see https://x.dev @ann <b> [a](b) `c` | *d*"]}
+        wish = submission.wishes(event())
+        text = submission.request_text(json.loads(about()), wish, report, "ann", 7, None, [])
+        for said in (text, submission.advice(report)):
+            self.assertIn("- Long files: a.c (900 lines).", said)
+            self.assertNotRegex(said, r"@ann|<b>|\[a\]|https://x")
+        self.assertNotIn("Hints from the app standard", submission.request_text(json.loads(about()), wish, {**report, "hints": []}, "ann", 7, None, []))
+
+    def test_no_or_odd_hints_say_nothing(self):
+        for hints in ([], None, "text", {"a": 1}):
+            self.assertEqual(submission.advice({"hints": hints}), "")
+        self.assertEqual(submission.advice({}), "")
+
+    def test_a_hint_never_refuses_an_app(self):
+        found = {**files(), "extra.c": b'const char *server = "https://api.ann.dev";'}
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(submission, "fetch", return_value=("a" * 40, found)), \
+                mock.patch.object(source, "build", return_value=source.Built(json.loads(about()), {})):
+            submission.examine(event(), Path(work) / "out")
+            report = json.loads((Path(work) / "out/report.json").read_text())
+        self.assertEqual(report["problem"], "")
+        self.assertIn("api.ann.dev", " ".join(report["hints"]))
+
+
 class Published(unittest.TestCase):
     def test_the_published_store_is_whole_and_from_the_source_beside_it(self):
         state = store.book()

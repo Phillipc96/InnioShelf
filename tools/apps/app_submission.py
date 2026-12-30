@@ -93,11 +93,12 @@ def fetch(repository: str, reference: str, folder: str) -> tuple[str, dict[str, 
 def examine(event: dict, out: Path) -> None:
     """The first job: OUT/report.json, and the source and pictures of the app when it builds."""
     out.mkdir(parents=True)
-    report = {"problem": "", "commit": "", "size": 0}
+    report = {"problem": "", "commit": "", "size": 0, "hints": []}
     try:
         wish = wishes(event)
         report["commit"], files = fetch(wish["repository"], wish["reference"], wish["folder"])
         files = source.checked(files)
+        report["hints"] = source.sdk().app_standard.hints(source.manifest(files), files)
         built = source.build(files)
         report["size"] = sum(map(len, built.files.values()))
         source.write_folder(out / "source", files)
@@ -125,6 +126,20 @@ def place(about: dict, login: str) -> tuple[Path, dict | None]:
     return COMMUNITY / about["id"], None
 
 
+def hint_lines(report: dict) -> str:
+    """The hints of the app standard as a list, or "". They quote a stranger's names: only plain characters stay."""
+    found = report.get("hints")
+    said = [re.sub(r"//|www\.|[^A-Za-z0-9 .,:;()\"'?_/-]", " ", str(hint))[:500] for hint in found[:12]] if isinstance(found, list) else []
+    return "\n".join(f"- {hint}" for hint in said)
+
+
+def advice(report: dict) -> str:
+    """The same for the maker, to follow a comment."""
+    lines = hint_lines(report)
+    return ("\n\n**To look at again**, from [What makes a good app](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/"
+            f"APP-STANDARD.md). These are automatic hints and may be wrong; if one doesn't fit, just say why:\n\n{lines}") if lines else ""
+
+
 def request_text(about: dict, wish: dict, report: dict, login: str, number: int, old: list[str] | None, urls: list[str]) -> str:
     """The pull request: what a person has to look at before this may go to players."""
     meaning = source.sdk().PERMISSIONS
@@ -138,8 +153,11 @@ def request_text(about: dict, wish: dict, report: dict, login: str, number: int,
             + (f", folder `{wish['folder']}`" if wish["folder"] else "") + f" |\n| Licence | {wish['license']} |\n"
             f"| Size | {int(report['size']) // 1024} KB |\n\n**In the maker's words:** {wish['about'] or '(nothing)'}\n\n"
             "This pull request holds the source, no program. It builds and runs in the simulator.\n\n"
+            + (f"**Hints from the app standard** (automatic, may be wrong):\n{lines}\n\n" if (lines := hint_lines(report)) else "") +
             "**For you to check:**\n"
             "- [ ] The code does what the description says, and nothing else\n"
+            "- [ ] It works for everybody and is easy to set up: no address, account or key of the maker, a general id, and what belongs "
+            "to one service in one file (Y2Linux `docs/developer/APP-STANDARD.md`)\n"
             "- [ ] Each permission is needed; with `network`: where it connects to, and what it sends there\n"
             + ("- [ ] It syncs with anybody's server or account, asks where to save, and asks before it deletes "
                "(Y2Linux `docs/developer/SYNC-APPS.md`)\n" if "music" in wanted else "") +
@@ -166,7 +184,7 @@ def propose(event: dict, result: Path) -> None:
         comment(number, f"Thanks for your app! Something needs fixing before it can go on:\n\n{problem}\n\n"
                 "When it's fixed and pushed, edit the issue (a new commit or tag), or write a comment with `/check`. It is "
                 "looked at again by itself. `y2app check` and `y2app sim --shots pictures` do the same on your computer; the "
-                "[guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md) explains the rest.")
+                "[guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md) explains the rest." + advice(report))
         return
     old = sorted(json.loads((folder / "manifest.json").read_text()).get("permissions", [])) if listed else None
     listed = {**(listed or {}), "submitter": login, "issue": number, "license": wish["license"],
@@ -186,8 +204,8 @@ def propose(event: dict, result: Path) -> None:
     open_one = run("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", "--jq", ".[0].number")
     if open_one:
         run("gh", "pr", "edit", open_one, "--title", title, "--body-file", "-", input=text)
-        comment(number, f"Your new version passed the checks and is in the same pull request: #{open_one}.")
+        comment(number, f"Your new version passed the checks and is in the same pull request: #{open_one}." + advice(report))
     else:
         url = run("gh", "pr", "create", "--head", branch, "--base", "main", "--title", title, "--body-file", "-", input=text)
         comment(number, f"Your app builds and passed the checks! It now waits for a person to read its code: {url}\n\n"
-                "To change something, push it and write a comment with `/check` here.")
+                "To change something, push it and write a comment with `/check` here." + advice(report))
