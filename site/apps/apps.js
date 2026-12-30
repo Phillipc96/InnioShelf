@@ -25,7 +25,7 @@ export function parse(text) {
 
 export function may(permissions) {
   const words = permissions.map((p) => MEANING[p] || p);
-  if (!words.length) return 'Uses only the screen and the buttons.';
+  if (!words.length) return 'Access limited to the screen and buttons.';
   const last = words.pop();
   return `Can ${words.length ? `${words.join(', ')} and ` : ''}${last}.`;
 }

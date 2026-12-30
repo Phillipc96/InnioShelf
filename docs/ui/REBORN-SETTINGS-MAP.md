@@ -129,7 +129,7 @@ page's own (`components::status_bar`). Back returns to the row you came from.
 page) keep what holding Select did before.
 Two rows use the same page for something else: holding Select on Error Reports' **Install ID** shows the ID
 alone in large type (Y2Linux #153, `settings_help::open_install_id`), and selecting a skin that can't be used
-shows the whole reason (Y2Linux #161; its row says "Can't be used · Select for why").
+shows the whole reason (Y2Linux #161; its row says "Unavailable · Press Select for details").
 
 Software Update ends with **Update Notifications** (a toggle, off by default, Y2Reborn #97): when it is on, Reborn
 looks at the platform every two minutes while Wi-Fi is up, and when the platform's daily check has found a newer

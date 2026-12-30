@@ -71,13 +71,13 @@ text to `docs/ui/previews/v3/boot-layout.json`, and Y2Linux
 | `rc_time` | Setting the clock |
 | `rc_power` | Starting power |
 | `rc_bluetooth` | Starting Bluetooth |
-| `rc_connectivity` … `conn_activated` | Starting connectivity (factory records, calibration, radio activation) |
+| `rc_connectivity` … `conn_activated` | Starting network services (factory records, calibration, radio activation) |
 | `conn_wifi_wait`, `conn_wifi` | Starting Wi-Fi (only when enabled) |
 | `conn_bluetooth_wait`, `conn_bluetooth` | Starting Bluetooth (only when enabled) |
 | `system_ready`, `model_restored` | Starting Reborn |
 | `graphics_ready`, `storage_ready` | Loading music library |
 | `library_workers_ready`, `core_services_ready` | Starting audio |
-| `audio_ready` | Starting connectivity (Reborn's radio workers) |
+| `audio_ready` | Starting network services (Reborn's radio workers) |
 | `radio_workers_ready` … `ready` | Starting Reborn |
 
 The positions are ordinal weights, not time or work estimates, and are never
