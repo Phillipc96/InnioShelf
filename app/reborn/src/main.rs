@@ -683,6 +683,7 @@ fn main_loop_interval(
     screen_off: bool,
     dirty: bool,
     gliding: bool,
+    animating: bool,
     playing: bool,
     since_frame: Duration,
 ) -> Duration {
@@ -699,7 +700,8 @@ fn main_loop_interval(
         // Bluetooth and AVRCP wake the loop at once. Position and track events wait at most this
         // long (Y2Reborn #176 follow-up: 20 wakeups a second down to 2).
         DARK_PLAYBACK_INTERVAL
-    } else if playing {
+    } else if playing || (animating && !screen_off) {
+        // A skin's moving pictures keep their pace while nothing plays (Y2Reborn #374).
         Duration::from_millis(50)
     } else if screen_off {
         Duration::from_secs(1)

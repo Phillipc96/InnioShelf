@@ -1547,7 +1547,7 @@ impl MainLoop {
                             unreadable: stats.unreadable,
                             unplayable: stats.unplayable.clone(),
                         }));
-                    rt.settle_unread(&stats.unread_files);
+                    rt.settle_unread(Some(&stats.unread_files));
                     // Files that could not be read are counted on Settings →
                     // Library, not announced after every start.
                     let songs = stats.discovered.saturating_sub(stats.unreadable);
@@ -1605,7 +1605,7 @@ impl MainLoop {
                             }
                         }
                         rt.model.library.tracks = t;
-                        rt.settle_unread(&[]);
+                        rt.settle_unread(None);
                         // A restored queue names its songs: their details now.
                         rt.model.rehydrate_queue();
                         // Playlists are read again with the library (files
@@ -2297,6 +2297,7 @@ impl MainLoop {
                 rt.model.screen_off,
                 rt.dirty.render,
                 rt.ui.gliding(),
+                rt.ui.animating(),
                 matches!(
                     rt.model.playback,
                     PlaybackState::Playing | PlaybackState::Buffering

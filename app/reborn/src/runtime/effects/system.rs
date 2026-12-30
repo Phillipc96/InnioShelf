@@ -76,6 +76,7 @@ impl Runtime {
             if let Some(graphics) = self.graphics.as_mut() {
                 graphics.sleep(false)?;
             }
+            self.present_before_light();
             if let Err(error) = power::blank(false) {
                 if let Some(graphics) = self.graphics.as_mut() {
                     let _ = graphics.sleep(true);
@@ -107,6 +108,26 @@ impl Runtime {
             json!({"playback":self.model.playback,"dac_hold":dac_hold}),
         );
         Ok(())
+    }
+
+    /// Put the picture of now on the panel while its light is still off: the wake brings back the
+    /// last one from before the sleep, another song's maybe (Y2Reborn #377). A frame that fails is
+    /// the main loop's to try again.
+    fn present_before_light(&mut self) {
+        let Some(graphics) = self.graphics.as_mut() else {
+            return;
+        };
+        let was = std::mem::replace(&mut self.model.screen_off, false);
+        let tracks = std::mem::take(&mut self.model.library.tracks);
+        self.ui.normalize(&mut self.model, &tracks);
+        self.ui.set_resident_thumbs(graphics.resident_thumbs());
+        let shown = graphics.render(&self.ui.draw(&self.model, &tracks, self.art));
+        self.model.library.tracks = tracks;
+        self.model.screen_off = was;
+        if shown.is_ok() {
+            self.graphics_recovery.presented();
+        }
+        self.dirty.mark_render();
     }
 
     /// `Effect::ResetSettings`.
