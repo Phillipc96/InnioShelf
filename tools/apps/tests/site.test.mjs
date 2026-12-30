@@ -12,7 +12,7 @@ test('the published catalogue reads, and each app has a picture, a zip and its p
 });
 
 test('permissions are said as on the player', () => {
-  assert.equal(may([]), 'Uses only the screen and the buttons.');
+  assert.equal(may([]), 'Access limited to the screen and buttons.');
   assert.equal(may(['sound']), 'Can play sound.');
   assert.equal(may(['files', 'network', 'sound']), 'Can read your files, use the internet and play sound.');
 });
