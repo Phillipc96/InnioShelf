@@ -1,0 +1,379 @@
+diff --git a/platform/crates/y2-platform/src/commands/service/update.rs b/platform/crates/y2-platform/src/commands/service/update.rs
+index 902db57..3662508 100644
+--- a/platform/crates/y2-platform/src/commands/service/update.rs
++++ b/platform/crates/y2-platform/src/commands/service/update.rs
+@@ -77,7 +77,21 @@ pub(super) const CHECK_INTERVAL: f64 = 24.0 * 3600.0;
+ /// The service tries a due check at most once an hour (any attempt is recorded, so an unready clock
+ /// or no Wi-Fi does not start one every pass).
+ pub(super) const ATTEMPT_INTERVAL: f64 = 3600.0;
+-const LAST_CHECK: &str = "/data/updates/last-check.json";
++const LAST_CHECK: &str = "last-check.json";
++
++// Offers and check times belong to one feed. Never inherit unscoped records on
++// migration. Keep recovery, installation journals and pending payloads global.
++fn cache_path(root: &Root, name: &str) -> String {
++    use sha2::{Digest, Sha256};
++    let source = channel(root);
++    let identity = match (source.index, source.manifest_url) {
++        (Some(index), _) => format!("index:{}", index.index_url),
++        (_, ManifestUrl::Text(url)) => format!("manifest:{url}"),
++        _ => return format!("/data/updates/{name}"),
++    };
++    let id = Sha256::digest(identity.as_bytes());
++    format!("/data/updates/{id:x}-{name}")
++}
+ /// Wi-Fi needs 15-20 s to reconnect after the player wakes; a Check for Updates pressed meanwhile
+ /// failed at once ("name resolution") and hid Update Now.
+ const NETWORK_WAIT_S: f64 = 30.0;
+@@ -275,6 +289,26 @@ mod tests {
+         assert_eq!(fixture.read("/data/updates/download.json"), staging);
+     }
+ 
++    #[test]
++    fn changing_feed_ignores_old_offer_and_check_time() {
++        let _serial = test_serial();
++        let fixture = Fixture::new();
++        let root = &fixture.root;
++        let offer = json!({"state":"Available","version":"1.0.0-beta.10.2"});
++        let time = json!({"schema":1,"result":"checked","time":Player.now()});
++        fixture.put_json("/data/updates/download.json", &offer);
++        fixture.put_json("/data/updates/last-check.json", &time);
++        for feed in ["beta", "other"] {
++            fixture.put_json(CHANNEL, &json!({"index_url":format!("https://example.org/{feed}/releases.json"),"release_url":"https://example.org/{tag}/manifest.json"}));
++            assert!(read_download(root).is_none());
++            assert!(load_last_check(root).is_none());
++            fixture.put_json(&cache_path(root, "download.json"), &offer);
++            fixture.put_json(&cache_path(root, LAST_CHECK), &time);
++            assert!(read_download(root).is_some());
++            assert!(load_last_check(root).is_some());
++        }
++    }
++
+     #[test]
+     fn auto_check_says_why_it_did_not_check() {
+         let _serial = test_serial();
+diff --git a/platform/crates/y2-platform/src/commands/service/update/check.rs b/platform/crates/y2-platform/src/commands/service/update/check.rs
+index 45a91b5..f3952ab 100644
+--- a/platform/crates/y2-platform/src/commands/service/update/check.rs
++++ b/platform/crates/y2-platform/src/commands/service/update/check.rs
+@@ -33,7 +33,11 @@ pub(super) fn automatic_check(root: &Root, io: &dyn Io) -> Result<Value> {
+         attempt: Some(now),
+         ..last.clone()
+     };
+-    atomic_json(&directory.join("last-check.json"), &attempt, false)?;
++    atomic_json(
++        &root.path(&super::cache_path(root, LAST_CHECK)),
++        &attempt,
++        false,
++    )?;
+     if !journal_state(root).terminal() {
+         return Ok(skipped("update_pending"));
+     }
+@@ -74,7 +78,7 @@ pub(super) fn automatic_check(root: &Root, io: &dyn Io) -> Result<Value> {
+             // A failed background check is not the owner's failed update: keep what the Software
+             // Update page showed before. A busy lock wrote nothing, and the owner's check or download
+             // that holds it keeps its record.
+-            let path = root.path("/data/updates/download.json");
++            let path = root.path(&super::cache_path(root, "download.json"));
+             let busy = error.text() == IN_PROGRESS;
+             match (&previous, busy) {
+                 (_, true) => {}
+@@ -87,13 +91,17 @@ pub(super) fn automatic_check(root: &Root, io: &dyn Io) -> Result<Value> {
+             }
+         }
+     }
+-    atomic_json(&directory.join("last-check.json"), &record, true)?;
++    atomic_json(
++        &root.path(&super::cache_path(root, LAST_CHECK)),
++        &record,
++        true,
++    )?;
+     Ok(json!(record))
+ }
+ 
+ /// last-check.json as written (none when missing or of another shape).
+ pub(crate) fn load_last_check(root: &Root) -> Option<LastCheck> {
+-    serde_json::from_str(&root.read(LAST_CHECK)?).ok()
++    serde_json::from_str(&root.read(&super::cache_path(root, LAST_CHECK))?).ok()
+ }
+ 
+ /// last-check.json as the daily check reads it: a `time` that no successful check wrote does not
+diff --git a/platform/crates/y2-platform/src/commands/service/update/staging.rs b/platform/crates/y2-platform/src/commands/service/update/staging.rs
+index 48413ef..a4d135b 100644
+--- a/platform/crates/y2-platform/src/commands/service/update/staging.rs
++++ b/platform/crates/y2-platform/src/commands/service/update/staging.rs
+@@ -285,7 +285,7 @@ struct Payload {
+ 
+ /// The record at /data/updates/download.json; none when missing or of another shape.
+ pub(crate) fn read_download(root: &Root) -> Option<Download> {
+-    serde_json::from_str(&root.read("/data/updates/download.json")?).ok()
++    serde_json::from_str(&root.read(&super::cache_path(root, "download.json"))?).ok()
+ }
+ 
+ /// What the core's `check-manifest` answers about a signed release.
+@@ -495,7 +495,8 @@ impl Staging<'_> {
+ 
+     /// download.json, what the Software Update page shows.
+     fn record(&self) -> PathBuf {
+-        self.directory.join("download.json")
++        self.root
++            .path(&super::cache_path(self.root, "download.json"))
+     }
+ 
+     /// Everything before the manifest: the lock held, no update pending, earlier leftovers gone, room
+@@ -838,7 +839,7 @@ pub(super) fn stage(
+         previous: None,
+     };
+     let result = staging.run(&file, url, source, &volume);
+-    let download = staging.directory.join("download.json");
++    let download = staging.record();
+     let outcome = match result {
+         Ok(value) => Ok(value),
+         // A cancel leaves the release offered as before; another release than the approved one is
+diff --git a/platform/crates/y2-platform/src/commands/service/update_tests.rs b/platform/crates/y2-platform/src/commands/service/update_tests.rs
+index 52a0e43..26b3fe8 100644
+--- a/platform/crates/y2-platform/src/commands/service/update_tests.rs
++++ b/platform/crates/y2-platform/src/commands/service/update_tests.rs
+@@ -292,7 +292,7 @@ fn download_stage_authenticates_before_payload_and_never_queues_partial() {
+     assert!(!fixture.exists(&incoming()));
+     assert!(!asked(&calls, "queue"));
+     assert_eq!(
+-        fixture.json("/data/updates/download.json")["state"],
++        fixture.json(&cache_path(&fixture.root, "download.json"))["state"],
+         json!("Checked")
+     );
+     // The manifest the core refuses (its signature) stops before any payload is read.
+@@ -337,7 +337,7 @@ fn download_stage_authenticates_before_payload_and_never_queues_partial() {
+     assert!(!fixture.exists(CHECK_PROGRESS));
+     assert!(fixture.exists("/data/updates/pending/rootfs.ext4.gz"));
+     assert_eq!(
+-        fixture.json("/data/updates/download.json")["state"],
++        fixture.json(&cache_path(&fixture.root, "download.json"))["state"],
+         json!("Verified")
+     );
+     // OTA-48: live progress for Reborn in RAM.
+@@ -371,7 +371,7 @@ fn download_stage_authenticates_before_payload_and_never_queues_partial() {
+         stage(root, &io, Some(&source), None, true, None)
+     });
+     assert_eq!(result.unwrap()["state"], json!("UpToDate"));
+-    let checked = fixture.json("/data/updates/download.json");
++    let checked = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert_eq!(checked["up_to_date"], json!(true));
+     assert_eq!(checked["release_version"], json!("test-v1"));
+ }
+@@ -429,7 +429,7 @@ fn cancel_stops_a_running_download_and_offers_the_release_again() {
+     assert!(fixture.root.glob("/data/updates/.incoming-*").is_empty());
+     assert!(!fixture.exists("/data/updates/pending"));
+     assert!(!fixture.exists("/data/updates/state.json"));
+-    let offered = fixture.json("/data/updates/download.json");
++    let offered = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert_eq!(
+         (&offered["state"], &offered["sequence"]),
+         (&json!("Checked"), &json!(1))
+@@ -453,7 +453,7 @@ fn a_download_of_another_release_than_the_approved_one_offers_it_instead() {
+     let package = package(&fixture, "test-v1", 4096);
+     let source = package.path();
+     fixture.put_json(
+-        "/data/updates/download.json",
++        &cache_path(&fixture.root, "download.json"),
+         &json!({"schema": 1, "state": "Checked", "release_version": "test-v0", "sequence": 0,
+                 "download_bytes": 123, "notes": "", "reborn_version": ""}),
+     );
+@@ -468,7 +468,7 @@ fn a_download_of_another_release_than_the_approved_one_offers_it_instead() {
+     assert!(fixture.root.glob("/data/updates/.incoming-*").is_empty());
+     assert!(!fixture.exists("/data/updates/pending"));
+     assert!(!fixture.exists(PROGRESS), "no download started");
+-    let offered = fixture.json("/data/updates/download.json");
++    let offered = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert_eq!(
+         (
+             &offered["state"],
+@@ -541,7 +541,7 @@ fn space_cleanup_stale_package_and_cancel_free_the_data_volume() {
+     assert!(!fixture.exists("/data/logs/deepsleep-old"));
+     assert!(fixture.exists("/data/logs/system.log.0"));
+     assert!(
+-        fixture.json("/data/updates/download.json")["cleaned_bytes"]
++        fixture.json(&cache_path(&fixture.root, "download.json"))["cleaned_bytes"]
+             .as_i64()
+             .unwrap()
+             >= 1000
+@@ -572,7 +572,7 @@ fn space_cleanup_stale_package_and_cancel_free_the_data_volume() {
+         stage(root, &io, Some(&source), None, false, None)
+     });
+     assert!(matches!(result, Err(Raise::NoSpace(n)) if n == need));
+-    let failed = fixture.json("/data/updates/download.json");
++    let failed = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert_eq!(
+         (&failed["failure"], &failed["needed_bytes"]),
+         (&json!("update_data_space_reserve"), &json!(need as i64))
+@@ -627,7 +627,7 @@ fn a_download_whose_process_is_gone_shows_as_interrupted() {
+     let mut io = Fake::default();
+     let fixture = policy();
+     fixture.put_json(
+-        "/data/updates/download.json",
++        &cache_path(&fixture.root, "download.json"),
+         &json!({"schema": 1, "state": "Staging", "id": ".incoming-x"}),
+     );
+     fixture.put("/data/updates/.stage.lock", "");
+@@ -659,7 +659,7 @@ fn a_download_whose_process_is_gone_shows_as_interrupted() {
+     let (result, _) = answering(&fixture, vec![], |root| automatic_check(root, &io));
+     assert_eq!(result.unwrap()["result"], json!("failed"));
+     assert_ne!(
+-        fixture.json("/data/updates/download.json")["state"],
++        fixture.json(&cache_path(&fixture.root, "download.json"))["state"],
+         json!("Staging")
+     );
+ }
+@@ -813,7 +813,7 @@ fn journal_schemas_and_unpublished_channel() {
+         stage(root, &io, None, Some(URL), true, None)
+     });
+     assert_eq!(result.unwrap()["state"], json!("UpToDate"));
+-    let checked = fixture.json("/data/updates/download.json");
++    let checked = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert_eq!(
+         (
+             &checked["state"],
+@@ -840,7 +840,7 @@ fn daily_check_is_rate_limited_and_never_shows_a_failed_update() {
+     volume(&fixture);
+     fixture.put_json("/run/y2/network.json", &json!({"state": "Online"}));
+     fixture.put_json(
+-        "/data/updates/download.json",
++        &cache_path(&fixture.root, "download.json"),
+         &json!({"schema": 1, "state": "Checked", "release_version": "old"}),
+     );
+     io.clock(true, true);
+@@ -877,7 +877,7 @@ fn daily_check_is_rate_limited_and_never_shows_a_failed_update() {
+     let result = at(1000.0, "new");
+     assert_eq!(result["result"], json!("failed"));
+     assert_eq!(
+-        fixture.json("/data/updates/download.json")["release_version"],
++        fixture.json(&cache_path(&fixture.root, "download.json"))["release_version"],
+         json!("old")
+     );
+     // A failed check is tried again (the service paces attempts hourly); it used to wait a whole day.
+@@ -892,7 +892,7 @@ fn daily_check_is_rate_limited_and_never_shows_a_failed_update() {
+     );
+     // A failed record written by ≤ 8.14 kept `time` (ef22a23d): it no longer holds off a day.
+     fixture.put_json(
+-        "/data/updates/last-check.json",
++        &cache_path(&fixture.root, "last-check.json"),
+         &json!({"schema": 1, "attempt": 5000, "time": 5000, "result": "failed",
+                 "failure": "[Errno 11]"}),
+     );
+@@ -911,7 +911,7 @@ fn daily_check_is_rate_limited_and_never_shows_a_failed_update() {
+     );
+     assert_eq!(staged.get(), 0);
+     assert_eq!(
+-        fixture.json("/data/updates/last-check.json")["attempt"],
++        fixture.json(&cache_path(&fixture.root, "last-check.json"))["attempt"],
+         json!(1000.0 + 3.0 * 86400.0)
+     );
+ }
+@@ -958,7 +958,7 @@ fn a_check_waits_for_wifi_retries_and_keeps_the_offered_release() {
+         &json!({"release_version": "v35"}),
+     );
+     fixture.put_json(
+-        "/data/updates/download.json",
++        &cache_path(&fixture.root, "download.json"),
+         &json!({"schema": 1, "state": "Checked", "release_version": "v36", "bytes": 1}),
+     );
+     fixture.put_json("/run/y2/network.json", &json!({"state": "Associating"}));
+@@ -972,7 +972,7 @@ fn a_check_waits_for_wifi_retries_and_keeps_the_offered_release() {
+         )))
+     });
+     let kept = || {
+-        let value = fixture.json("/data/updates/download.json");
++        let value = fixture.json(&cache_path(&fixture.root, "download.json"));
+         (value["state"].clone(), value["release_version"].clone())
+     };
+     // Never online: no request at all, the offered release stays.
+@@ -991,7 +991,7 @@ fn a_check_waits_for_wifi_retries_and_keeps_the_offered_release() {
+     assert_eq!(opened.get(), MANIFEST_ATTEMPTS);
+     assert_eq!(kept(), (json!("Checked"), json!("v36")));
+     assert!(
+-        fixture.json("/data/updates/download.json")["last_check_failure"]
++        fixture.json(&cache_path(&fixture.root, "download.json"))["last_check_failure"]
+             .as_str()
+             .unwrap()
+             .contains("name resolution")
+@@ -1002,7 +1002,7 @@ fn a_check_waits_for_wifi_retries_and_keeps_the_offered_release() {
+     });
+     assert!(matches!(result, Err(Raise::Net(Net::Url(_)))));
+     assert_eq!(
+-        fixture.json("/data/updates/download.json")["state"],
++        fixture.json(&cache_path(&fixture.root, "download.json"))["state"],
+         json!("Failed")
+     );
+ }
+@@ -1022,7 +1022,7 @@ fn records_that_cannot_be_read_are_refused() {
+             r#"{"state":"Failed","failure":"update_channel_unreadable"}"#
+         )
+     );
+-    assert!(!fixture.exists("/data/updates/download.json"));
++    assert!(!fixture.exists(&cache_path(&fixture.root, "download.json")));
+     // The daily check records it as a failed check.
+     fixture.put_json("/run/y2/network.json", &json!({"state": "Online"}));
+     io.clock(true, true);
+@@ -1144,7 +1144,7 @@ fn a_check_takes_the_release_the_signed_index_names_from_its_tag() {
+             "https://github.com/o/r/releases/download/baseline-2/manifest.sig",
+         ]
+     );
+-    let offered = fixture.json("/data/updates/download.json");
++    let offered = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert_eq!(
+         (
+             &offered["tag"],
+@@ -1171,7 +1171,7 @@ fn update_now_installs_the_release_it_showed_even_when_a_newer_one_is_out() {
+     let urls = serving(&mut io, &package, true);
+     // The page showed sequence 1 from baseline-1; since then baseline-2 came out.
+     fixture.put_json(
+-        "/data/updates/download.json",
++        &cache_path(&fixture.root, "download.json"),
+         &json!({"schema": 1, "state": "Checked", "release_version": "test-v1", "sequence": 1,
+                 "tag": "baseline-1", "manifest_sha256": SHA_1, "download_bytes": 1}),
+     );
+@@ -1210,7 +1210,7 @@ fn a_withdrawn_release_is_never_downloaded_and_the_page_offers_the_current_one()
+     let package = package(&fixture, "test-v1", 4096);
+     serving(&mut io, &package, true);
+     fixture.put_json(
+-        "/data/updates/download.json",
++        &cache_path(&fixture.root, "download.json"),
+         &json!({"schema": 1, "state": "Checked", "release_version": "test-v2", "sequence": 2,
+                 "tag": "baseline-2", "manifest_sha256": SHA_2, "download_bytes": 1}),
+     );
+@@ -1227,7 +1227,7 @@ fn a_withdrawn_release_is_never_downloaded_and_the_page_offers_the_current_one()
+     assert_eq!(result.err().unwrap().text(), RELEASE_WITHDRAWN);
+     assert!(!asked(&calls, "queue"));
+     assert!(!fixture.exists(PROGRESS), "no download started");
+-    let offered = fixture.json("/data/updates/download.json");
++    let offered = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert_eq!(
+         (&offered["state"], &offered["tag"], &offered["sequence"]),
+         (&json!("Checked"), &json!("baseline-1"), &json!(1))
+@@ -1275,6 +1275,6 @@ fn a_channel_without_an_index_yet_reads_its_manifest_as_before() {
+         urls.borrow().last().map(String::as_str),
+         Some("https://github.com/o/r/releases/latest/download/manifest.sig")
+     );
+-    let offered = fixture.json("/data/updates/download.json");
++    let offered = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert!(offered.get("tag").is_none());
+ }
+diff --git a/tools/production/release.json b/tools/production/release.json
+index 449d357..e0ff979 100644
+--- a/tools/production/release.json
++++ b/tools/production/release.json
+@@ -1,10 +1,10 @@
+ {
+-  "release_version": "1.0.0-beta.9.3.69.14",
+-  "rootfs_version": "2026.08-platform-v1.346",
+-  "build_id": "INNIOSHELF-BETA-V14",
++  "release_version": "1.0.0-beta.9.3.69.15",
++  "rootfs_version": "2026.08-platform-v1.347",
++  "build_id": "INNIOSHELF-BETA-V15",
+   "platform_api_version": 1,
+   "feature_contract_version": 2,
+   "battery_profile_schema": 1,
+   "low_battery_policy_schema": 2,
+-  "update_sequence": 22800
++  "update_sequence": 22801
+ }

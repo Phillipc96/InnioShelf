@@ -1993,14 +1993,20 @@ fn update_page(ui: &Ui, m: &AppModel) -> Page {
                 ),
             },
         )
-        .with_rows(vec![if ui.online() {
-            disabled(
-                Item::new("Update Now", "update_now"),
-                u.can_download && busy.is_none(),
-            )
+        .with_rows(if ui.online() {
+            vec![
+                disabled(
+                    Item::new("Update Now", "update_now"),
+                    u.can_download && busy.is_none(),
+                ),
+                disabled(
+                    Item::new("Check Again", "task:update_check"),
+                    u.can_check && busy.is_none(),
+                ),
+            ]
         } else {
-            wifi()
-        }]),
+            vec![wifi()]
+        }),
         UpdatePhase::ReadyToInstall => Page::hero(
             "Ready to Install",
             match &u.queued_version {

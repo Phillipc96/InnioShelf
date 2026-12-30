@@ -3046,9 +3046,15 @@ fn update_page_follows_typed_state_and_capability() {
             version: "1.0.0-beta.8".into(),
         },
         can_download: true,
+        can_check: true,
         offered_sequence: Some(19900),
         ..Default::default()
     };
+    assert_eq!(
+        select_key(&mut ui, &mut m, "task:update_check"),
+        Effect::Platform(PlatformTask::UpdateCheck)
+    );
+    assert!(!ui.update_run);
     m.platform.battery.charging = reborn_core::platform::ChargingState::OnBattery;
     m.platform.battery.percent = Some(30);
     assert_eq!(select_key(&mut ui, &mut m, "update_now"), Effect::None);
@@ -9996,6 +10002,7 @@ fn without_wifi_the_update_page_leads_to_wifi_instead_of_waiting() {
         keys(&ui, &m),
         [
             "update_now",
+            "task:update_check",
             "update_notifications",
             "whats_new",
             "whats_new_after_update"

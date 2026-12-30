@@ -4,7 +4,7 @@
 
 The first enrolled build is **v14** (system version 1.0.0-beta.9.3.69.14). A Y2 running InnioShelf v13 or earlier needs the compatible preserve-data USB update once. Its original updater trusts the upstream keys. Do not install a stock Y2Linux update to enroll.
 
-After the USB update, connect to Wi-Fi and open **Settings → System → Software Update → Check for Updates**. At launch v14 should say **Up to Date**. Automatic checks run daily when connected. Choose **Update Now** to download and install a later signed version. The device restarts during installation. Keep it on a charger, leave storage in place and let it finish. Installation requires external power or at least 50% battery.
+After the USB update, connect to Wi-Fi and open **Settings → System → Software Update → Check for Updates**. For v15, look for **1.0 Beta 9.3.69.15**. If v14 shows an old offer such as Beta 10.2, back out and wait for the next daily check while online. Do not select the old offer. The new **Check Again** button appears once v15 is installed and an update is available. Automatic checks run daily when connected. Choose **Update Now** to download and install a later signed version. The device restarts during installation. Keep it on a charger, leave storage in place and let it finish. Installation requires external power or at least 50% battery.
 
 The beta channel updates the entire operating system. Settings, media and the microSD card are outside the update payload. Keep backups. Retain a compatible USB recovery package in case the device cannot boot. A physical v14-to-newer wireless upgrade is still pending.
 
@@ -22,6 +22,10 @@ The index is independent of GitHub's latest release selection. An upstream relea
 4. Verify the current signed index. Carry forward all prior withdrawals, use a strictly increasing index serial and sign the new index with the same key. Use a new tag and never replace an existing payload. Verify the signed package and the index with the native update core on disposable files.
 5. Upload the versioned files and source notices first. Confirm anonymous GitHub downloads and their hashes before advancing the channel. Commit releases.json and releases.sig together on ota-beta with a normal fast-forward push. Never force-push. Check the public files again. GitHub caching can briefly serve mismatched metadata. A signature error must stop installation.
 6. To withdraw a problem release, publish a higher-serial signed index listing that sequence as withdrawn and pointing to a known good release. Already updated devices need a newer corrective build. Keep the updater's anti-rollback policy enabled.
+
+## Reproducing v15
+
+Use the app from tag ota-v15. Follow the v14 platform instructions below, then apply [beta15.patch](../../tools/innio/ota/beta15.patch) on top of beta14.patch before building. Pair the new system and kernel with the v14 fallback. Version 1.0.0-beta.9.3.69.15 has sequence 22801. It separates offer and check records by feed URL while retaining the existing recovery journal. Older unscoped offers are ignored.
 
 ## Reproducing v14
 
