@@ -22,7 +22,7 @@ pause_menu::pause_menu(y2_program *p, const game &chosen, settings &s, const gam
 void pause_menu::draw(bool has_state, int slide) {
     memcpy(y2_pixels(p), behind.data(), behind.size() * sizeof(behind[0]));
     int left = (slide - 1000) * WIDTH / 1000;
-    y2_shade(p, left, 0, WIDTH, y2_height(p), 0xF0000000 | NIGHT);
+    slab(p, left, 0, WIDTH, y2_height(p), 0, NIGHT, 240);
     text(p, left + EDGE, 18, note ? note : chosen.shown, note ? ACCENT : INK, BODY, WIDTH - 2 * EDGE);
     for (int i = 0; i < ROWS; i++) {
         int y = FIRST_ROW + i * ROW, end = left + WIDTH - EDGE;

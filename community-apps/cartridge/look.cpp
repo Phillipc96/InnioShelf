@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#pragma GCC optimize ("O2")
+#include <vector>
+#pragma GCC optimize ("O3")
 
 namespace {
 const struct { const char *file; int height; y2_size instead; } kinds[LETTERS] = {
@@ -78,34 +79,57 @@ int text_lines(y2_program *p, int x, int y, int width, const char *words, uint32
     return lines;
 }
 
-uint32_t mix(uint32_t under, uint32_t over, int level) {
-    uint32_t a = static_cast<uint32_t>(level + (level >> 7)), b = 256 - a;
-    return (((under & 0xFF00FF) * b + (over & 0xFF00FF) * a) >> 8 & 0xFF00FF) | (((under & 0xFF00) * b + (over & 0xFF00) * a) >> 8 & 0xFF00);
+/* Whole rows at once, so that the compiler can take several pixels in one step. */
+static void wash(uint32_t *to, int count, uint32_t colour, int solid) {
+    if (solid >= 255) { std::fill_n(to, count, colour); return; }
+    for (int i = 0; i < count; i++) to[i] = mix(to[i], colour, solid);
 }
-void slab(y2_program *p, int x, int y, int w, int h, int radius, uint32_t colour, int solid) {
+void slab(y2_program *p, int x, int y, int w, int h, int radius, uint32_t colour, int solid, int edge) {
     int across = y2_width(p), down = y2_height(p);
-    uint32_t *to = y2_pixels(p);
-    for (int row = std::max(0, -y); row < h && y + row < down; row++)
-        for (int column = std::max(0, -x); column < w && x + column < across; column++) {
-            uint32_t &pixel = to[(y + row) * across + x + column];
-            int level = corner(column, row, w, h, radius) * solid / 255;
-            pixel = level == 255 ? colour : mix(pixel, colour, level);
+    const int first = std::max(0, -x), last = std::min(w, across - x);
+    for (int row = std::max(0, -y); row < h && y + row < down; row++) {
+        uint32_t *to = y2_pixels(p) + static_cast<ptrdiff_t>(y + row) * across + x;
+        bool round = row < radius || row >= h - radius;
+        for (int column = first; round && column < last; column++) {
+            if (column == std::max(first, radius) && w - radius > column) column = std::min(last, w - radius);   /* no corner there */
+            if (column < last) to[column] = mix(to[column], colour, corner(column, row, w, h, radius) * solid / 255);
         }
+        int from = round ? std::max(first, radius) : first, until = round ? std::min(last, w - radius) : last;
+        if (edge && row >= edge && row < h - edge) {      /* only the rim */
+            if (edge > from) wash(to + from, std::min(edge, until) - from, colour, solid);
+            from = std::max(from, w - edge);
+        }
+        if (until > from) wash(to + from, until - from, colour, solid);
+    }
 }
 void slab_picture(y2_program *p, int x, int y, int w, int h, int radius, const uint32_t *from, int from_w, int from_h, int strength) {
     int across = y2_width(p), down = y2_height(p);
-    if (w < 2 || h < 2) return;
-    uint32_t *to = y2_pixels(p);
+    const int first = std::max(0, -x), last = std::min(w, across - x);
+    if (w < 2 || h < 2 || first >= last) return;
     const int step_x = ((from_w - 1) << 8) / (w - 1), step_y = ((from_h - 1) << 8) / (h - 1);
-    for (int row = std::max(0, -y); row < h && y + row < down; row++) {
-        int fy = row * step_y, part_y = fy & 255;
-        const uint32_t *upper = from + static_cast<ptrdiff_t>(fy >> 8) * from_w, *lower = part_y ? upper + from_w : upper;
-        for (int column = std::max(0, -x); column < w && x + column < across; column++) {
-            int fx = column * step_x, at = fx >> 8, part_x = fx & 255, right = part_x ? at + 1 : at;
-            uint32_t colour = mix(mix(upper[at], upper[right], part_x), mix(lower[at], lower[right], part_x), part_y);
-            uint32_t &pixel = to[(y + row) * across + x + column];
-            pixel = mix(pixel, mix(NIGHT, colour, strength), corner(column, row, w, h, radius));
+    /* Two rows of the picture in the new width; most rows of the screen lie between the same two. */
+    static std::vector<uint32_t> wide[2], line;
+    int have[2] = {-1, -1};
+    for (std::vector<uint32_t> *v : {&wide[0], &wide[1], &line}) v->resize(static_cast<size_t>(w));
+    auto widen = [&](int which) -> const uint32_t * {
+        uint32_t *to = wide[which & 1].data();
+        if (have[which & 1] == which) return to;
+        have[which & 1] = which;
+        const uint32_t *row = from + static_cast<ptrdiff_t>(which) * from_w;
+        for (int column = first; column < last; column++) {
+            int fx = column * step_x, at = fx >> 8, part = fx & 255;
+            to[column] = part ? mix(row[at], row[at + 1], part) : row[at];
         }
+        return to;
+    };
+    for (int row = std::max(0, -y); row < h && y + row < down; row++) {
+        int fy = row * step_y, part = fy & 255;
+        const uint32_t *upper = widen(fy >> 8), *lower = part ? widen((fy >> 8) + 1) : upper;
+        uint32_t *to = y2_pixels(p) + static_cast<ptrdiff_t>(y + row) * across + x, *mixed = line.data();
+        for (int column = first; column < last; column++) mixed[column] = mix(upper[column], lower[column], part);
+        if (strength < 255) for (int column = first; column < last; column++) mixed[column] = mix(NIGHT, mixed[column], strength);
+        if (row >= radius && row < h - radius) { std::copy(mixed + first, mixed + last, to + first); continue; }
+        for (int column = first; column < last; column++) to[column] = mix(to[column], mixed[column], corner(column, row, w, h, radius));
     }
 }
 int eased(int64_t since, int ms) {

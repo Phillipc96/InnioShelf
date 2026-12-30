@@ -5,7 +5,7 @@
 #include <cstdlib>
 #include <map>
 #include <strings.h>
-#pragma GCC optimize ("O2")
+#pragma GCC optimize ("O3")
 
 namespace {
 /* A card has the shape of the screen, so a picture looks as it did in the game. */
@@ -95,14 +95,14 @@ void shelf::draw_card(int i, int off) {
     int w = CARD_W - (CARD_W - SIDE_W) * far / 1000, h = CARD_H - (CARD_H - SIDE_H) * far / 1000;
     int x = y2_width(p) / 2 + off * APART / 1000 - w / 2, y = CARDS_Y - h / 2;
     if (x >= y2_width(p) || x + w <= 0) return;
-    if (far < 500) slab(p, x - 3, y - 3, w + 6, h + 6, 15, INK, 200 - far * 2 / 5);
+    if (far < 500) slab(p, x - 3, y - 3, w + 6, h + 6, 15, INK, 200 - far * 2 / 5, 16);
     int across = c.played ? +ACROSS : +CARD_W, down = c.played ? +DOWN : +CARD_H;
     slab_picture(p, x, y, w, h, 12, c.pixels.data(), across, down, 255 - 150 * far / 1000);
 }
 void shelf::draw() {
     int width = y2_width(p), height = y2_height(p), now = place();
     uint32_t tint = card_of(at).tint;
-    for (int y = 0; y < height; y++) y2_fill(p, 0, y, width, 1, mix(NIGHT, tint, 90 - 90 * y / height));
+    for (int y = 0; y < height; y++) std::fill_n(y2_pixels(p) + y * width, width, mix(NIGHT, tint, 90 - 90 * y / height));
     text(p, 20, 10, "Cartridge", INK, BODY);
     std::string number = std::to_string(at + 1) + " / " + std::to_string(count());
     text(p, width - 20 - text_width(number, SMALL), 13, number, SOFT, SMALL);
