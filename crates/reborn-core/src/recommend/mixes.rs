@@ -77,12 +77,13 @@ impl Mixer<'_> {
     fn dice(&self, salt: u64) -> Dice {
         Dice::new((self.day as u64).wrapping_mul(0x5851_f42d_4c95_7f2d) ^ salt)
     }
-    /// The songs that may be suggested: one file of each work, none the listener asked less of.
+    /// The songs that may be suggested: one file of each work, none the listener asked less of,
+    /// none that is only an intro.
     fn works(&self) -> impl Iterator<Item = (u32, &Song)> {
         self.facts.songs.iter().enumerate().filter_map(|(i, s)| {
             let i = i as u32;
-            (self.facts.by_work.get(&s.work) == Some(&i) && !self.taste.less.contains(&s.work))
-                .then_some((i, s))
+            let wanted = !s.short && !self.taste.less.contains(&s.work);
+            (wanted && self.facts.by_work.get(&s.work) == Some(&i)).then_some((i, s))
         })
     }
     fn heard(&self, song: &Song) -> bool {

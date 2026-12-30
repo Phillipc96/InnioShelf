@@ -345,6 +345,8 @@ pub struct BluetoothView {
 pub struct LastFmView {
     /// This build carries the app's Last.fm key.
     pub available: bool,
+    /// Last.fm answers questions of this key: suggestions and the import can work.
+    pub reads: bool,
     /// The account plays go to.
     pub user: Option<String>,
     /// Plays waiting to be sent.

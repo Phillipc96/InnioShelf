@@ -41,12 +41,17 @@ pub struct Song {
     pub album: u32,
     pub genres: Box<[u32]>,
     pub year: u16,
+    /// An intro, a skit, a sound: played with its album, but in no list.
+    pub short: bool,
 }
 impl Song {
     pub fn lead(&self) -> u32 {
         self.artists.first().copied().unwrap_or(u32::MAX)
     }
 }
+
+/// Shorter than this, Last.fm counts no play either.
+const SHORT_MS: u64 = 30_000;
 
 /// The songs that can be played now, and what is owned at all.
 #[derive(Clone, Debug, Default)]
@@ -135,6 +140,7 @@ impl Facts {
                 album: *albums.entry(key).or_insert(next),
                 genres,
                 year: t.year,
+                short: t.duration_ms < SHORT_MS,
             });
         }
         f.owned_artists = f.names.len();

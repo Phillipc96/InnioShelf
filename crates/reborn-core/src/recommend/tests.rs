@@ -277,6 +277,21 @@ fn less_like_this_and_songs_always_skipped_stay_out() {
     }
 }
 
+#[test]
+fn an_intro_is_in_no_list() {
+    let mut tracks = library();
+    for t in tracks.iter_mut().filter(|t| t.id % 10 < 5) {
+        t.duration_ms = 20_000;
+    }
+    let facts = Facts::of(&tracks);
+    let (taste, links) = (Taste::default(), Links::default());
+    let mix = mixer(&facts, &taste, &links).start(&[7], &[], 50, 1);
+    assert!(
+        !mix.is_empty() && mix.iter().all(|id| id % 10 >= 5),
+        "{mix:?}"
+    );
+}
+
 fn named(artist: &str, name: &str, score: f32) -> Named {
     Named {
         artist: artist.into(),

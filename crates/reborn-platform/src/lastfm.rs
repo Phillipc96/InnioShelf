@@ -105,6 +105,10 @@ pub fn hex(bytes: &[u8]) -> String {
 pub struct Credentials {
     pub api_key: String,
     pub shared_secret: String,
+    /// Last.fm answers this key's questions, not only its plays. Since December 2026 it does so only
+    /// for keys whose owner has Last.fm Pro (error 33 otherwise).
+    #[serde(default)]
+    pub reads: bool,
 }
 impl std::fmt::Debug for Credentials {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -646,6 +650,7 @@ mod tests {
             ..Client::new(Credentials {
                 api_key: "0123456789abcdef0123456789abcdef".into(),
                 shared_secret: "fedcba9876543210fedcba9876543210".into(),
+                reads: true,
             })
         }
     }

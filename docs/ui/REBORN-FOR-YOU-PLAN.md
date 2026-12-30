@@ -9,7 +9,7 @@ Y2Wrapped.
 1. Music on the player first; music that is not on it is a page of its own.
 2. In the player before 1.0, marked **Early** in the feature baseline.
 3. Learning is on from the start. It stays on the player and has a switch.
-4. Suggestions from Last.fm are off until the listener turns them on.
+4. Suggestions from Last.fm are off until the listener turns them on. **They wait for a source**, see below.
 5. Y2Wrapped comes later. What it needs is recorded from now on, because it can't be recorded afterwards.
 
 ## What is recorded
@@ -58,9 +58,20 @@ file is put aside, never deleted. An older Reborn ignores it. It is never part o
 | Start Mix | 50 songs that go with a song, album, artist or genre |
 | Keep Playing | Goes on with similar songs at the end of the queue (off at first) |
 
-A list with fewer than five songs is not shown.
+A list with fewer than five songs is not shown. Songs under 30 seconds (intros, skits) are in no list.
 
 ## Music that is not on the player
+
+**Built, and hidden in Beta 10.4.** Since 1 December 2026 Last.fm answers questions only for API keys whose owner has Last.fm
+Pro (error 33, "Pro Required"); sending plays stays free. Reborn's key has no Pro. The first real request on a player showed
+it on 2026-12-30: thirteen reading methods tried, all refused. Two ways on, for the owner to choose:
+
+- **Last.fm Pro** on the account that owns the key: add `"reads": true` to the key file of the build
+  (`tools/production/build.py`), and the page, the switch and the import appear.
+- **ListenBrainz** instead: free, open data, no key for similar artists. It answered from a computer the same day. It needs
+  a new client and names looked up in MusicBrainz first, and it can't import Last.fm plays.
+
+How it works once there is a source:
 
 Last.fm is asked for artists, albums and songs similar to the 15 most liked artists and songs. What the library already
 has is taken out by name, whatever its spelling, edition or guests. The page of a suggestion says **why** it is there, that

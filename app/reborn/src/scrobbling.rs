@@ -138,6 +138,7 @@ impl Runtime {
         };
         let view = reborn_ui::LastFmView {
             available: l.client.is_some(),
+            reads: l.client.as_ref().is_some_and(|c| c.credentials.reads),
             user: l
                 .session
                 .as_ref()

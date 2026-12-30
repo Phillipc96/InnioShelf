@@ -396,7 +396,7 @@ impl Runtime {
 
     fn for_you_context(&mut self) -> Context {
         let now = unix_now();
-        let outside = self.model.settings.outside_music;
+        let outside = self.ui.lastfm.reads && self.model.settings.outside_music;
         let trusted = self.trusted_unix().is_some();
         Context {
             library: self.listener.library,
@@ -428,7 +428,8 @@ impl Runtime {
         let showing = reborn_ui::for_you::showing(&self.model);
         let online = self.online();
         let opened = showing && (!self.listener.showing || !self.listener.online && online);
-        let came_online = online && !self.listener.online && self.model.settings.outside_music;
+        let wanted = self.ui.lastfm.reads && self.model.settings.outside_music;
+        let came_online = online && !self.listener.online && wanted;
         self.listener.showing = showing;
         self.listener.online = online;
         if opened || came_online {

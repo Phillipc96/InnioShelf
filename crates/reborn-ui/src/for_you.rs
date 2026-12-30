@@ -105,7 +105,7 @@ pub(crate) fn title(filter: &str) -> String {
 
 pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
     match m.navigation.filter.as_str() {
-        PAGE => start(m),
+        PAGE => start(ui, m),
         OUTSIDE => outside(ui, m),
         WISHES => wishes(&m.for_you),
         filter if filter.starts_with(ITEM) => Page::rows(item_rows(m)),
@@ -116,7 +116,7 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
     }
 }
 
-fn start(m: &AppModel) -> Page {
+fn start(ui: &Ui, m: &AppModel) -> Page {
     let mut rows: Vec<Item> = m
         .for_you
         .lists
@@ -130,11 +130,13 @@ fn start(m: &AppModel) -> Page {
         })
         .collect();
     let empty = rows.is_empty();
-    rows.push(row(
-        "Music You Don't Have",
-        &format!("{OPEN}{OUTSIDE}"),
-        "Suggestions from Last.fm",
-    ));
+    if ui.lastfm.reads {
+        rows.push(row(
+            "Music You Don't Have",
+            &format!("{OPEN}{OUTSIDE}"),
+            "Suggestions from Last.fm",
+        ));
+    }
     if !empty {
         return Page::rows(rows);
     }
@@ -154,7 +156,7 @@ fn start(m: &AppModel) -> Page {
 
 /// What stands in the way of suggestions, if anything does.
 fn obstacle(ui: &Ui, m: &AppModel) -> Option<Page> {
-    if !ui.lastfm.available {
+    if !ui.lastfm.reads {
         return Some(Page::hero(
             "Last.fm Isn't Available",
             "This version can't connect to Last.fm.",
@@ -287,11 +289,15 @@ fn item_rows(m: &AppModel) -> Vec<Item> {
 pub(crate) fn history(ui: &Ui, m: &AppModel) -> Page {
     use reborn_core::recommend::Importing;
     let mut rows = vec![
-        row("Learn from What I Play", "learn", "").with_kind(RowKind::Toggle(m.settings.learn)),
-        row("Suggest New Music", "outside_music", "")
-            .with_kind(RowKind::Toggle(m.settings.outside_music)),
+        row("Learn from What I Play", "learn", "").with_kind(RowKind::Toggle(m.settings.learn))
     ];
-    if ui.lastfm.user.is_some() {
+    if ui.lastfm.reads {
+        rows.push(
+            row("Suggest New Music", "outside_music", "")
+                .with_kind(RowKind::Toggle(m.settings.outside_music)),
+        );
+    }
+    if ui.lastfm.reads && ui.lastfm.user.is_some() {
         let words = match &m.for_you.importing {
             Importing::Idle => String::new(),
             Importing::Running(0) => "Starting…".to_owned(),

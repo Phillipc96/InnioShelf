@@ -26,7 +26,7 @@ fn track(id: i64, title: &str) -> Track {
 }
 fn world(filter: &str) -> (Ui, AppModel) {
     let mut ui = Ui::default();
-    ui.lastfm.available = true;
+    ui.lastfm.reads = true;
     let mut m = AppModel {
         screen: Screen::Music,
         ..AppModel::default()
@@ -121,6 +121,20 @@ fn nothing_is_suggested_until_it_is_turned_on() {
     assert_eq!(
         select(&mut ui, &mut m, "Turn On"),
         Effect::ForYou(Request::SetOutside(true))
+    );
+}
+
+#[test]
+fn without_last_fms_answers_only_the_players_own_music_is_there() {
+    let (mut ui, mut m) = world(PAGE);
+    ui.lastfm.reads = false;
+    ui.lastfm.user = Some("listener".into());
+    assert_eq!(labels(&ui, &m), ["On Repeat"]);
+    m.screen = Screen::SettingsLibrary;
+    m.navigation.filter = HISTORY.into();
+    assert_eq!(
+        labels(&ui, &m),
+        ["Learn from What I Play", "Clear Listening History…"]
     );
 }
 

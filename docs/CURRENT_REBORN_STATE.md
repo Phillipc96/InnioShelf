@@ -12,7 +12,7 @@ number. This page is rewritten at every release. Older versions: [changelog](htt
 | Playback | FLAC, ALAC, MP3, AAC, Opus, Vorbis, WAV, AIFF, APE, WavPack through FFmpeg 9.0.3. Gapless, crossfade, Up Next, sleep timer, lyrics |
 | Sound | Equalizer and headphone profile for each output, ReplayGain, balance, three headphone levels, safe-volume warning. Output is 16-bit at 44.1 kHz |
 | Shelves | Videos, audiobooks and podcasts from storage, each with a start page, folders and places ([how](ui/REBORN-UNIFIED-BROWSING-PLAN.md)) |
-| For You | Mixes from the listener's own plays, Start Mix, Keep Playing, suggestions from Last.fm ([how](ui/REBORN-FOR-YOU-PLAN.md)) |
+| For You | Mixes from the listener's own plays, Start Mix, Keep Playing; suggestions for music that is not there are built and wait for a source ([how](ui/REBORN-FOR-YOU-PLAN.md)) |
 | Radio | Internet radio, FM on units that receive it |
 | Services | Last.fm with an offline queue, Wi-Fi Share, error reports, update notices |
 | Home | Thirteen places the owner can hide and order; Now Playing last |

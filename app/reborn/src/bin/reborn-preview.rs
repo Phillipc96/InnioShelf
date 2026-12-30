@@ -383,6 +383,7 @@ fn for_you(ui: &mut Ui, m: &mut AppModel) {
         "Quiet Harbour",
     );
     ui.lastfm.available = true;
+    ui.lastfm.reads = true;
     m.settings.outside_music = true;
     m.for_you = std::sync::Arc::new(ForYou {
         phase: Phase::Ready,
@@ -2696,6 +2697,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         at(Screen::Music, "for_you:outside"),
         |ui, m| {
             ui.lastfm.available = true;
+            ui.lastfm.reads = true;
             m.settings.outside_music = false;
         }
     );
