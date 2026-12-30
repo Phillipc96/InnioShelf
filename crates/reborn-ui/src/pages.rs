@@ -306,7 +306,7 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
                     .unwrap_or_else(|| "Y2Linux".into()),
             )
             .fact("Device", "Innioasis Y2")
-            .with_rows(about_rows()),
+            .with_rows(about_rows(ui)),
         Screen::Maintenance => Page::rows(vec![
             row(
                 "Reset Reborn Settings",
@@ -338,13 +338,23 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     }
 }
 
-/// System > About's rows: the version (tapped seven times: the service menu) and the licenses.
+/// System > About's rows: the name (on Bluetooth too, but there only while it is on; it was looked
+/// for here, #217), the version (tapped seven times: the service menu) and the licenses.
 /// The player's name moved to System itself (Settings v2).
-fn about_rows() -> Vec<Item> {
-    vec![
+fn about_rows(ui: &Ui) -> Vec<Item> {
+    let mut rows = vec![];
+    rows.extend(name_row(ui));
+    rows.extend([
         row("Version", "version", short_version(reborn_core::VERSION)),
         Item::new("Licenses", "value:Licenses\u{1f}Reborn is free software under the MIT license. The system includes open-source components under their own licenses; their texts are installed with the system software."),
-    ]
+    ]);
+    rows
+}
+
+/// What cars, phones and headphones call this player (#217), once the platform told it.
+fn name_row(ui: &Ui) -> Option<Item> {
+    let name = ui.bluetooth.name.as_ref()?;
+    Some(row("This Player's Name", "device_name", name))
 }
 
 pub fn output_name(ui: &Ui, m: &AppModel) -> String {
@@ -1016,10 +1026,7 @@ fn bluetooth(ui: &Ui, m: &AppModel) -> Page {
             .with_kind(RowKind::Chevron),
         );
     }
-    // What cars, phones and headphones call this player (#217).
-    if let Some(name) = &b.name {
-        rows.push(row("This Player's Name", "device_name", name));
-    }
+    rows.extend(name_row(ui));
     let quality = m.platform.snapshot.bluetooth_quality;
     let mut page = Page::rows(rows);
     page.status = if quality.pending_restart {

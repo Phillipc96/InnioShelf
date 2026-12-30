@@ -77,7 +77,8 @@ Settings                     (beside the places: what stands on the one in focus
 │  └ Scrolling               Letters › · Lists Wrap Around › · Smooth Scrolling
 │     └ Letters              Letters Start · Letters Stay · Letters in Album Views
 └ System                     Software Update › · Date & Time › · Error Reports › · Reset & Maintenance › · About ›
-   (This Player's Name on Bluetooth: typed on the keyboard, #217; shown only when the platform tells it)
+   (This Player's Name on About and, while it is on, on Bluetooth: typed on the keyboard, #217; shown only
+   when the platform tells it)
    (Date & Time: Time Zone › first, then the date and the time)
    (About › Version, tapped seven times: the service menu — Sleep, Storage, Diagnostics, Restart, Power Off)
 ```

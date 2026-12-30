@@ -638,7 +638,10 @@ fn the_book_list_and_page_follow_progress_and_start_books() {
     let fresh = row(&ui, &m);
     assert_eq!(fresh.label, "Momo");
     assert_eq!(fresh.secondary, "Michael Ende · 3 min");
-    assert!(fresh.art.is_none(), "no cover in the fixture");
+    assert!(
+        fresh.art.is_some(),
+        "a picture in its folder may be the cover (Y2Linux #215)"
+    );
     // Opening the book asks for its chapter marks.
     let key = fresh.key.strip_prefix("book:").unwrap().to_owned();
     assert_eq!(
@@ -2656,7 +2659,9 @@ fn bluetooth_names_the_player_and_renames_it_with_the_keyboard() {
         Effect::BluetoothName("Kitchen Y2".into())
     );
     assert!(ui.keyboard.is_none());
-    // Empty asks for the standard name back.
+    // About has it too, with Bluetooth off as well. Empty asks for the standard name back.
+    ui.bluetooth.powered = false;
+    m.screen = Screen::About;
     select_key(&mut ui, &mut m, "device_name");
     ui.keyboard.as_mut().unwrap().text.clear();
     assert_eq!(
@@ -7893,6 +7898,11 @@ fn a_book_pages_single_rows_are_those_of_the_whole_page() {
         .insert(first, vec![mark(0), mark(30_000)]);
     // Hide Chapters comes with marks inside a file.
     check(&ui, &m, 6);
+    // Once put together, the chapters serve every row and wheel step after.
+    let made = || crate::views_books::LISTENINGS.with(std::cell::Cell::get);
+    let before = made();
+    check(&ui, &m, 6);
+    assert_eq!(made(), before);
 }
 
 #[test]

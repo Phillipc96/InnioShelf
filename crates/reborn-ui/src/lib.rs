@@ -334,7 +334,7 @@ pub struct BluetoothView {
     /// SBC quality is useful even when SBC is the peer's only usable codec.
     pub sbc_quality_available: bool,
     pub problem: Option<String>,
-    /// The name other devices list the player by; none hides System > About > Name (#217).
+    /// The name other devices list the player by; none hides its rows (#217).
     pub name: Option<String>,
 }
 
