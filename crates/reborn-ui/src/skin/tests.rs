@@ -5,8 +5,36 @@ use crate::{Item, Ui};
 use reborn_core::{AppModel, Effect, PlaybackState, Screen, Source, Track};
 use std::collections::HashMap;
 
-/// A skin package in memory. Pictures are PNG files (read by size, filled
-/// with one colour) or text "WxH".
+/// The size a PNG, JPEG or WebP file names in its header, or text "WxH".
+fn picture_size(b: &[u8]) -> Option<(u32, u32)> {
+    let le = |at: usize| Some(u32::from(*b.get(at)?) | u32::from(*b.get(at + 1)?) << 8);
+    let be = |at: usize| Some(u32::from(*b.get(at)?) << 8 | u32::from(*b.get(at + 1)?));
+    if b.get(1..4) == Some(b"PNG") {
+        return Some((be(18)?, be(22)?));
+    }
+    if b.starts_with(&[0xFF, 0xD8]) {
+        let mut at = 2;
+        // The first frame header (SOF); C4, C8 and CC are other segments.
+        while !matches!(b.get(at + 1)?, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
+            at += 2 + be(at + 2)? as usize;
+        }
+        return Some((be(at + 7)?, be(at + 5)?));
+    }
+    match b.get(8..16) {
+        Some(b"WEBPVP8 ") => return Some((le(26)? & 0x3FFF, le(28)? & 0x3FFF)),
+        Some(b"WEBPVP8L") => {
+            let bits = le(21)? | le(23)? << 16;
+            return Some(((bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1));
+        }
+        Some(b"WEBPVP8X") => return Some((le(24)? + 1, le(27)? + 1)),
+        _ => {}
+    }
+    let (w, h) = std::str::from_utf8(b).ok()?.trim().split_once('x')?;
+    Some((w.parse().ok()?, h.parse().ok()?))
+}
+
+/// A skin package in memory. Pictures are files (read by size, filled with
+/// one colour) or text "WxH".
 #[derive(Default)]
 struct Mem(HashMap<String, Vec<u8>>);
 
@@ -27,16 +55,7 @@ impl Files for Mem {
     }
     fn picture(&self, name: &str, max_w: u32, max_h: u32) -> Result<(u32, u32, Vec<u8>), String> {
         let b = self.0.get(name).ok_or("is missing")?;
-        let (w, h) = if b.len() >= 24 && &b[1..4] == b"PNG" {
-            (
-                u32::from_be_bytes(b[16..20].try_into().unwrap()),
-                u32::from_be_bytes(b[20..24].try_into().unwrap()),
-            )
-        } else {
-            let text = std::str::from_utf8(b).map_err(|_| "not a picture")?;
-            let (w, h) = text.trim().split_once('x').ok_or("not a picture")?;
-            (w.parse().unwrap(), h.parse().unwrap())
-        };
+        let (w, h) = picture_size(b).ok_or("not a picture")?;
         if w > max_w || h > max_h {
             return Err("too large".into());
         }
