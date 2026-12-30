@@ -16,6 +16,7 @@
 pub(crate) mod atlas;
 mod compile;
 mod draw;
+mod halves;
 
 use crate::{canvas::Icon, text::Face, theme};
 use serde::Deserialize;
@@ -623,6 +624,9 @@ pub(crate) enum El {
         y: f32,
         look: IndicatorLook,
     },
+    /// A row of the settings in two halves, and what stands beside them (`halves`).
+    Setting(Box<halves::Setting>),
+    Details(Box<halves::Panel>),
     Native {
         part: NativePart,
         dx: f32,
@@ -759,6 +763,8 @@ pub struct Skin {
     pub name: String,
     pub(crate) palette: Palette,
     pub(crate) layouts: HashMap<&'static str, Vec<Node>>,
+    /// The settings pages, made from the `list` layout (`halves`).
+    pub(crate) settings: Option<Vec<Node>>,
     pub(crate) fonts: Vec<atlas::Font>,
     /// Album covers keep square corners (`cover_shape`, Y2Reborn #100).
     pub square_covers: bool,

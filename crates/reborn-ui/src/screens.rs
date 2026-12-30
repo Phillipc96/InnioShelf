@@ -301,9 +301,14 @@ pub(crate) fn skin_layout<'s>(
     let page = skin_page(ui, m, tracks);
     let empty =
         (m.screen == Screen::Albums || Ui::is_shelf(m.screen)) && ui.row_count(m, tracks) == 0;
-    layout_keys(m, page.as_ref(), empty)
-        .iter()
-        .find_map(|k| skin.layout(k).map(|l| (*k, l)))
+    let keys = layout_keys(m, page.as_ref(), empty);
+    // The settings are Reborn's newest pages in every skin, so that none falls behind.
+    let settings = page
+        .as_ref()
+        .filter(|p| m.screen == Screen::Settings || crate::views_places::in_halves(m, p))
+        .and_then(|_| Some(("list", skin.settings()?)));
+    settings
+        .or_else(|| keys.iter().find_map(|k| skin.layout(k).map(|l| (*k, l))))
         .map(|(k, l)| (k, l, page))
 }
 

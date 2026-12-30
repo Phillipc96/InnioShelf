@@ -18,7 +18,7 @@ pub fn screen(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
     match m.screen {
         Screen::Settings => crate::views_places::root(c, ui, m, tracks, &page, interactive),
         _ if crate::views_places::in_halves(m, &page) => {
-            crate::views_places::halves(c, ui, m, &page, interactive)
+            crate::views_places::halves(c, ui, m, tracks, &page, interactive)
         }
         Screen::Wifi => radio(c, ui, m, &page, focus, interactive, Radio::Wifi),
         Screen::Bluetooth => radio(c, ui, m, &page, focus, interactive, Radio::Bluetooth),

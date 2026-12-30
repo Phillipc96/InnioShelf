@@ -2271,7 +2271,7 @@ fn going_up_from_the_end_the_page_stays_until_the_top_row_is_reached() {
     );
     assert_ne!(list, LIST);
     let mut ui = skinned(compile_test(&list).unwrap());
-    let mut m = model(Screen::Settings);
+    let mut m = model(Screen::HomeMenu);
     let count = ui.row_count(&m, &[]);
     let shown = ui.visible_count(&m, &[]);
     let status = crate::pages::page(&ui, &m, &[]).status.is_some();
@@ -2288,4 +2288,62 @@ fn going_up_from_the_end_the_page_stays_until_the_top_row_is_reached() {
     assert_eq!(m.navigation.scroll, end);
     ui.action(&mut m, &[], NavigateUp);
     assert_eq!(m.navigation.scroll, end - 1, "and moves at its top row");
+}
+
+/// The files of a skin in this repository.
+fn read_all(dir: &std::path::Path) -> Mem {
+    let mut files = Mem::default();
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let name = path.strip_prefix(dir).unwrap().to_str().unwrap();
+                files = files.with(name, &std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    files
+}
+
+/// The settings are Reborn's newest pages in every skin, made from its list: all skins that ship
+/// or are in the store have them, and what they say comes from `views_places`.
+#[test]
+fn every_skin_has_the_newest_settings() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut seen = 0;
+    for source in ["skins", "store-skins", "community-skins"] {
+        for dir in std::fs::read_dir(root.join(source)).unwrap().flatten() {
+            let Ok(text) = std::fs::read_to_string(dir.path().join("skin.json")) else {
+                continue;
+            };
+            let id = dir.file_name().into_string().unwrap();
+            let skin = compile(&id, &text, &read_all(&dir.path())).unwrap();
+            assert!(skin.settings().is_some(), "{}: no settings", skin.id);
+            let ui = skinned(skin);
+            let shown = ui.visible_count(&model(Screen::Settings), &[]);
+            assert!((3..=9).contains(&shown), "{shown} rows");
+            assert!(ui.row_count(&model(Screen::Settings), &[]) >= shown);
+            seen += 1;
+        }
+    }
+    assert!(seen >= 40, "{seen} skins");
+}
+
+/// A page the skin names itself is still Reborn's: the settings would fall behind otherwise. A skin
+/// without a list keeps its own.
+#[test]
+fn settings_come_from_the_list_and_not_from_an_old_page() {
+    let own =
+        r#""settings": [{"type": "text", "x": 0, "y": 0, "w": 480, "h": 30, "text": "mine"}]"#;
+    let with_list = LIST.replacen("{\"list\"", &format!("{{{own}, \"list\""), 1);
+    let ui = skinned(compile_test(&with_list).unwrap());
+    let m = model(Screen::Settings);
+    let skin = ui.skin.as_deref().unwrap();
+    let key = |skin: &Skin| crate::screens::skin_layout(skin, &ui, &m, &[]).map(|l| l.0);
+    assert_eq!(key(skin), Some("list"));
+    let alone = compile_test(&format!("{{{own}}}")).unwrap();
+    assert_eq!(key(&alone), Some("settings"));
 }

@@ -6,6 +6,7 @@
 > `crates/reborn-ui/src/pages.rs` (`PLACES`, `settings`, `place`, `system_menu`, `library`, Sound, Display & Battery,
 > Bluetooth's Sound Quality), `crates/reborn-ui/src/customize.rs` (Buttons & Wheel, Home & Lists, pickers),
 > `crates/reborn-ui/src/views_places.rs` (the first page and its panel),
+> `crates/reborn-ui/src/skin/halves.rs` (the same pages in every skin, made from its list),
 > `crates/reborn-ui/src/settings_help.rs` (what every setting does: the line, the longer text, the default).
 
 See also the [English UI writing guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/UI-WRITING.md).

@@ -1,6 +1,7 @@
 //! Settings in two halves: the rows on the left, and beside them what there is to know about the one
 //! in focus. On the first page that is what stands inside a place and how it is set; on the pages
-//! under it, how the setting stands and what it does.
+//! under it, how the setting stands and what it does. Skins show the same (`skin::halves`), from
+//! the same `Details`.
 use crate::{
     canvas::{Canvas, Icon, Moving},
     components, pages,
@@ -32,8 +33,7 @@ pub(crate) fn root(
 ) {
     let focus = list(c, ui, m, page, interactive, place);
     if let Some(row) = page.rows.get(focus) {
-        let hint = page.status.as_deref().unwrap_or_default();
-        panel(c, ui, m, tracks, row, hint);
+        panel(c, ui, &details(ui, m, tracks, page, row));
     }
 }
 
@@ -95,13 +95,20 @@ pub(crate) fn in_halves(m: &AppModel, page: &Page) -> bool {
 }
 
 /// A page of settings: its rows, and the one in focus explained beside them.
-pub(crate) fn halves(c: &mut Canvas, ui: &Ui, m: &AppModel, page: &Page, interactive: bool) {
+pub(crate) fn halves(
+    c: &mut Canvas,
+    ui: &Ui,
+    m: &AppModel,
+    tracks: &[Track],
+    page: &Page,
+    interactive: bool,
+) {
     let accent = ui.accent();
     let focus = list(c, ui, m, page, interactive, |c, row, y, focused| {
         setting(c, row, y, focused, accent);
     });
     if let Some(row) = page.rows.get(focus) {
-        explained(c, ui, m, row, page.status.as_deref().unwrap_or_default());
+        panel(c, ui, &details(ui, m, tracks, page, row));
     }
 }
 
@@ -144,59 +151,102 @@ fn setting(c: &mut Canvas, row: &Item, y: f32, focused: bool, accent: u32) {
     }
 }
 
-/// The panel beside a setting: its name, how it is set, and what it does.
-fn explained(c: &mut Canvas, ui: &Ui, m: &AppModel, row: &Item, status: &str) {
-    let [x, y, w, h] = PANEL;
-    components::card(c, x, y, w, h);
-    let (left, width) = (x + 14., w - 28.);
-    let mut at = y + 22.;
-    for line in text::wrap(Face::S15, &row.label, width, 2) {
-        c.text_mid(left, at, width, &line, Face::S15, color::TEXT);
-        at += 20.;
-    }
-    let level = level(ui, m, &row.key);
-    let adjusting = level.is_some_and(|(_, adjusting)| adjusting);
-    let ink = if adjusting { ui.accent() } else { color::TEXT };
-    let value = match row.kind {
+/// What the panel says about the row in focus.
+#[derive(Default)]
+pub(crate) struct Details {
+    pub title: String,
+    /// How the setting stands, in large letters.
+    pub value: String,
+    /// Where its slider stands (0 to 1), and whether the wheel moves it now.
+    pub level: Option<(f32, bool)>,
+    /// The skin whose picture is shown.
+    pub picture: Option<String>,
+    /// What stands inside, and how it is set.
+    pub facts: Vec<(String, String)>,
+    /// What it does: the first that fits is shown.
+    pub words: Vec<String>,
+    /// In small letters at the bottom.
+    pub foot: String,
+}
+
+/// How a row is set, in a word.
+fn standing(row: &Item) -> &str {
+    match row.kind {
         RowKind::Toggle(true) => "On",
         RowKind::Toggle(false) => "Off",
         RowKind::Check(true) => "In use",
-        // What a reset does stands under its name; it is no value.
-        _ if row.key.starts_with("confirm:") => "",
-        _ => row.secondary.as_str(),
+        _ => &row.secondary,
+    }
+}
+
+fn facts_of(rows: &[Item]) -> Vec<(String, String)> {
+    rows.iter()
+        .map(|row| (row.label.clone(), standing(row).to_owned()))
+        .collect()
+}
+
+pub(crate) fn details(ui: &Ui, m: &AppModel, tracks: &[Track], page: &Page, row: &Item) -> Details {
+    let status = page.status.as_deref().unwrap_or_default();
+    if m.screen == Screen::Settings {
+        place_details(ui, m, tracks, row, status)
+    } else {
+        setting_details(ui, m, row, status)
+    }
+}
+
+/// A place of the first page: what stands inside.
+fn place_details(ui: &Ui, m: &AppModel, tracks: &[Track], place: &Item, hint: &str) -> Details {
+    let mut out = Details {
+        title: place.label.clone(),
+        foot: hint.to_owned(),
+        ..Default::default()
     };
+    if place.key == "theme" {
+        out.picture = Some(m.settings.theme.clone());
+        let own = (ui.themes.len() + 2).to_string();
+        out.facts = vec![
+            ("In use".to_owned(), place.secondary.clone()),
+            ("On this player".to_owned(), own),
+        ];
+        if !ui.store.skins.is_empty() {
+            let more = ui.store.skins.len().to_string();
+            out.facts.push(("In the store".to_owned(), more));
+        }
+        return out;
+    }
+    let inside = pages::place(ui, m, tracks, &place.key);
+    out.facts = facts_of(&inside.rows);
+    if let (true, Some(words)) = (out.facts.is_empty(), inside.hero) {
+        out.facts.push((words.title, String::new()));
+    }
+    out
+}
+
+/// A setting: how it stands and what it does.
+fn setting_details(ui: &Ui, m: &AppModel, row: &Item, status: &str) -> Details {
+    let mut out = Details {
+        title: row.label.clone(),
+        ..Default::default()
+    };
+    let short = settings_help::hint(&row.key);
     let inside = pages::inside(ui, m, &row.key);
     if !inside.is_empty() {
-        let hint = settings_help::hint(&row.key).unwrap_or_default();
-        facts(c, &inside, hint, at);
-        return;
+        out.facts = facts_of(&inside);
+        out.foot = short.unwrap_or_default().to_owned();
+        return out;
     }
-    if !value.is_empty() {
-        at += 6.;
-        for line in text::wrap(Face::S20, value, width, 2) {
-            c.text_mid(left, at + 2., width, &line, Face::S20, ink);
-            at += 26.;
-        }
+    // What a reset does stands under its name; it is no value.
+    if !row.key.starts_with("confirm:") {
+        out.value = standing(row).to_owned();
     }
-    if let Some((fraction, _)) = level {
-        let bar = if adjusting { ui.accent() } else { color::TEXT };
-        components::slider(c, left + 6., at + 8., width - 12., fraction, bar, true);
-        at += 24.;
-    }
-    at += 8.;
+    out.level = level(ui, m, &row.key);
     // How it came, while it is set otherwise.
-    let mut bottom = y + h - 12.;
     if settings_help::restore(m, &row.key).is_some() {
         if let Some(default) = settings_help::default_label(&row.key) {
-            let words = format!("Default: {default}. Hold Select for options.");
-            let lines = text::wrap(Face::R11, &words, width, 3);
-            bottom -= lines.len() as f32 * 15.;
-            small(c, &lines, Face::R11, (left, bottom + 7., 15.), color::DIM);
-            bottom -= 10.;
+            out.foot = format!("Default: {default}. Hold Select for options.");
         }
     }
     // The longer text where all of it fits; a page's own line comes before both.
-    let short = settings_help::hint(&row.key);
     let own = Some(status).filter(|s| !s.is_empty() && Some(*s) != short);
     // A choice says what it means, or else what its setting does.
     let setting = match m.screen {
@@ -206,12 +256,62 @@ fn explained(c: &mut Canvas, ui: &Ui, m: &AppModel, row: &Item, status: &str) {
         Screen::ScreenTimeout => "screen_timeout",
         _ => row.key.as_str(),
     };
-    let long = settings_help::longer(setting);
+    out.words = match own {
+        Some(own) => vec![own.to_owned()],
+        None => settings_help::longer(setting)
+            .into_iter()
+            .chain([short.unwrap_or(status)])
+            .map(str::to_owned)
+            .collect(),
+    };
+    out
+}
+
+/// The panel beside the rows.
+fn panel(c: &mut Canvas, ui: &Ui, d: &Details) {
+    let [x, y, w, h] = PANEL;
+    components::card(c, x, y, w, h);
+    let (left, width) = (x + 14., w - 28.);
+    let mut at = y + 22.;
+    for line in text::wrap(Face::S15, &d.title, width, 2) {
+        c.text_mid(left, at, width, &line, Face::S15, color::TEXT);
+        at += 20.;
+    }
+    if let Some(skin) = &d.picture {
+        skin_picture(c, ui, skin, [left, at, width, width * 0.75]);
+        at += width * 0.75 + 8.;
+    }
+    if d.words.is_empty() {
+        facts(c, &d.facts, &d.foot, at);
+        return;
+    }
+    let adjusting = d.level.is_some_and(|(_, adjusting)| adjusting);
+    let ink = if adjusting { ui.accent() } else { color::TEXT };
+    if !d.value.is_empty() {
+        at += 6.;
+        for line in text::wrap(Face::S20, &d.value, width, 2) {
+            c.text_mid(left, at + 2., width, &line, Face::S20, ink);
+            at += 26.;
+        }
+    }
+    if let Some((fraction, _)) = d.level {
+        components::slider(c, left + 6., at + 8., width - 12., fraction, ink, true);
+        at += 24.;
+    }
+    at += 8.;
+    let mut bottom = y + h - 12.;
+    if !d.foot.is_empty() {
+        let lines = text::wrap(Face::R11, &d.foot, width, 3);
+        bottom -= lines.len() as f32 * 15.;
+        small(c, &lines, Face::R11, (left, bottom + 7., 15.), color::DIM);
+        bottom -= 10.;
+    }
     let room = ((bottom - at) / 18.).max(1.) as usize;
-    let fits = |words: &&str| text::wrap(Face::R13, words, width, room + 1).len() <= room;
-    let words = own.or(long.filter(fits)).or(short).unwrap_or(status);
-    let lines = text::wrap(Face::R13, words, width, room);
-    small(c, &lines, Face::R13, (left, at + 9., 18.), color::MUTED);
+    let fits = |words: &&String| text::wrap(Face::R13, words, width, room + 1).len() <= room;
+    if let Some(words) = d.words.iter().find(fits).or(d.words.last()) {
+        let lines = text::wrap(Face::R13, words, width, room);
+        small(c, &lines, Face::R13, (left, at + 9., 18.), color::MUTED);
+    }
 }
 
 /// Lines of text from the middle of the first one down.
@@ -230,12 +330,9 @@ fn level(ui: &Ui, m: &AppModel, key: &str) -> Option<(f32, bool)> {
     crate::fast_scrolling::level(ui, m, key)
 }
 
-fn place(c: &mut Canvas, row: &Item, y: f32, focused: bool) {
-    let mid = y + ROW / 2.;
-    if focused {
-        components::focus_row(c, 10., y + 1., LIST_END - 10., ROW - 2.);
-    }
-    let (tint, icon) = match row.key.as_str() {
+/// A place's colour and icon.
+pub(crate) fn place_icon(key: &str) -> (u32, Icon) {
+    match key {
         "bluetooth" => (0x3E82FFFF, Icon::Bluetooth),
         "wifi" => (0x3CBE78FF, Icon::Wifi),
         "audio" => (0xFF6E5AFF, Icon::Speaker),
@@ -245,43 +342,23 @@ fn place(c: &mut Canvas, row: &Item, y: f32, focused: bool) {
         "display" => (0xFFBE3CFF, Icon::Sun),
         "customize" => (0x2EB8C8FF, Icon::Sliders),
         _ => (0x828CA0FF, Icon::Info),
-    };
+    }
+}
+
+fn place(c: &mut Canvas, row: &Item, y: f32, focused: bool) {
+    let mid = y + ROW / 2.;
+    if focused {
+        components::focus_row(c, 10., y + 1., LIST_END - 10., ROW - 2.);
+    }
+    let (tint, icon) = place_icon(&row.key);
     c.rrect(22., mid - 14., 28., 28., 8., tint);
     c.icon(icon, 36., mid, 17., color::TEXT);
     let face = if focused { Face::S17 } else { Face::R17 };
     c.text_mid(64., mid, LIST_END - 68., &row.label, face, color::TEXT);
 }
 
-fn panel(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], place: &Item, hint: &str) {
-    let [x, y, w, h] = PANEL;
-    components::card(c, x, y, w, h);
-    let (left, width) = (x + 14., w - 28.);
-    c.text_mid(left, y + 22., width, &place.label, Face::S15, color::TEXT);
-    let mut at = y + 42.;
-    let mut rows = vec![];
-    if place.key == "theme" {
-        let picture = [left, at, width, width * 0.75];
-        skin_picture(c, ui, &m.settings.theme, picture);
-        at += width * 0.75 + 8.;
-        rows.push(Item::new("In use", "").with_secondary(&place.secondary));
-        let own = (ui.themes.len() + 2).to_string();
-        rows.push(Item::new("On this player", "").with_secondary(own));
-        if !ui.store.skins.is_empty() {
-            let more = ui.store.skins.len().to_string();
-            rows.push(Item::new("In the store", "").with_secondary(more));
-        }
-    } else {
-        let inside = pages::place(ui, m, tracks, &place.key);
-        rows.extend(inside.rows);
-        if let (true, Some(words)) = (rows.is_empty(), inside.hero) {
-            rows.push(Item::new(words.title, ""));
-        }
-    }
-    facts(c, &rows, hint, at);
-}
-
 /// The panel from `at` down: rows and how they are set, and at the bottom what the place is for.
-fn facts(c: &mut Canvas, rows: &[Item], hint: &str, mut at: f32) {
+fn facts(c: &mut Canvas, rows: &[(String, String)], hint: &str, mut at: f32) {
     let [x, y, w, h] = PANEL;
     let (left, width) = (x + 14., w - 28.);
     let lines = text::wrap(Face::R11, hint, width, 4);
@@ -295,15 +372,9 @@ fn facts(c: &mut Canvas, rows: &[Item], hint: &str, mut at: f32) {
 }
 
 /// A row of the place and how it is set.
-fn fact(c: &mut Canvas, row: &Item, x: f32, mid: f32, width: f32) {
-    let value = match row.kind {
-        RowKind::Toggle(true) => "On",
-        RowKind::Toggle(false) => "Off",
-        RowKind::Check(true) => "In use",
-        _ => row.secondary.as_str(),
-    };
-    let label = text::width(Face::R13, &row.label).min(width);
-    c.text_mid(x, mid, width, &row.label, Face::R13, color::MUTED);
+fn fact(c: &mut Canvas, (name, value): &(String, String), x: f32, mid: f32, width: f32) {
+    let label = text::width(Face::R13, name).min(width);
+    c.text_mid(x, mid, width, name, Face::R13, color::MUTED);
     // Whole or not at all: the page itself has the room for a long one.
     let room = width - label - 8.;
     let faces = [Face::S13, Face::R11];

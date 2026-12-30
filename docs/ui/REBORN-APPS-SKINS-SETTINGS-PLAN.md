@@ -80,7 +80,8 @@ with it:
 Rows of 44 px on the left, seven in view, the last two by scrolling. On the right the place in focus, with its rows and
 values. It is for reading only: Select goes in, as always. Home already has this shape, so it is nothing new to learn.
 
-Skins draw Settings with their own list, as now: they get the new places and values, without the panel.
+Every skin has the same two halves, made from its `list` layout (`skin/halves.rs`; decided 2026-12-30, before that skins
+showed Settings as a plain list without the panel).
 
 ### The new tree
 
