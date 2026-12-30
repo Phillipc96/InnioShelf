@@ -39,7 +39,8 @@ hints into the issue and the pull request, and none refuses an app), and `y2app 
 2. **[`app.yml`](../.github/workflows/app.yml)** fetches the source, builds it and runs it in the simulator, then opens a pull
    request with the source in `community-apps/<id>/` and the pictures, or answers in the issue what to fix. After a fix the
    maker edits the issue or writes `/check`.
-3. **The maintainer** reads the code. The pull request lists the permissions, marks new ones, and has the list of what to
+3. **The maintainer** reads every line, so a short app with one job per file is through sooner. Questions come in the issue or the pull request.
+   An app that doesn't fit is declined with the reason; you can still share it yourself with `y2app pack`. The pull request lists the permissions, marks new ones, and has the list of what to
    check. Merging accepts the app; closing declines it. Merging alone puts nothing in the store.
 4. **`python3 tools/apps/apps.py publish`** on the maintainer's computer builds every new or changed app from
    `community-apps/`, signs it, and puts it into `site/apps/store/`. With the push of `main` it is on the players.
