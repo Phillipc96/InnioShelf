@@ -329,8 +329,7 @@ stretched fill would squeeze it into the filled part.
 
 **The volume where it belongs.** The `volume` layout knows the screen under it (`screen_now_playing` and the other
 `screen_` names) and whether the wheel or the buttons changed the volume (`volume_wheel`, `volume_buttons`).
-Classic shows it in the progress bar's place on Now Playing, as an iPod does; Green Display leaves
-it out on Now Playing, which shows the volume already; Console turns it upright for the buttons.
+Classic shows it in the progress bar's place on Now Playing, as an iPod does; Console turns it upright for the buttons.
 
 **Your own icons.** `"icons"` swaps Reborn's icons for your pictures in `icon` and `indicators` elements: Pixel
 Quest and Bunny Bow draw Bluetooth, Wi-Fi, the computer and charging in pixels. A picture named `no_cover` stands in
@@ -626,8 +625,8 @@ Anderson's y2k), Mono, Tangerine, Terminal, Green Display, Paper, Big Type, Cass
 Lowercase, Bunny Bow, Pixel Quest, Gilded Grove and Luna XP (contributed by
 eNKay). Mono and Classic follow the click-wheel players from 2004 to 2009, one look each, and show
 song lengths on album pages (`{row_duration}`) and the seek screen (`scrub`). Each is a complete example to read and copy. Classic's pictures are
-made by `tools/assets/build_classic_skin.py` and most others by `tools/assets/build_skins.py`; Luna XP is written by
-hand.
+made by `tools/assets/build_classic_skin.py`, Neon Night, Lowercase, Tangerine and Green Display by
+`tools/assets/store_skins/`, and most others by `tools/assets/build_skins.py`; Luna XP is written by hand.
 
 Ten more are only in the store ([`store-skins/`](https://github.com/SchulzCode/Y2Reborn/tree/main/store-skins)):
 Platter, Departures, Comic, Full Bleed, Night Garden, Tuner, Grotesk, Orbit, Blueprint and Gazette. Each has a layout
@@ -639,13 +638,13 @@ Where to see the newer parts of the engine:
 | --- | --- |
 | Sprite sheets (`frames`, `fps`) | Cassette (turning reels), Terminal (cursor), Pixel Quest (text-box arrow), Bunny Bow (sparkles), Gilded Grove (fireflies) |
 | `fill_mode` | Terminal (`tile`), Neon Night (`reveal`) |
-| `screen_` conditions in `volume` | Classic, Mono, Green Display |
+| `screen_` conditions in `volume` | Classic, Mono |
 | `icons` | Pixel Quest, Bunny Bow |
 | `angle`, `volume_wheel`, `no_cover` | the example skins Ember and Console |
-| `spin`; meters (`level`) | Platter, Orbit; Tuner |
-| `fill_mode: reveal` with a drawn bar | Night Garden (a vine that blooms), Orbit (a flight path), Blueprint |
+| `spin`; meters (`level`) | Platter, Orbit; Tuner, Green Display |
+| `fill_mode: reveal` with a drawn bar | Night Garden (a vine that blooms), Orbit (a flight path), Neon Night (a skyline), Lowercase (a word) |
 | Tilted words and covers (`angle`) | Comic, Blueprint, Grotesk |
-| A Cover Flow of your own (a `list` with `rows` 1) | all ten |
+| A Cover Flow of your own (a `list` with `rows` 1) | all ten, Neon Night, Lowercase, Tangerine and Green Display |
 | `spin`, meters (`level`), `output_` and `usb` conditions, Play All rows | the example skins Ember and Console |
 | `scroll`, `pan`, `source` `focused`, `{row_duration}`, the `scrub` and `storage_usage` screens | Poster; Classic and Mono |
 

@@ -16,7 +16,6 @@ from fontTools.varLib import instancer
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / "store-skins"
 SCALE = 4  # pictures are drawn four times as large and scaled down
 CHARACTERS = ("U+0020-007E,U+00A0-017F,U+0370-03FF,U+0400-045F,U+0490-0491,U+2009,U+2013,U+2014,U+2018,U+2019,"
               "U+201C,U+201D,U+2022,U+2026,U+20AC,U+2122,U+2190,U+2192,U+25B6,U+FFFD")
@@ -264,13 +263,18 @@ class Skin:
     parts: dict = field(default_factory=dict)
     screens: dict = field(default_factory=dict)
     cover_shape: str = "square"
-    credits: str = ""
+    version: str = "1.0"
+    shipped: bool = False           # part of every Reborn, not only in the store
+
+    @property
+    def folder(self) -> Path:
+        return ROOT / ("skins" if self.shipped else "store-skins") / self.id
 
     def rows(self, name, look: Row):
         self.parts[name], self.parts[f"{name}_focused"] = look.draw(False), look.draw(True)
 
     def write(self, fonts: Path):
-        folder = OUT / self.id
+        folder = self.folder
         kept = folder / "listing.json"
         about = json.loads(kept.read_text()) if kept.exists() else {}
         shutil.rmtree(folder, ignore_errors=True)
@@ -282,7 +286,7 @@ class Skin:
         for source in sorted(set(used.values())):
             write_font(fonts, source, folder / "fonts")
         document = {
-            "format": 1, "name": self.name, "author": "Reborn", "version": "1.0", "description": self.description,
+            "format": 1, "name": self.name, "author": "Reborn", "version": self.version, "description": self.description,
             "cover_shape": self.cover_shape, "palette": self.palette, "colors": self.colors,
             "fonts": {role: {"file": f"fonts/{spec[0]}.ttf", "size": spec[1]}
                       | ({"charset": spec[2]} if len(spec) > 2 else {}) for role, spec in self.fonts.items()},
@@ -315,6 +319,11 @@ FONTS = {
     "UnifrakturCook": ("UnifrakturCook-Bold.ttf", "unifrakturcook", None),
     "Playfair": ("PlayfairDisplay[wght].ttf", "playfairdisplay", {"wght": 850}),
     "OldStandard": ("OldStandard-Regular.ttf", "oldstandardtt", None),
+    "TiltNeon": ("TiltNeon[XROT,YROT].ttf", "tiltneon", {"XROT": 0, "YROT": 0}),
+    "JostLight": ("Jost[wght].ttf", "jost", {"wght": 300}),
+    "Doto": ("Doto[ROND,wght].ttf", "doto", {"ROND": 100, "wght": 900}),
+    "Lilita": ("LilitaOne-Regular.ttf", "lilitaone", None),
+    "Nunito": ("Nunito[wght].ttf", "nunito", {"wght": 800}),
     "OldStandardItalic": ("OldStandard-Italic.ttf", "oldstandardtt", None),
 }
 
@@ -323,7 +332,7 @@ def write_font(fonts: Path, name: str, target: Path):
     """The characters a skin carries, under a neutral name: changed copies of fonts whose names are reserved
     may not keep them (OFL 1.1, 3)."""
     file, family, axes = FONTS[name]
-    font = TTFont(fonts / family / file)
+    font = TTFont(fonts / family / file, recalcTimestamp=False)  # the same input, the same file
     if axes:
         font = instancer.instantiateVariableFont(font, axes)
     for record in list(font["name"].names):

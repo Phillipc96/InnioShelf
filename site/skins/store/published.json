@@ -1,5 +1,5 @@
 {
- "serial": 1798644075,
+ "serial": 1798645217,
  "skins": {
   "big-type": {
    "revision": 1,
@@ -381,56 +381,56 @@
    ]
   },
   "neon": {
-   "revision": 1,
-   "source": "3a5072455b85b9bb33cfb203694143a76bbfce59e862adc728263b45015941b0",
+   "revision": 2,
+   "source": "2af99003677f5c483e4ea19b494c062832c5195f3ec4070370326cea6481673a",
    "recipe": 1,
    "added": "2026-12-28",
-   "updated": "2026-12-28",
-   "package": "neon/1-skin-c88df372.tar.gz",
-   "sha256": "c88df372c990ee699ef5080b36d228e0da3919b39e6dedffac0f8757919af50c",
-   "size": 132272,
-   "unpacked": 279456,
-   "zip": "neon/1-skin-991862e2.zip",
+   "updated": "2026-12-30",
+   "package": "neon/2-skin-596e4417.tar.gz",
+   "sha256": "596e441787ced305e3715662c4b289c54df31b21a91c2da8f8404df08dbc4fdc",
+   "size": 176515,
+   "unpacked": 263539,
+   "zip": "neon/2-skin-276940e6.zip",
    "pictures": [
     {
-     "path": "neon/1-now-playing-00a7f46a.webp",
-     "sha256": "00a7f46a138d5da2b30592a5cd8250f9f418dab2007594bf36e98267b4464ff8",
+     "path": "neon/2-now-playing-c95b66b8.webp",
+     "sha256": "c95b66b8f6175f9fe41f217ee8adc0250fed3851b15a5501053140909b2ad721",
      "label": "Now Playing"
     },
     {
-     "path": "neon/1-home-6ac0ec90.webp",
-     "sha256": "6ac0ec90cd60eadb870a61b57c8d68acc0cccea16d2829e1ae6a284c06421648",
+     "path": "neon/2-home-597f3100.webp",
+     "sha256": "597f31001825fad40b684e40093b9e1c53f8c49c35886411654ca8d78bca1a8a",
      "label": "Home"
     },
     {
-     "path": "neon/1-songs-ffa35b55.webp",
-     "sha256": "ffa35b550a7cab0d3181a3a55744e34813fc279f3fc9cc346d95d0db90803147",
+     "path": "neon/2-songs-86ee8666.webp",
+     "sha256": "86ee866619fdd3585c6012f3c232c0e1f836d09e746dc19209d0af724c5730d8",
      "label": "Songs"
     },
     {
-     "path": "neon/1-cover-flow-5b07d3a0.webp",
-     "sha256": "5b07d3a0779b997bb3e893e7493bf9f5512a2604c50e65609fc7c2d8e1793761",
+     "path": "neon/2-cover-flow-2e492d9d.webp",
+     "sha256": "2e492d9d35cb2d5a309092a1c286cd19f00d84a99eb99778ce65eecb0c106733",
      "label": "Cover Flow"
     },
     {
-     "path": "neon/1-settings-807630e2.webp",
-     "sha256": "807630e251e4151dd370e8a59c37202d5fb9e2c3c790d62d3c7a114753772997",
+     "path": "neon/2-settings-7289c91a.webp",
+     "sha256": "7289c91a82040a75da37378b3dfae6a3555599ad09c8f42238512d2af73e9a8d",
      "label": "Settings"
     }
    ],
    "warnings": [],
    "name": "Neon Night",
    "author": "Reborn",
-   "description": "Synthwave purple with pink and cyan glow.",
-   "version": "1.0",
+   "description": "Neon signs on a brick wall after dark, and a skyline that lights up with the song.",
+   "version": "2.0",
    "license": "MIT, fonts OFL-1.1",
-   "needs": "",
+   "needs": "1.0.0-beta.9.3.65",
    "tags": [
     "dark"
    ],
    "swatch": [
-    "#12081F",
-    "#FF3EA5"
+    "#0D0918",
+    "#FF4FB0"
    ]
   },
   "paper": {
@@ -597,165 +597,165 @@
    ]
   },
   "walkman": {
-   "revision": 1,
-   "source": "4fe8d36cc3c4528f81c467ed29cd703228d616ed1fb85246b970cfee46a22471",
+   "revision": 2,
+   "source": "c119b739c46836b0c528d6a847cdbadd09958dd0aa5298ebf0369c9c9ebe8b73",
    "recipe": 1,
    "added": "2026-12-28",
-   "updated": "2026-12-28",
-   "package": "walkman/1-skin-96bb111b.tar.gz",
-   "sha256": "96bb111ba5173958e066e02d4b288adfaadf5127a1b678d61d90714bf6946ee9",
-   "size": 89064,
-   "unpacked": 209325,
-   "zip": "walkman/1-skin-f1854f33.zip",
+   "updated": "2026-12-30",
+   "package": "walkman/2-skin-0708ca7f.tar.gz",
+   "sha256": "0708ca7f930710a1a067926b1f2e59cf42b56c63877851b5c8accbf0faaeacf4",
+   "size": 168959,
+   "unpacked": 247124,
+   "zip": "walkman/2-skin-a266335f.zip",
    "pictures": [
     {
-     "path": "walkman/1-now-playing-10243245.webp",
-     "sha256": "1024324540712e55d46594d9818b25959f0d195c20b9f554d41162bf806d81e1",
+     "path": "walkman/2-now-playing-2f618316.webp",
+     "sha256": "2f6183165a78b7017e5d40a62689a18cf3cbd6b354b446bc2d7582b756e16855",
      "label": "Now Playing"
     },
     {
-     "path": "walkman/1-home-c24dd0d9.webp",
-     "sha256": "c24dd0d9c7707003e7045522a9180f6bd1bc7d687c36341049a6fa56ba6f2a2d",
+     "path": "walkman/2-home-de84746b.webp",
+     "sha256": "de84746b0635c29eb406025cbdd187cc97f15b26cf09538e7da88ebf87ff582e",
      "label": "Home"
     },
     {
-     "path": "walkman/1-songs-15763217.webp",
-     "sha256": "15763217af43f06d5e9c99c767a0b557e9ca1ee1614c7e0e71d70e35d1f463b7",
+     "path": "walkman/2-songs-221cecd2.webp",
+     "sha256": "221cecd2bf9e623699ff3edfbb806b0d1b8764f8a6710c31c014b4ce08421ffa",
      "label": "Songs"
     },
     {
-     "path": "walkman/1-cover-flow-6c2cfe45.webp",
-     "sha256": "6c2cfe45580e01597c4bd3d6285af78405541b67e5debf30e54cc691c9f19fe1",
+     "path": "walkman/2-cover-flow-7d337f25.webp",
+     "sha256": "7d337f259d2f8ad9ea5c95059032fbbec5c86a1a7cae2954fa692687bc5673e0",
      "label": "Cover Flow"
     },
     {
-     "path": "walkman/1-settings-e9dc3ca4.webp",
-     "sha256": "e9dc3ca4b449b19547a6ea3554d8025ac868711b4cd7a1e8a73091b152490c93",
+     "path": "walkman/2-settings-e5ad301b.webp",
+     "sha256": "e5ad301b1a742b91f9898a5d6658ddc38c8df69304bebdecc59f0508560b7982",
      "label": "Settings"
     }
    ],
    "warnings": [],
    "name": "Tangerine",
    "author": "Reborn",
-   "description": "Black with a bold orange accent, after the portable players of the 2000s.",
-   "version": "1.0",
+   "description": "Bright peel and juicy slices: one more is ripe for every tenth of the song.",
+   "version": "2.0",
    "license": "MIT, fonts OFL-1.1",
-   "needs": "",
+   "needs": "1.0.0-beta.9.3.65",
    "tags": [
-    "retro",
-    "dark"
+    "cute",
+    "light"
    ],
    "swatch": [
-    "#0B0B0B",
-    "#FF7A1A"
+    "#FFF4DE",
+    "#B84A00"
    ]
   },
   "winamp": {
-   "revision": 1,
-   "source": "7e99b9bc950c2b38e5fdb8617f4f15585acb4f2f940e387b0091cd75cccfe35d",
+   "revision": 2,
+   "source": "cba96949d7f1d5f6715978ea949a9eb585d90d74aae07a03f246cb46503c884e",
    "recipe": 1,
    "added": "2026-12-28",
-   "updated": "2026-12-28",
-   "package": "winamp/1-skin-dabae9a7.tar.gz",
-   "sha256": "dabae9a7e47df1d693301144fe2fc20b049a95d2d5f644e3a4d24c1d1d45d678",
-   "size": 105879,
-   "unpacked": 227856,
-   "zip": "winamp/1-skin-3c272ea9.zip",
+   "updated": "2026-12-30",
+   "package": "winamp/2-skin-ab0c12f5.tar.gz",
+   "sha256": "ab0c12f5a1cfbc8227585864638cc6e3fbe4521dba59770741e8b0e27a12d508",
+   "size": 27516,
+   "unpacked": 239876,
+   "zip": "winamp/2-skin-f96d3da3.zip",
    "pictures": [
     {
-     "path": "winamp/1-now-playing-e58131d1.webp",
-     "sha256": "e58131d13a23d83e39a486ddc81093f3ac3bcb87cafb91e055bcf8d313a5a0a4",
+     "path": "winamp/2-now-playing-46779f1f.webp",
+     "sha256": "46779f1f503bc5855ff3d797800c810e7c1e378a5c8b30a81ff2ae63a2481960",
      "label": "Now Playing"
     },
     {
-     "path": "winamp/1-home-5d9934ec.webp",
-     "sha256": "5d9934ecc9ae69366f5efaf432fef936b8574aecd18b861962824748f9a46e19",
+     "path": "winamp/2-home-fb3423f6.webp",
+     "sha256": "fb3423f613f643ba6e049dd6d3eae4e72da8f29241c749afbd2cff664063489c",
      "label": "Home"
     },
     {
-     "path": "winamp/1-songs-e08346eb.webp",
-     "sha256": "e08346ebc979883e992ace7e86446d9a525534e9282ae9cfc7b20b4c691abafb",
+     "path": "winamp/2-songs-20438c61.webp",
+     "sha256": "20438c61e73e3e29007d14cfdd29b3d619eb46df56d868a392b91a070cb2d845",
      "label": "Songs"
     },
     {
-     "path": "winamp/1-cover-flow-e1463c01.webp",
-     "sha256": "e1463c017d5701214620c04fbc4c6b74c08db34f6269d9cac57acfaf18ce438f",
+     "path": "winamp/2-cover-flow-d6f4b18d.webp",
+     "sha256": "d6f4b18d597fb75fb647e257744e5ec45d54b64de6ff5cba26d2261f0348933b",
      "label": "Cover Flow"
     },
     {
-     "path": "winamp/1-settings-bc712e5b.webp",
-     "sha256": "bc712e5b5ac2c409dc3856fbdaab146d0331840e10e54ad382479971e4d3f5ac",
+     "path": "winamp/2-settings-1713c08c.webp",
+     "sha256": "1713c08cb4c0a7c5abd9126f09b86ab9b02d64cf62d355aacd97d04a0b372c8c",
      "label": "Settings"
     }
    ],
    "warnings": [],
    "name": "Green Display",
    "author": "Reborn",
-   "description": "A dark beveled player with a green digital display and a playlist.",
-   "version": "1.0",
+   "description": "The fluorescent display of a hi-fi: dots, segments and level meters behind dark glass.",
+   "version": "2.0",
    "license": "MIT, fonts OFL-1.1",
-   "needs": "",
+   "needs": "1.0.0-beta.9.3.65",
    "tags": [
     "retro",
     "dark"
    ],
    "swatch": [
-    "#2B2B3A",
-    "#00E000"
+    "#03100D",
+    "#62FFC6"
    ]
   },
   "zune": {
-   "revision": 1,
-   "source": "ba1ab33c76797aadb043f2e8f26ef0190aaaac093d600ec873a89c51fff0f7b6",
+   "revision": 2,
+   "source": "f8cbf90baf7d96960edc0d00eb4860c27bc1db38bb488e89f75316b00de2aa24",
    "recipe": 1,
    "added": "2026-12-28",
-   "updated": "2026-12-28",
-   "package": "zune/1-skin-fb2729b4.tar.gz",
-   "sha256": "fb2729b4b4400243c4f03d73c9f80adcf6938d2bbe0cb54ac557e6ff8e953fc1",
-   "size": 60702,
-   "unpacked": 144905,
-   "zip": "zune/1-skin-89e5e83b.zip",
+   "updated": "2026-12-30",
+   "package": "zune/2-skin-fd5ec238.tar.gz",
+   "sha256": "fd5ec238567cf171dd0d286f866bca5c971497e7a9a3010ef2d9a7f53eab793d",
+   "size": 73505,
+   "unpacked": 154031,
+   "zip": "zune/2-skin-2c114b0f.zip",
    "pictures": [
     {
-     "path": "zune/1-now-playing-9509c20f.webp",
-     "sha256": "9509c20f56bd07e2d02996b4d3e468ec0090ba6b0e2f49f3b0eb7eaab0a2cd45",
+     "path": "zune/2-now-playing-c75617ce.webp",
+     "sha256": "c75617cec3fe8e4fb28e70fe7dd408d82e58352641105b292ce16e7466fe916a",
      "label": "Now Playing"
     },
     {
-     "path": "zune/1-home-bf31765d.webp",
-     "sha256": "bf31765df9ae8262d118760cecdf1c53db0c14d22c9b2a707f7b8dcdcf022495",
+     "path": "zune/2-home-d5d0d335.webp",
+     "sha256": "d5d0d3357e583626f1dc508bc7281e3b5c6f9aafb3386b81117de2524f66b0a0",
      "label": "Home"
     },
     {
-     "path": "zune/1-songs-92d23e15.webp",
-     "sha256": "92d23e15f405be672bc263476fe7f8c01f2598a8cca9791b757af9c2ed7ec94c",
+     "path": "zune/2-songs-8c6754b0.webp",
+     "sha256": "8c6754b06c7bca5162e73fc7463d67617ea2fd117f93001833fe0ca53f511968",
      "label": "Songs"
     },
     {
-     "path": "zune/1-cover-flow-7e14de85.webp",
-     "sha256": "7e14de85bf2bb10b6a3b484fb4af565aa47048c54606461975305b2dc20d2716",
+     "path": "zune/2-cover-flow-45bcab8c.webp",
+     "sha256": "45bcab8c6c7ab126d6bba2c461d06d2e12166e0b808399c28cc4f116771170a2",
      "label": "Cover Flow"
     },
     {
-     "path": "zune/1-settings-2cc26408.webp",
-     "sha256": "2cc2640845462a45010fdd5e96457d1ab0bf42afb65d4b0529b8d85325ac4ae4",
+     "path": "zune/2-settings-fef2afd5.webp",
+     "sha256": "fef2afd55a125825af5cf0897658052b6b151a8e6f515b763705480f58253b50",
      "label": "Settings"
     }
    ],
    "warnings": [],
    "name": "Lowercase",
    "author": "Reborn",
-   "description": "Huge lowercase headings, plain lists and a magenta accent.",
-   "version": "1.0",
+   "description": "It talks in quiet sentences, and one enormous word fills up as the song goes by.",
+   "version": "2.0",
    "license": "MIT, fonts OFL-1.1",
-   "needs": "",
+   "needs": "1.0.0-beta.9.3.65",
    "tags": [
     "simple",
     "dark"
    ],
    "swatch": [
     "#000000",
-    "#EC008C"
+    "#FF2D9B"
    ]
   },
   "adwaita-blue": {

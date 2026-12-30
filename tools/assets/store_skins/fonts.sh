@@ -6,7 +6,7 @@ cd "$1"
 while read -r family file; do
   mkdir -p "$family"
   for name in "$file" OFL.txt; do
-    curl -sSfg -o "$family/$name" "https://raw.githubusercontent.com/google/fonts/$commit/ofl/$family/$(printf %s "$name" | sed 's/\[/%5B/;s/]/%5D/')"
+    curl -sSfg -o "$family/$name" "https://raw.githubusercontent.com/google/fonts/$commit/ofl/$family/$(printf %s "$name" | sed 's/\[/%5B/;s/]/%5D/;s/,/%2C/')"
   done
 done <<'LIST'
 righteous Righteous-Regular.ttf
@@ -27,4 +27,8 @@ unifrakturcook UnifrakturCook-Bold.ttf
 playfairdisplay PlayfairDisplay[wght].ttf
 oldstandardtt OldStandard-Regular.ttf
 oldstandardtt OldStandard-Italic.ttf
+tiltneon TiltNeon[XROT,YROT].ttf
+doto Doto[ROND,wght].ttf
+lilitaone LilitaOne-Regular.ttf
+nunito Nunito[wght].ttf
 LIST

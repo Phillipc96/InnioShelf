@@ -1,4 +1,4 @@
-"""Reborn's own store skins (store-skins/) are complete, and none is another one in new colours."""
+"""Reborn's own store skins (store-skins/, and the shipped ones reworked) are complete, and none is another one in new colours."""
 import json
 import sys
 import unittest
@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import store  # noqa: E402
 
 OWN = store.ROOT / "store-skins"
+REWORKED = ("neon", "walkman", "winamp", "zune")
 SCREENS = {"now_playing", "home", "list", "page", "cover_flow", "sheet", "toast", "volume", "scrub", "keyboard"}
 COMPARED = ("now_playing", "home", "list", "cover_flow")
 ALIKE = 0.3     # recolours measure 1.0, the old shared layouts 0.5 to 0.8
@@ -45,7 +46,7 @@ class StoreSkins(unittest.TestCase):
     def setUpClass(cls):
         cls.skins = {skin_id: json.loads((folder / "skin.json").read_text())
                      for skin_id, folder in store.sources().items()}
-        cls.own = sorted(p.name for p in OWN.iterdir() if p.is_dir())
+        cls.own = sorted([p.name for p in OWN.iterdir() if p.is_dir()] + [*REWORKED])
 
     def test_they_describe_every_kind_of_screen(self):
         self.assertTrue(self.own)
