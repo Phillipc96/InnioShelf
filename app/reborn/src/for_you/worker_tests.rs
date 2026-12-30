@@ -140,7 +140,12 @@ fn plays_become_lists_and_mixes_and_a_cleared_history_forgets_them() {
     let cleared = view(&handle, |_| true);
     assert!(cleared.lists.is_empty());
     handle.settle(Duration::from_secs(5));
-    assert!(handle.quiesce());
+    // The last job is told as done a moment before it is counted off; sleep asks again too.
+    let rests = (0..500).any(|_| {
+        std::thread::sleep(Duration::from_millis(10));
+        handle.quiesce()
+    });
+    assert!(rests);
     assert!(root.join("state/listening.db").exists());
     let _ = fs::remove_dir_all(root);
 }
