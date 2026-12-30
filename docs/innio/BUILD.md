@@ -21,8 +21,10 @@ For a release, check out the exact release tag in Y2Reborn before building. Foll
 python3 tools/production/build.py --output out/innio --public
 # BASE must point to the unpacked matching 9.3.69 production package with its manifest and original root image.
 : "${BASE:?Set BASE to the verified compatible base package}"
-python3 tools/production/system_update.py --build out/innio --base "$BASE" --fallback-rootfs "$BASE/Y2ROOT.img" --output out/innio-update
+python3 tools/production/system_update.py --build out/innio --base "$BASE" --fallback-rootfs "$BASE/Y2ROOT.img" --output out/innio-update --public
 python3 tools/production/validate.py out/innio-update --build out/innio
+python3 tools/production/privacy.py --tree out/innio-update
+python3 tools/production/privacy.py --root-image out/innio-update/Y2ROOT.img
 ```
 
 Keep test builds off real devices until compatibility checks pass. For a preserving USB package, verify the manifest, checksums and scatter. Only BOOTIMG and ANDROID should be selected. Exclude user data. Never use a fresh-install image as a preserving update.
@@ -37,3 +39,5 @@ docker run --rm --network none -v "$PWD:/src:ro" -v "$PWD/tools/innio/sim:/sim:r
 ```
 
 The first run starts loopback HTTPS fixtures with generated credentials and tests incorrect catalog sizes and interrupted downloads. The second creates a temporary source copy, substitutes a simulated card and write permission service, holds a transfer window for 64 seconds and exercises migration, card swaps and deletion. It cannot establish physical card compatibility.
+
+Run `python3 tools/innio/verify-source.py` from the app checkout to compare the 49 changed build files against the development v13 snapshot. This checks source correspondence, not binary reproducibility.
