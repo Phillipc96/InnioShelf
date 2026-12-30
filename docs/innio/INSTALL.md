@@ -4,11 +4,11 @@ The first candidate targets an **Innioasis Y2 already running the matching Y2Lin
 
 ## Before you start
 
-1. Check [release status](RELEASE.md). Wait for a firmware ZIP and its matching checksum. GitHub's “Source code” files are for developers.
+1. Check [release status](RELEASE.md). Download the preserve-data ZIP and SHA256SUMS from the [beta release](https://github.com/Phillipc96/InnioShelf/releases/tag/v1.0.0-beta.1). GitHub's “Source code” files are for developers.
 2. Charge the player, sync listening progress, back up accessible media and settings, and keep a known working compatible recovery package. A preserving update still carries risk.
 3. Verify the ZIP against the published SHA-256 using `shasum -a 256 filename.zip` on macOS or `Get-FileHash filename.zip -Algorithm SHA256` in PowerShell. Stop on a mismatch.
 
-## When a compatible update is available
+## Install the matching update
 
 In Innioasis Updater CE, use **Browse Files** to select the local preserve-data ZIP. Check the displayed filename. Cancel any request to format, erase data or reinstall stock software. Select **Install / Restore**. Switch the Y2 off and disconnect it. Continue, then connect the powered-off player only when prompted. Keep it connected until both partitions are verified and the installer reports success. Unplug, power on and follow the [user guide](InnioShelf-v13.md).
 

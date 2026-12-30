@@ -4,9 +4,9 @@ An Audiobookshelf client for the **Innioasis Y2**. Browse your server with the s
 
 ![Classic home menu with InnioShelf highlighted above Music](docs/innio/InnioShelf-Classic.png)
 
-**First beta · v1.0.0-beta.1** · [Release status](docs/innio/RELEASE.md) · [User guide](docs/innio/InnioShelf-v13.md) · [Build and test](docs/innio/BUILD.md)
+**[Download the first beta · v1.0.0-beta.1](https://github.com/Phillipc96/InnioShelf/releases/tag/v1.0.0-beta.1)** · [Release status](docs/innio/RELEASE.md) · [User guide](docs/innio/InnioShelf-v13.md) · [Build and test](docs/innio/BUILD.md)
 
-The source corresponds to development build v13 on Y2Linux 1.0 Beta 9.3.69. Firmware distribution is pending hardware checks and source packaging. GitHub's automatic source archives cannot be flashed. Use only an explicitly listed InnioShelf firmware asset from [Releases](https://github.com/Phillipc96/InnioShelf/releases) for your exact device and supported starting version.
+The source corresponds to development build v13 on Y2Linux 1.0 Beta 9.3.69. The preserve-data firmware ZIP is for Y2 players already on the matching 9.3.69 layout. Physical microSD testing remains incomplete. Back up before installing. GitHub's automatic source archives cannot be flashed. Use only an explicitly listed InnioShelf firmware asset from [Releases](https://github.com/Phillipc96/InnioShelf/releases) for your exact device and supported starting version.
 
 ## On the player
 
