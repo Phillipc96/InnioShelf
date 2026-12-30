@@ -99,6 +99,14 @@ fn plays_become_lists_and_mixes_and_a_cleared_history_forgets_them() {
     assert_eq!(repeat.songs.len(), 15);
     assert!(made.list("mix1").is_some() && made.list("new").is_some());
 
+    // A play more is counted at the next look, and the lists follow while there are few.
+    hear(&handle, &tracks[600], 0, 0);
+    handle.send(Job::Open {
+        ctx: context(),
+        quiet: false,
+    });
+    view(&handle, |v| v.plays == 46 && v.phase == Phase::Ready);
+
     // Less Like This takes a song out of the list on screen at once.
     let gone = repeat.songs[0];
     let song = tracks.iter().find(|t| t.id == gone).unwrap();

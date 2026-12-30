@@ -278,6 +278,20 @@ fn less_like_this_and_songs_always_skipped_stay_out() {
 }
 
 #[test]
+fn an_artists_mix_holds_the_artist_and_others() {
+    let facts = Facts::of(&library());
+    let (taste, links) = (Taste::default(), Links::default());
+    let seeds: Vec<i64> = (0..10).collect();
+    let mix = mixer(&facts, &taste, &links).start(&seeds, &[], 30, 1);
+    let own = mix.iter().filter(|id| **id < 10).count();
+    assert!(own >= 2 && own < mix.len() / 2, "{own} of {mix:?}");
+    // A song's own mix does not hold it: it plays first.
+    assert!(!mixer(&facts, &taste, &links)
+        .start(&[3], &[], 50, 1)
+        .contains(&3));
+}
+
+#[test]
 fn an_intro_is_in_no_list() {
     let mut tracks = library();
     for t in tracks.iter_mut().filter(|t| t.id % 10 < 5) {

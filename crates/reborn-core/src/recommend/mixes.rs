@@ -319,7 +319,10 @@ impl Mixer<'_> {
             .flat_map(|i| song(i).genres.iter().copied())
             .collect();
         let mut without: HashSet<u64> = at(without).iter().map(|i| song(i).work).collect();
-        without.extend(seeds.iter().map(|i| song(i).work));
+        // One song opens its own mix. An artist's or an album's songs belong into theirs.
+        if let [only] = seeds[..] {
+            without.insert(song(&only).work);
+        }
         let mut songs = self.mix(&artists, &genres, &without, length, salt);
         if songs.len() < length / 2 {
             // Nothing tells what goes with it (no tags, nothing heard yet): what the listener

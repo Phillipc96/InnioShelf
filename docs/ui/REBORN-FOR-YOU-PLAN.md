@@ -117,7 +117,7 @@ year. Still open: the pages, a picture to share, and where the export is saved.
 | Pages | `crates/reborn-ui/src/for_you.rs` |
 
 A play is written by a worker when the song ends, and the worker finishes before sleep. Lists are made when For You opens
-and the day, the library or the history has changed.
+on a new day or with a changed library; until there are 200 plays, after every new play too.
 
 ## What still has to be learned
 

@@ -33,6 +33,8 @@ use std::{
 const ASK_EVERY: i64 = 3 * 86_400;
 /// Rounds of questions in a row: the second asks about the artists the first one found.
 const ROUNDS: usize = 3;
+/// From this many plays on, one more changes little: lists are made once a day.
+const STEADY: u32 = 200;
 /// Playlists longer than this say little about what belongs together (Favorites are read whole).
 const PLAYLIST_MAX: usize = 500;
 /// Songs in a mix, and those Keep Playing adds at a time.
@@ -360,9 +362,14 @@ impl Worker {
             return Ok(());
         }
         self.take(ctx);
-        // The very first plays make lists within the day; after that they stay until midnight.
-        let first = self.view.lists.is_empty();
-        self.learn(h, first)?;
+        // The first plays make lists within the day; after that they stay until midnight.
+        let plays = h.plays()?;
+        let new = plays != self.view.plays;
+        self.learn(h, new && plays < STEADY)?;
+        if new && plays != self.view.plays {
+            self.view.plays = plays;
+            self.show();
+        }
         if due && !self.flags.fetching.load(Ordering::Acquire) {
             self.rounds = 0;
             self.ask_outside();
