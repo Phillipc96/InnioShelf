@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        New here? [Every step, from the first line to the store](https://schulzcode.github.io/Y2Reborn/apps/submit.html), and the [app guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md).
+        New here? [Every step, from the first line to the store](https://schulzcode.github.io/Y2Reborn/make/#app), and the [app guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md).
 
         Please go through [What makes a good app](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-STANDARD.md): apps for everybody, easy to set up, with clean code.
         Run `y2app check` first; it finds most of what would come back.

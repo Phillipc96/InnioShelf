@@ -53,7 +53,7 @@ button.button { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
 button.button.ghost { border: 1px solid var(--glass); }
 button.button:disabled { opacity: .45; cursor: default; transform: none; }
 [hidden] { display: none !important; }
-@media (max-width: 760px) { .detail-body { grid-template-columns: 1fr; } .bar nav a:not(.keep) { display: none; } }
+@media (max-width: 760px) { .detail-body { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .skin, .drop { transition: none; } .skin:hover { transform: none; } }
 
 /* Written instructions (apps/submit.html). */

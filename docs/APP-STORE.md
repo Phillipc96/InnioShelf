@@ -2,7 +2,7 @@
 
 People find apps under **Get Apps** in the app drawer (hold Back on Home) on the player and on the
 [website](https://schulzcode.github.io/Y2Reborn/apps/), and share their own with
-[Submit an app](https://schulzcode.github.io/Y2Reborn/apps/submit.html), where every step is explained. It works like the
+[Submit an app](https://schulzcode.github.io/Y2Reborn/apps/submit.html); [Make](https://schulzcode.github.io/Y2Reborn/make/#app) explains every step before that. It works like the
 [skin store](SKIN-STORE.md): everything lies in this repository and on its GitHub Pages, with no server and no secret on
 GitHub. The store opened with Beta 9.3.80; its first apps are [Pinwork](../community-apps/pinwork) and [Cartridge](../community-apps/cartridge), which plays the games people own themselves and comes without any. How to make an app: [the guide](https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md).
 
