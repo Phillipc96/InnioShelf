@@ -111,8 +111,9 @@ impl Runtime {
     }
 
     /// Put the picture of now on the panel while its light is still off: the wake brings back the
-    /// last one from before the sleep, another song's maybe (Y2Reborn #377). A frame that fails is
-    /// the main loop's to try again.
+    /// last one from before the sleep, another song's maybe (Y2Reborn #377). It stands complete, no
+    /// cover fading in, and is presented twice: the first flip only starts its way down the panel,
+    /// the second waits until all of it is there. A frame that fails is the main loop's to try again.
     fn present_before_light(&mut self) {
         let Some(graphics) = self.graphics.as_mut() else {
             return;
@@ -121,7 +122,12 @@ impl Runtime {
         let tracks = std::mem::take(&mut self.model.library.tracks);
         self.ui.normalize(&mut self.model, &tracks);
         self.ui.set_resident_thumbs(graphics.resident_thumbs());
-        let shown = graphics.render(&self.ui.draw(&self.model, &tracks, self.art));
+        let motion = std::mem::replace(&mut self.ui.ui_motion, false);
+        let picture = self.ui.draw(&self.model, &tracks, self.art);
+        self.ui.ui_motion = motion;
+        let shown = graphics
+            .render(&picture)
+            .and_then(|()| graphics.render(&picture));
         self.model.library.tracks = tracks;
         self.model.screen_off = was;
         if shown.is_ok() {
