@@ -34,6 +34,7 @@ pub mod lyrics;
 mod maskdata;
 mod motion;
 pub mod pages;
+mod place_details;
 mod play_options;
 pub mod playlist_index;
 mod playlists_ui;

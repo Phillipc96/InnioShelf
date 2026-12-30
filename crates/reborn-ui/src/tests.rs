@@ -4266,7 +4266,7 @@ fn bluetooth_pairing_shows_progress_and_a_failure_offers_try_again() {
         }
     );
     assert_eq!(ui.bluetooth_busy(), Some(("New Speaker", "pair")));
-    assert!(drawn_text(&ui.draw(&m, &m.library.tracks, false)).contains("Pairing with New Speaker"));
+    assert!(drawn_text(&ui.draw(&m, &m.library.tracks, false)).contains("Pairing…"));
     ui.observe(&m);
     assert!(ui.alert.is_none(), "still waiting");
     // The request fails.
@@ -9854,7 +9854,7 @@ fn music_scrolls_its_lists_into_view() {
     );
 }
 
-/// #74: a long settings list (Balance, 21 rows) scrolls on the screen as the Skin list does: six
+/// #74: a long settings list (Balance, 21 rows) scrolls on the screen as the countries do: seven
 /// rows down to the bottom edge, the last reached by the wheel.
 #[test]
 fn a_long_settings_list_scrolls_on_the_screen() {
@@ -9864,8 +9864,8 @@ fn a_long_settings_list_scrolls_on_the_screen() {
     let tracks = m.library.tracks.clone();
     let text = drawn_text(&ui.draw(&m, &tracks, false));
     assert!(
-        text.contains("Left +5 dB") && !text.contains("Left +4 dB"),
-        "six rows fit: {text}"
+        text.contains("Left +4 dB") && !text.contains("Left +3 dB"),
+        "seven rows fit: {text}"
     );
     let rows = ui.rows(&m, &tracks).len();
     for _ in 1..rows {

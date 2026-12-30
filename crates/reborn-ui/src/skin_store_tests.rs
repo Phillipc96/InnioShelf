@@ -223,6 +223,10 @@ fn every_page_stays_on_the_screen() {
     ] {
         m.navigation.filter = filter.into();
         for quad in ui.draw(&m, &[], false) {
+            // The gallery's pictures run off the sides; its words do not.
+            if filter == STORE && !matches!(quad.tex, Tex::Font(_)) {
+                continue;
+            }
             assert!(
                 quad.x + quad.w <= 480.5 && quad.y + quad.h <= 360.5,
                 "{filter}: {quad:?}"
@@ -254,4 +258,53 @@ fn the_gallery_opens_on_the_skin_in_use_and_keeps_its_order() {
     m.settings.theme = "hand".into();
     assert_eq!(keys(&ui, &m), order, "nothing moves under the wheel");
     assert_eq!(ui.store_picture(&m), None, "copied by hand: its colours");
+}
+
+/// Get Skins is a gallery whose order stands while a skin arrives, with the next pictures fetched.
+#[test]
+fn get_skins_keeps_its_order_and_wants_the_pictures_beside() {
+    let (mut ui, mut m) = player();
+    ui.store.skins = ["mine", "neon", "paper", "zune"]
+        .map(|id| skin(id, 2))
+        .into();
+    ui.store.own = vec![own("mine", 1), own("neon", 2)];
+    select(&mut ui, &mut m, STORE);
+    let order = keys(&ui, &m);
+    let about = |id: &str| format!("{ABOUT}{id}");
+    assert_eq!(
+        order,
+        ["mine", "paper", "zune", "neon"].map(about),
+        "updates first, owned last"
+    );
+    m.navigation.focus = 1;
+    assert_eq!(ui.store_picture(&m), Some(("paper".into(), 0)));
+    assert_eq!(ui.store_neighbours(&m), ["zune", "mine", "neon"]);
+    ui.store.files.insert("zune".into(), "zune.webp".into());
+    assert_eq!(ui.store_neighbours(&m), ["mine", "neon"]);
+    // It was downloaded: "On this player", and still where it was.
+    ui.store.own.push(own("paper", 2));
+    assert!(!ui.store_may_arrange(&m));
+    assert_eq!(keys(&ui, &m), order);
+    assert_eq!(ui.rows(&m, &[])[1].secondary, "On this player");
+    m.navigation.filter = about("paper");
+    assert!(!ui.store_may_arrange(&m), "back leads to the same skin");
+    assert!(ui.store_neighbours(&m).is_empty());
+}
+
+/// Beside the middle a store skin's picture is cut out of its thumbnail's square.
+#[test]
+fn a_picture_on_the_player_is_drawn_beside_the_middle() {
+    let (mut ui, mut m) = player();
+    select(&mut ui, &mut m, STORE);
+    m.navigation.focus = 0;
+    ui.store.files.insert("neon".into(), "neon.webp".into());
+    let key = reborn_core::logo_key("neon.webp");
+    let drawn = |ui: &Ui| {
+        let frame = ui.draw(&m, &[], false);
+        frame.into_iter().find(|q| q.tex == Tex::Thumb(key))
+    };
+    assert!(drawn(&ui).is_none());
+    assert_eq!(ui.take_wanted_icons().len(), 1);
+    ui.set_resident_thumbs(vec![key]);
+    assert_eq!(drawn(&ui).unwrap().src, [0, 512, 4096, 3072]);
 }

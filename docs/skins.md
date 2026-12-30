@@ -353,7 +353,7 @@ skin has the change too. (Only a skin without a `list` layout is asked for these
 
 `home` falls back to `list`, so a skin with a `list` layout changes the main menu too unless it also has `home`.
 Some screens are always Reborn's, in your colours: pairing a Bluetooth device, installing an update, the Quick
-Menu, starting and turning off. Cover Flow, the equalizer and the keyboard use only their own name, never `list`.
+Menu, starting and turning off. Cover Flow and the keyboard use only their own name, never `list`.
 
 ## Checklist for a complete skin
 
@@ -522,9 +522,9 @@ The screen names `screens` can use. Each falls back as described in
 | `playlists`, `playlist`, `search` | Playlists, one playlist, Search |
 | `radio`, `radio_stations`, `radio_categories`, `radio_info` | Radio, a station list, countries or genres, Station Info |
 | `cover_flow` | Albums in Cover Flow (only this name): see [step 5](#step-5-cover-flow-and-square-covers) |
-| `equalizer` | the equalizer (only this name) |
-| `settings`, `wifi`, `bluetooth`, `sound`, `balance`, `playback`, `crossfade`, `output`, `headphone_level`, `dac_filter`, `display`, `theme`, `customize`, `home_menu`, `screen_off`, `library`, `computer` | Settings and its pages. Settings itself, `sound`, `playback`, `crossfade`, `output`, `headphone_level`, `dac_filter`, `display`, `customize`, `library` and `screen_off` are [made from your `list`](#how-reborn-chooses-what-to-draw) |
-| `updates`, `time_zone`, `date_time`, `error_reports`, `maintenance`, `about`, `storage`, `battery`, `sleep`, `service`, `diagnostics`, `diagnostic`, `value`, `song_info` | System pages and the service menu |
+| `equalizer` | the equalizer, [made from your `list`](#how-reborn-chooses-what-to-draw) |
+| `settings`, `wifi`, `bluetooth`, `sound`, `balance`, `playback`, `crossfade`, `output`, `headphone_level`, `dac_filter`, `display`, `theme`, `customize`, `home_menu`, `screen_off`, `library`, `computer` | Settings and its pages. All of them but `theme` (always Reborn's) and `computer` are [made from your `list`](#how-reborn-chooses-what-to-draw) |
+| `updates`, `time_zone`, `date_time`, `error_reports`, `maintenance`, `about`, `storage`, `battery`, `sleep`, `service`, `diagnostics`, `diagnostic`, `value`, `song_info` | System pages and the service menu; `updates`, `time_zone`, `date_time`, `error_reports` and `maintenance` are made from your `list` too, except for a page that is only a message |
 | `sheet` | menus and pickers that slide up over a screen |
 | `dialog` | questions such as "Reset settings?" (else `sheet`) |
 | `toast` | short messages at the top |

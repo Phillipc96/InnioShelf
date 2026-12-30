@@ -6,6 +6,7 @@ use crate::{
     canvas::{Canvas, Icon, Moving},
     components, pages,
     pages::Page,
+    place_details::{self, Mark},
     settings_help,
     text::{self, Face},
     theme::{alpha, color, fade, HEIGHT},
@@ -64,6 +65,13 @@ fn list(
         row_h: ROW,
         first,
     });
+    // A list with a hundred countries says how far down it is.
+    if count > 2 * SHOWN {
+        let rail = [TOP + 4., HEIGHT - TOP - 16.];
+        let accent = ui.accent();
+        components::scroll_rail_at(c, LIST_END + 5., rail, first, (count, shown), accent);
+        return focus;
+    }
     // More below: the last row fades into the page instead of a scroll bar between the halves.
     let below = f32::from(u8::from(first + shown < count));
     let more = ui.ease("settings:more", None, below, crate::motion::CALM, 0.02);
@@ -75,13 +83,28 @@ fn list(
     focus
 }
 
-/// The settings pages drawn in two halves: the ones whose rows are settings or a setting's
-/// choices. Devices, networks, the equalizer, the buttons and the like have pages of their own.
+/// The settings pages drawn in two halves: the ones with rows to choose from. Whole pages are left
+/// to pictures and messages: a code to scan, a download's progress, Storage's bars, the buttons.
 pub(crate) fn in_halves(m: &AppModel, page: &Page) -> bool {
     let choices = matches!(
         m.screen,
-        Screen::Crossfade | Screen::ScreenTimeout | Screen::HeadphoneLevel | Screen::DacFilter
+        Screen::Crossfade
+            | Screen::ScreenTimeout
+            | Screen::HeadphoneLevel
+            | Screen::DacFilter
+            | Screen::Balance
+            | Screen::Equalizer
+            | Screen::Wifi
+            | Screen::Bluetooth
+            | Screen::TimeZone
+            | Screen::DateTime
+            | Screen::HomeMenu
+            | Screen::LastFm
+            | Screen::ErrorReports
+            | Screen::Update
     );
+    // Off, or an update waiting: the message has the panel.
+    let message = matches!(m.screen, Screen::Wifi | Screen::Bluetooth | Screen::Update);
     let own = match m.screen {
         Screen::Customize => crate::buttons_page::face(m).is_some(),
         Screen::SettingsLibrary => m.navigation.filter == crate::list_actions::UNREAD,
@@ -89,7 +112,7 @@ pub(crate) fn in_halves(m: &AppModel, page: &Page) -> bool {
     };
     (choices || settings_help::explained(m))
         && !own
-        && page.hero.is_none()
+        && (message || page.hero.is_none())
         && page.facts.is_empty()
         && !page.rows.is_empty()
 }
@@ -103,9 +126,8 @@ pub(crate) fn halves(
     page: &Page,
     interactive: bool,
 ) {
-    let accent = ui.accent();
     let focus = list(c, ui, m, page, interactive, |c, row, y, focused| {
-        setting(c, row, y, focused, accent);
+        setting(c, ui, m, row, y, focused);
     });
     if let Some(row) = page.rows.get(focus) {
         panel(c, ui, &details(ui, m, tracks, page, row));
@@ -113,14 +135,32 @@ pub(crate) fn halves(
 }
 
 /// A setting on the left: its name, under it how it is set, or its switch or check.
-fn setting(c: &mut Canvas, row: &Item, y: f32, focused: bool, accent: u32) {
+fn setting(c: &mut Canvas, ui: &Ui, m: &AppModel, row: &Item, y: f32, focused: bool) {
+    let accent = ui.accent();
     const X: f32 = 24.;
     let mid = y + ROW / 2.;
     if focused && row.enabled {
         components::focus_row(c, 10., y + 1., LIST_END - 10., ROW - 2.);
     }
     let right = LIST_END - 12.;
+    let mark = place_details::mark(ui, m, row);
+    match mark {
+        Some(Mark::Signal(bars)) => components::signal_bars(c, right, mid, bars),
+        Some(Mark::Busy) => {
+            c.spinner(
+                right - 10.,
+                mid,
+                8.,
+                accent,
+                color::RING_TRACK,
+                ui.spin_phase(),
+            );
+        }
+        Some(Mark::Tick) => components::check(c, right - 10., mid, accent),
+        None => {}
+    }
     let end = match row.kind {
+        _ if mark.is_some() => right - 32.,
         RowKind::Toggle(on) => {
             components::toggle(c, right, mid, on);
             right - 52.
@@ -140,7 +180,12 @@ fn setting(c: &mut Canvas, row: &Item, y: f32, focused: bool, accent: u32) {
     let room = end - X;
     if !row.secondary.is_empty() {
         c.text_mid(X, mid - 8., room, &row.label, face, tint);
-        c.text_mid(X, mid + 11., room, &row.secondary, Face::R11, color::MUTED);
+        let ink = if place_details::connected(m, row) {
+            accent
+        } else {
+            color::MUTED
+        };
+        c.text_mid(X, mid + 11., room, &row.secondary, Face::R11, ink);
     } else if text::width(face, &row.label) <= room {
         c.text_mid(X, mid, room, &row.label, face, tint);
     } else {
@@ -159,6 +204,8 @@ pub(crate) struct Details {
     pub value: String,
     /// Where its slider stands (0 to 1), and whether the wheel moves it now.
     pub level: Option<(f32, bool)>,
+    /// The equalizer's gains (dB) at its five frequencies.
+    pub curve: Option<[f32; 5]>,
     /// The skin whose picture is shown.
     pub picture: Option<String>,
     /// What stands inside, and how it is set.
@@ -190,7 +237,7 @@ pub(crate) fn details(ui: &Ui, m: &AppModel, tracks: &[Track], page: &Page, row:
     if m.screen == Screen::Settings {
         place_details(ui, m, tracks, row, status)
     } else {
-        setting_details(ui, m, row, status)
+        place_details::of(ui, m, page, row).unwrap_or_else(|| setting_details(ui, m, row, status))
     }
 }
 
@@ -246,14 +293,27 @@ fn setting_details(ui: &Ui, m: &AppModel, row: &Item, status: &str) -> Details {
             out.foot = format!("Default: {default}. Hold Select for options.");
         }
     }
-    // The longer text where all of it fits; a page's own line comes before both.
-    let own = Some(status).filter(|s| !s.is_empty() && Some(*s) != short);
+    // The longer text where all of it fits; a page's own line comes before both, or stands under
+    // them where it is about the page and not the row.
+    let mut own = Some(status).filter(|s| !s.is_empty() && Some(*s) != short);
+    let about_page = matches!(
+        m.screen,
+        Screen::Wifi
+            | Screen::Bluetooth
+            | Screen::DateTime
+            | Screen::HomeMenu
+            | Screen::ErrorReports
+    );
+    if about_page && short.is_some() {
+        out.foot = own.take().unwrap_or_default().to_owned();
+    }
     // A choice says what it means, or else what its setting does.
     let setting = match m.screen {
         Screen::Crossfade => "crossfade",
         Screen::HeadphoneLevel => "hp_level",
         Screen::DacFilter => "dac_filter",
         Screen::ScreenTimeout => "screen_timeout",
+        Screen::Balance => "balance",
         _ => row.key.as_str(),
     };
     out.words = match own {
@@ -281,10 +341,6 @@ fn panel(c: &mut Canvas, ui: &Ui, d: &Details) {
         skin_picture(c, ui, skin, [left, at, width, width * 0.75]);
         at += width * 0.75 + 8.;
     }
-    if d.words.is_empty() {
-        facts(c, &d.facts, &d.foot, at);
-        return;
-    }
     let adjusting = d.level.is_some_and(|(_, adjusting)| adjusting);
     let ink = if adjusting { ui.accent() } else { color::TEXT };
     if !d.value.is_empty() {
@@ -297,6 +353,20 @@ fn panel(c: &mut Canvas, ui: &Ui, d: &Details) {
     if let Some((fraction, _)) = d.level {
         components::slider(c, left + 6., at + 8., width - 12., fraction, ink, true);
         at += 24.;
+    }
+    if let Some(gains) = &d.curve {
+        curve(
+            c,
+            gains,
+            [left, at + 6., width, 84.],
+            [ui.accent(), color::RULE, color::TEXT],
+        );
+        at += 98.;
+    }
+    if d.words.is_empty() {
+        let gap = if d.value.is_empty() { 0. } else { 6. };
+        facts(c, &d.facts, &d.foot, at + gap);
+        return;
     }
     at += 8.;
     let mut bottom = y + h - 12.;
@@ -321,11 +391,50 @@ fn small(c: &mut Canvas, lines: &[String], face: Face, (x, mid, step): (f32, f32
     }
 }
 
+/// The equalizer's curve in a box: a line over the five frequencies, in the colours of the line, the
+/// grid and the points.
+pub(crate) fn curve(c: &mut Canvas, gains: &[f32; 5], [x, y, w, h]: [f32; 4], tints: [u32; 3]) {
+    let [line, grid, point] = tints;
+    let at = |i: usize| {
+        let across = x + 4. + i as f32 * (w - 8.) / 4.;
+        (across, y + h / 2. - gains[i] / 12. * (h / 2. - 5.))
+    };
+    for i in 0..5 {
+        c.rect(at(i).0.round(), y, 1., h, grid);
+    }
+    c.rect(x, (y + h / 2.).round(), w, 1., grid);
+    for i in 0..4 {
+        let ((x0, y0), (x1, y1)) = (at(i), at(i + 1));
+        // Short steps along the axes: the canvas has no slanted lines.
+        let steps = (x1 - x0).ceil().max(1.) as usize;
+        for s in 0..steps {
+            let part = s as f32 / steps as f32;
+            let (px, py) = (x0 + (x1 - x0) * part, y0 + (y1 - y0) * part);
+            let rise = ((y1 - y0) / steps as f32).abs();
+            c.rect(
+                px.round(),
+                (py - 1. - rise / 2.).round(),
+                2.,
+                2.5 + rise,
+                line,
+            );
+        }
+    }
+    for i in 0..5 {
+        c.disc(at(i).0, at(i).1, 3.5, point);
+    }
+}
+
 /// Where the slider of a setting with one stands (0 to 1), and whether the wheel moves it now.
 fn level(ui: &Ui, m: &AppModel, key: &str) -> Option<(f32, bool)> {
     if key == "brightness" {
         let level = f32::from(m.settings.brightness) / 100.;
         return Some((level, ui.adjusting_brightness));
+    }
+    if let Some(balance) = key.strip_prefix("balance_set:") {
+        let most = f32::from(reborn_core::MAX_BALANCE);
+        let at = balance.parse::<i8>().ok()?;
+        return Some(((f32::from(at) + most) / (2. * most), false));
     }
     crate::fast_scrolling::level(ui, m, key)
 }
@@ -361,7 +470,7 @@ fn place(c: &mut Canvas, row: &Item, y: f32, focused: bool) {
 fn facts(c: &mut Canvas, rows: &[(String, String)], hint: &str, mut at: f32) {
     let [x, y, w, h] = PANEL;
     let (left, width) = (x + 14., w - 28.);
-    let lines = text::wrap(Face::R11, hint, width, 4);
+    let lines = text::wrap(Face::R11, hint, width, 6);
     let hint_top = y + h - 10. - lines.len() as f32 * 15.;
     let room = ((hint_top - 6. - at) / PANEL_ROW).max(0.) as usize;
     for row in rows.iter().take(room) {

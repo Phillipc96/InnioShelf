@@ -2,12 +2,12 @@
 //! (the password is typed on `keyboard`).
 use crate::{
     canvas::{Canvas, Icon, Moving},
-    components::{self, signal_bars},
+    components,
     pages::{self, Page},
     screens::{screen_title, wrap_lines},
     text::{self, Face},
     theme::{alpha, color, mix, HEIGHT, WIDTH},
-    Item, RowKind, Ui, WifiStatus,
+    Item, RowKind, Ui,
 };
 use reborn_core::{platform::UpdatePhase, AppModel, Screen, Track};
 
@@ -20,19 +20,11 @@ pub fn screen(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
         _ if crate::views_places::in_halves(m, &page) => {
             crate::views_places::halves(c, ui, m, tracks, &page, interactive)
         }
-        Screen::Wifi => radio(c, ui, m, &page, focus, interactive, Radio::Wifi),
-        Screen::Bluetooth => radio(c, ui, m, &page, focus, interactive, Radio::Bluetooth),
-        Screen::Equalizer if m.navigation.filter.is_empty() => {
-            equalizer(c, ui, m, &page, focus, interactive)
-        }
-        Screen::Equalizer => group_page(c, ui, m, &page, focus, interactive, 38.),
         Screen::Theme => crate::views_store::screen(c, ui, m, &page, focus, interactive),
         Screen::Storage => {
             crate::views_storage::screen(c, ui, m, tracks, &page, focus, interactive)
         }
-        Screen::Update if m.navigation.filter == pages::SOFTWARE_UPDATE => {
-            update(c, ui, m, &page, focus, interactive)
-        }
+        Screen::Update if m.navigation.filter == pages::SOFTWARE_UPDATE => update(c, ui, m, &page),
         Screen::ErrorReports if pages::report_preparing(m).is_some() => report_progress(c, ui, m),
         Screen::LastFm if ui.lastfm.approval.is_some() => {
             sign_in_code(c, ui, &page, focus, interactive)
@@ -397,234 +389,7 @@ pub fn message(c: &mut Canvas, title: &str, body: &str, y: f32) -> f32 {
     cy
 }
 
-// ----------------------------------------------------------------- radios
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Radio {
-    Wifi,
-    Bluetooth,
-}
-
-fn radio(
-    c: &mut Canvas,
-    ui: &Ui,
-    m: &AppModel,
-    page: &Page,
-    focus: usize,
-    interactive: bool,
-    kind: Radio,
-) {
-    let accent = ui.accent();
-    let Some(switch) = page
-        .rows
-        .first()
-        .filter(|r| matches!(r.kind, RowKind::Toggle(_)))
-    else {
-        // Not available yet: a message only.
-        group_page(c, ui, m, page, focus, interactive, 38.);
-        return;
-    };
-    group(
-        c,
-        ui,
-        std::slice::from_ref(switch),
-        0,
-        focus,
-        interactive,
-        38.,
-    );
-    if let Some(h) = page.hero.as_ref() {
-        // Off: a calm empty state under the switch.
-        let icon = if kind == Radio::Wifi {
-            Icon::Wifi
-        } else {
-            Icon::Bluetooth
-        };
-        components::empty_state(c, 160., components::Mark::Icon(icon), &h.title, &h.body);
-        return;
-    }
-    let busy = ui.bluetooth_busy().filter(|_| kind == Radio::Bluetooth);
-    let top = if busy.is_some() { 164. } else { 100. };
-    if let Some((name, operation)) = busy {
-        let verb = if operation == "pair" {
-            "Pairing with"
-        } else {
-            "Connecting to"
-        };
-        c.rrect(10., 100., WIDTH - 20., 56., 14., alpha(accent, 34));
-        c.rrect_outline(10., 100., WIDTH - 20., 56., 14., 1., alpha(accent, 110));
-        c.spinner(36., 128., 12., accent, color::RING_TRACK, ui.spin_phase());
-        c.text_mid(
-            60.,
-            120.,
-            WIDTH - 90.,
-            &format!("{verb} {name}…"),
-            Face::S15,
-            color::TEXT,
-        );
-        c.text_mid(
-            60.,
-            140.,
-            WIDTH - 90.,
-            "Keep the headphones close.",
-            Face::R11,
-            color::MUTED,
-        );
-    }
-    // Devices and networks scroll as every list (#74): down to the hint, the window gliding.
-    let rest: Vec<(usize, &Item)> = page.rows.iter().enumerate().skip(1).collect();
-    let bottom = if page.status.is_some() {
-        324.
-    } else {
-        HEIGHT - 6.
-    };
-    let visible = (((bottom - top) / 56.).floor() as usize).max(1);
-    let start = ui.group_window(m, focus.saturating_sub(1), visible, rest.len());
-    let rows_at = c.draw.len();
-    for (slot, (index, row)) in rest.iter().skip(start).take(visible).enumerate() {
-        let y = top + slot as f32 * 56.;
-        let selected = interactive && *index == focus && row.enabled;
-        if selected {
-            components::focus_row(c, 10., y + 1., WIDTH - 26., 50.);
-        } else if slot > 0 && !(interactive && *index == focus + 1) {
-            c.rect(28., y - 2., WIDTH - 56., 1., color::RULE);
-        }
-        let connected = row.secondary.starts_with("Connected");
-        let is_action = row.key == "wifi_scan" || row.key == "bt_scan";
-        let face = if selected { Face::S15 } else { Face::R15 };
-        if is_action {
-            c.text_mid(
-                28.,
-                y + 26.,
-                380.,
-                &row.label,
-                face,
-                if row.enabled {
-                    color::TEXT
-                } else {
-                    color::MUTED
-                },
-            );
-            continue;
-        }
-        c.text_mid(
-            28.,
-            y + 19.,
-            300.,
-            &row.label,
-            face,
-            if row.enabled { color::TEXT } else { color::DIM },
-        );
-        let sub_color = if connected { accent } else { color::MUTED };
-        c.text_mid(28., y + 38., 330., &row.secondary, Face::R11, sub_color);
-        if kind == Radio::Wifi {
-            if let Some(n) = ui.wifi.networks.iter().find(|n| n.ssid == row.label) {
-                signal_bars(c, WIDTH - 24., y + 26., n.bars.min(4));
-                if n.security.password() {
-                    c.icon(Icon::Lock, WIDTH - 56., y + 26., 14., color::MUTED);
-                }
-            }
-        } else if connected {
-            c.icon(Icon::Check, WIDTH - 34., y + 26., 18., accent);
-        }
-    }
-    c.mark_moving(Moving::List {
-        start: rows_at,
-        end: c.draw.len(),
-        top: top - 2.,
-        bottom: top + visible as f32 * 56.,
-        row_h: 56.,
-        first: start,
-    });
-    let count = rest.len();
-    components::scroll_rail(
-        c,
-        top,
-        visible as f32 * 56. - 6.,
-        start,
-        count,
-        visible,
-        accent,
-    );
-    let _ = WifiStatus::Disconnected;
-    if let Some(status) = &page.status {
-        let lines = wrap_lines(status, 430., Face::R11, 2);
-        for (i, line) in lines.iter().enumerate() {
-            c.text_center(
-                240.,
-                332. + i as f32 * 15. + Face::R11.mid_offset(),
-                line,
-                Face::R11,
-                color::DIM,
-            );
-        }
-    }
-}
-
-// -------------------------------------------------------------- sound etc.
-
-fn equalizer(c: &mut Canvas, ui: &Ui, m: &AppModel, page: &Page, focus: usize, interactive: bool) {
-    let accent = ui.accent();
-    // Six rows (presets, Custom, Headphone Profile) above the curve card.
-    let pitch = 38.;
-    for (i, row) in page.rows.iter().enumerate() {
-        let y = 38. + i as f32 * pitch;
-        let selected = interactive && i == focus;
-        if selected {
-            components::focus_row(c, 10., y, WIDTH - 20., pitch - 4.);
-        }
-        let face = if selected { Face::S15 } else { Face::R15 };
-        let mid = y + (pitch - 4.) / 2.;
-        c.text_mid(26., mid, 330., &row.label, face, color::TEXT);
-        match row.kind {
-            RowKind::Check(true) => components::check(c, WIDTH - 32., mid, accent),
-            RowKind::Chevron => components::chevron(c, WIDTH - 22., mid),
-            _ => {}
-        }
-    }
-    // A live curve of the focused preset (or the current settings); the
-    // headphone profile shows its filters' response (without the preamp, as
-    // AutoEQ draws it) at the five band frequencies.
-    let focused = page.rows.get(focus).map(|r| r.key.as_str()).unwrap_or("");
-    let profile = m.settings.eq_profile.as_ref().filter(|_| {
-        focused == "eq_profile" || (m.settings.eq_profile_on && !focused.starts_with("eq_preset:"))
-    });
-    let gains: [f32; 5] = match profile {
-        Some(p) => reborn_core::EQ_FREQUENCIES.map(|hz| {
-            reborn_core::eq::response_db(&p.bands, f64::from(hz), 48_000.).clamp(-12., 12.) as f32
-        }),
-        None => pages::EQ_PRESETS
-            .iter()
-            .find(|(_, key, _)| focused == format!("eq_preset:{key}"))
-            .map(|(_, _, g)| *g)
-            .unwrap_or_else(|| pages::eq_gains(m))
-            .map(f32::from),
-    };
-    components::card(c, 10., 266., WIDTH - 20., 76.);
-    let xs: Vec<f32> = (0..5)
-        .map(|i| 34. + i as f32 * ((WIDTH - 68.) / 4.))
-        .collect();
-    let ys: Vec<f32> = gains.iter().map(|g| 304. - g * 2.6).collect();
-    for x in &xs {
-        c.rect(x.round(), 276., 1., 56., color::RULE);
-    }
-    for i in 0..4 {
-        line(c, xs[i], ys[i], xs[i + 1], ys[i + 1], accent);
-    }
-    for (x, y) in xs.iter().zip(&ys) {
-        c.disc(*x, *y, 4., color::TEXT);
-    }
-}
-
-/// A 2 px line between two points, as short axis-aligned steps.
-fn line(c: &mut Canvas, x0: f32, y0: f32, x1: f32, y1: f32, tint: u32) {
-    let steps = ((x1 - x0).abs()).ceil() as usize;
-    for s in 0..steps {
-        let t = s as f32 / steps as f32;
-        let (x, y) = (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
-        c.rect(x.round(), (y - 1.).round(), 2., 2.5, tint);
-    }
-}
+// ---------------------------------------------------------------- updates
 
 /// Where the update is: Download, Check, Install (the restart). Steps done
 /// carry a check, the current one the accent, the rest wait dimmed.
@@ -944,7 +709,8 @@ fn time_left(seconds: u64) -> String {
     }
 }
 
-fn update(c: &mut Canvas, ui: &Ui, m: &AppModel, page: &Page, focus: usize, interactive: bool) {
+/// Software Update while there is nothing to choose: a download, or what is being done.
+fn update(c: &mut Canvas, ui: &Ui, m: &AppModel, page: &Page) {
     let accent = ui.accent();
     let phase = &m.platform.snapshot.update.phase;
     let (tint, icon) = match phase {
@@ -983,21 +749,6 @@ fn update(c: &mut Canvas, ui: &Ui, m: &AppModel, page: &Page, focus: usize, inte
             color::MUTED,
         );
     }
-    let start_rows = 138.;
-    let visible = (((HEIGHT - 10. - start_rows) / 50.).floor() as usize).max(1);
-    let first = focus
-        .saturating_sub(visible - 1)
-        .min(page.rows.len().saturating_sub(visible));
-    let end = (first + visible).min(page.rows.len());
-    group(
-        c,
-        ui,
-        &page.rows[first..end],
-        first,
-        focus,
-        interactive,
-        start_rows,
-    );
 }
 
 /// The Internal Storage card while the old storage is not set up yet.

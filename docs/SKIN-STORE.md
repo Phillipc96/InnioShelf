@@ -48,8 +48,11 @@ is for.
 - Hold Select on a skin in the picker for its page, with Update and Remove.
 - A skin of the store stands for the shipped one of the same id unless the shipped one is newer. The shipped skin in
   use is copied to `Skins` once, so that it stays when Reborn stops shipping it.
-- The list is asked for when Get Skins opens, at most every ten minutes. Nothing is fetched in the background. The list
-  and up to 80 pictures are kept in the cache (Clear Cache removes them).
+- Get Skins is the same gallery of pictures as Skins: updates first, then the skins to get, then those already on the
+  player. The order stands while the page is open, so nothing moves when a download arrives.
+- The list is asked for when Get Skins opens, at most every ten minutes. Of the pictures, the one in the middle is
+  fetched first, then the two on each side of it, one at a time (about 10 KB each); nothing is fetched while the store
+  is closed. The list and up to 160 pictures are kept in the cache (Clear Cache removes them).
 
 ## The maintainer's commands
 

@@ -97,9 +97,15 @@ The list has no scroll bar: with more rows below, the last one fades into the sc
 settings with their values, switches or checks on the left; on the right the one in focus, large, with its slider
 (Brightness, Letters Start, Letters Stay), what it does, and how it came while it is set otherwise. A row that opens
 another page of settings shows what stands there (`pages::inside`), a choice says what it means. A new setting needs
-nothing for this but its entry in `settings_help::HELP`. Pages of another kind keep the whole width: Bluetooth's and
-Wi-Fi's devices, the equalizer, Balance, the buttons, Home Menu, Storage, Software Update, Date & Time, Last.fm,
-Error Reports and About.
+nothing for this but its entry in `settings_help::HELP`.
+
+Rows that are no plain setting have their panel in `place_details`: a network its signal and password, a device its
+codec, a sound preset its curve, a country the time there, an update what is waiting. A list longer than twelve rows
+shows how far down it is. A radio that is off keeps its page: the switch, and the message beside it.
+
+Whole pages are left to pictures and messages: a code to scan, a download's or report's progress, Storage's bars, the
+drawn buttons, Unreadable Files, About's texts, and a page with nothing to choose. A new page with rows belongs in
+two halves (`views_places::in_halves`).
 
 **Skins** (`Screen::Theme`, `views_store::gallery`) is drawn by Reborn in every skin's colours. The skin that was in
 use when it opened comes first after Get Skins and keeps that place while others are tried (`Ui::gallery_lead`).
@@ -191,7 +197,8 @@ accent fill uses `color::ON_ACCENT`, which stays white there.
 **Get Skins** ([the skin store](../SKIN-STORE.md)) and each skin's own page (hold Select on it in Skins)
 are pages of `Screen::Theme` with the filters `skins:store`, `skins:id:<id>`, `skins:pictures:<id>`,
 `skins:remove:<id>` and `skins:replace:<id>` (`reborn_ui::skin_store`, drawn by `views_store`, in every skin in
-Reborn's own look). It stands first in Skins, one turn back from the skin in use.
+Reborn's own look). It stands first in Skins, one turn back from the skin in use, and is the same gallery
+(`views_store::gallery`): a check on what is on the player, an arrow on an update, a bar while one downloads.
 
 **Battery Saver** (power plan 2026-11; on Display & Battery; a picker: Off, **At 15 %** by default, On) caps the screen at
 30 % brightness and 15 s without a button press and stops Reborn's animation (`Ui::ui_motion`); the music and the

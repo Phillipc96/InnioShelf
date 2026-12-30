@@ -2,7 +2,7 @@
 //! drawn by Reborn itself in every skin (`views_store`).
 use crate::pages::{row, Page};
 use crate::{RowKind, Ui};
-use reborn_core::skin_store::{Offer, OwnSkin, StoreList, StoreRequest, StoreSkin};
+use reborn_core::skin_store::{Offer, OwnSkin, StoreList, StoreRequest, StoreSkin, StoreWork};
 use reborn_core::{AppModel, Effect, Screen};
 
 pub(crate) const STORE: &str = "skins:store";
@@ -65,7 +65,7 @@ pub(crate) fn title(filter: &str) -> &'static str {
 pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
     let filter = m.navigation.filter.as_str();
     let Some(id) = id_of(filter) else {
-        return list(ui, m);
+        return list(ui);
     };
     if filter.starts_with(REMOVE) {
         let body = if m.settings.theme == id {
@@ -93,7 +93,7 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
     about(ui, m, id)
 }
 
-fn list(ui: &Ui, m: &AppModel) -> Page {
+fn list(ui: &Ui) -> Page {
     let store = &ui.store;
     if store.skins.is_empty() {
         let online = ui.online();
@@ -112,20 +112,13 @@ fn list(ui: &Ui, m: &AppModel) -> Page {
             }
         };
     }
-    let mut skins: Vec<&StoreSkin> = store.skins.iter().collect();
-    // The chosen skin that is not on the player comes first, then what has an update.
-    skins.sort_by_key(|s| {
-        let missing = s.id == m.settings.theme && store.own(&s.id).is_none();
-        (!missing, store.offer(s) != Offer::Update)
-    });
-    let rows = skins.into_iter().map(|skin| {
-        let working = store.work.as_ref().is_some_and(|w| w.id == skin.id);
-        let note = match store.offer(skin) {
-            _ if working => "Downloading…".to_owned(),
-            Offer::Update => "Update available".to_owned(),
-            Offer::Have => "On this player".to_owned(),
-            Offer::Get if skin.author.is_empty() => String::new(),
-            Offer::Get => format!("by {}", skin.author),
+    let rows = store.arranged().into_iter().map(|skin| {
+        let work = store.work.as_ref().filter(|w| w.id == skin.id);
+        let note = match (work, store.offer(skin)) {
+            (Some(work), _) => format!("Downloading · {} %", part(work)),
+            (None, Offer::Update) => "Update available".to_owned(),
+            (None, Offer::Have) => "On this player".to_owned(),
+            (None, Offer::Get) => size(skin.size),
         };
         row(&skin.name, &format!("{ABOUT}{}", skin.id), note).with_kind(RowKind::Chevron)
     });
@@ -150,12 +143,16 @@ pub(crate) fn size(bytes: u64) -> String {
     }
 }
 
+/// How much of a download is here, in percent.
+pub(crate) fn part(work: &StoreWork) -> u64 {
+    (work.bytes * 100 / work.size.max(1)).min(100)
+}
+
 /// What to do about getting a skin, when there is anything.
 fn getting(ui: &Ui, skin: &StoreSkin, own: Option<&OwnSkin>) -> Option<crate::Item> {
     let id = &skin.id;
     if let Some(work) = ui.store.work.as_ref().filter(|w| w.id == *id) {
-        let part = work.bytes * 100 / work.size.max(1);
-        return Some(row("Cancel", "skin_cancel", format!("{} %", part.min(100))));
+        return Some(row("Cancel", "skin_cancel", format!("{} %", part(work))));
     }
     let offer = ui.store.offer(skin);
     let (label, key) = match offer {
@@ -231,14 +228,45 @@ impl Ui {
             let look = rows.get(m.navigation.focus)?;
             return self.look_of(look.key.strip_prefix("theme_set:")?);
         }
+        if filter == STORE {
+            let rows = page(self, m).rows;
+            return self.look_of(rows.get(m.navigation.focus)?.key.strip_prefix(ABOUT)?);
+        }
         let id = id_of(filter)?;
+        if !filter.starts_with(PICTURES) {
+            return self.look_of(id);
+        }
         let count = self.store.skin(id)?.pictures.len();
-        let index = if filter.starts_with(PICTURES) {
-            m.navigation.focus
-        } else {
-            0
-        };
+        let index = m.navigation.focus;
         (index < count).then(|| (id.to_owned(), index))
+    }
+
+    /// The skins beside the one in the middle of Get Skins whose picture is not on the player yet,
+    /// the nearest first.
+    pub fn store_neighbours(&self, m: &AppModel) -> Vec<String> {
+        if m.screen_off || m.screen != Screen::Theme || m.navigation.filter != STORE {
+            return vec![];
+        }
+        let rows = page(self, m).rows;
+        let at = m.navigation.focus;
+        let near = [
+            Some(at + 1),
+            at.checked_sub(1),
+            Some(at + 2),
+            at.checked_sub(2),
+        ];
+        near.into_iter()
+            .flatten()
+            .filter_map(|index| rows.get(index)?.key.strip_prefix(ABOUT))
+            .filter(|id| !self.skin_pictures.contains_key(*id))
+            .filter(|id| !self.store.files.contains_key(*id))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Get Skins may be put in order anew: it is not open, or still at its first skin.
+    pub fn store_may_arrange(&self, m: &AppModel) -> bool {
+        m.screen != Screen::Theme || (m.navigation.filter == STORE && m.navigation.focus == 0)
     }
 
     /// The picture of a skin on the player: the one that came with Reborn, or the store's.
@@ -271,6 +299,9 @@ impl Ui {
         if is_page(key) {
             Self::go(m, Screen::Theme, key);
             let opened = key == STORE;
+            if opened {
+                self.store.arrange(&m.settings.theme);
+            }
             return Some(if opened {
                 Effect::Store(StoreRequest::Open)
             } else {

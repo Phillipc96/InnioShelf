@@ -299,8 +299,7 @@ pub(crate) fn skin_layout<'s>(
         return None;
     }
     let page = skin_page(ui, m, tracks);
-    let empty =
-        (m.screen == Screen::Albums || Ui::is_shelf(m.screen)) && ui.row_count(m, tracks) == 0;
+    let empty = shelf_empty(ui, m, tracks);
     let keys = layout_keys(m, page.as_ref(), empty);
     // The settings are Reborn's newest pages in every skin, so that none falls behind.
     let settings = page
@@ -312,10 +311,18 @@ pub(crate) fn skin_layout<'s>(
         .map(|(k, l)| (k, l, page))
 }
 
+/// Albums or a shelf with nothing on it, which a skin draws as an empty page.
+fn shelf_empty(ui: &Ui, m: &AppModel, tracks: &[Track]) -> bool {
+    (m.screen == Screen::Albums || Ui::is_shelf(m.screen)) && ui.row_count(m, tracks) == 0
+}
+
 /// Rows of the list the skin shows on this page. A layout may hold several lists for one page, with
 /// fewer rows where a description stands below: the one drawn now counts (Y2Reborn #373).
 pub(crate) fn skin_rows(skin: &Skin, ui: &Ui, m: &AppModel, tracks: &[Track]) -> Option<usize> {
     let (key, layout, page) = skin_layout(skin, ui, m, tracks)?;
+    // As it is drawn: a list may be there for some screens only (`screen_<name>`).
+    let empty = shelf_empty(ui, m, tracks);
+    let keys = layout_keys(m, page.as_ref(), empty);
     let scene = Scene {
         ui,
         m,
@@ -328,7 +335,7 @@ pub(crate) fn skin_rows(skin: &Skin, ui: &Ui, m: &AppModel, tracks: &[Track]) ->
         message: None,
         opacity: 1.,
         native: None,
-        keys: &[],
+        keys,
         label_end: Default::default(),
         rows: Default::default(),
     };

@@ -622,13 +622,21 @@ fn storage_player(m: &mut AppModel) {
 /// The published skin store as the player shows it, with Classic installed and out of date.
 fn store() -> SkinStore {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/skins/store/catalog.signed");
-    let list = std::fs::read(path)
+    // The pictures of the first screens are there, as after turning through them once.
+    let site = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut files = std::collections::BTreeMap::new();
+    let list = std::fs::read(&path)
         .ok()
         .and_then(|bytes| reborn_store::Catalog::read(&bytes, reborn_store::catalog::KEYS).ok());
     let colour = |hex: &String| u32::from_str_radix(&hex[1..], 16).map_or(0, |c| c << 8 | 0xFF);
     let skins = list
         .into_iter()
         .flat_map(|list| list.skins)
+        .inspect(|entry| {
+            if let Some(picture) = entry.pictures.first() {
+                files.insert(entry.id.clone(), site.join(&picture.path));
+            }
+        })
         .map(|entry| StoreSkin {
             revision: entry.revision + u32::from(entry.id == "classic"),
             size: entry.size,
@@ -651,12 +659,20 @@ fn store() -> SkinStore {
         removable: true,
         ..OwnSkin::default()
     };
-    SkinStore {
+    let have = |id: &str| OwnSkin {
+        revision: 999,
+        ..own(id)
+    };
+    let skins = skins.collect();
+    let mut store = SkinStore {
         list: StoreList::Ready,
-        skins: skins.collect(),
-        own: vec![own("classic"), own("neon")],
+        skins,
+        files,
+        own: vec![own("classic"), own("neon"), have("paper"), have("cassette")],
         ..SkinStore::default()
-    }
+    };
+    store.arrange("");
+    store
 }
 
 fn write_glyph_page(output: &Path) -> std::io::Result<()> {
@@ -1413,6 +1429,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         m.settings.eq_bands[1].gain_db = 4.;
         m.navigation.focus = 1;
     });
+    case!(
+        "28e-equalizer-custom",
+        at(Screen::Equalizer, "custom"),
+        |_, m| {
+            m.settings.eq_enabled = true;
+            m.settings.eq_bands = reborn_core::flat_eq_bands();
+            m.settings.eq_bands[0].gain_db = 6.;
+            m.settings.eq_bands[1].gain_db = -4.;
+            m.settings.eq_bands[4].gain_db = 9.;
+            m.navigation.focus = 1;
+        }
+    );
     case!("29-crossfade", at(Screen::Crossfade, ""), |_, m| {
         m.navigation.focus = 2;
     });
@@ -2635,9 +2663,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     // The skin store, with the published list (docs/SKIN-STORE.md).
     case!("52b-store", at(Screen::Theme, "skins:store"), |ui, m| {
+        ui.wifi.status = WifiStatus::Connected("Home".into());
         ui.store = store();
         m.navigation.focus = 1;
     });
+    case!(
+        "52j-store-have",
+        at(Screen::Theme, "skins:store"),
+        |ui, m| {
+            ui.wifi.status = WifiStatus::Connected("Home".into());
+            ui.store = store();
+            m.navigation.focus = ui.store.skins.len() - 1;
+        }
+    );
+    case!(
+        "52k-store-first",
+        at(Screen::Theme, "skins:store"),
+        |ui, m| {
+            ui.wifi.status = WifiStatus::Connected("Home".into());
+            ui.store = store();
+            m.navigation.focus = 0;
+        }
+    );
+    case!(
+        "52l-store-loading",
+        at(Screen::Theme, "skins:store"),
+        |ui, m| {
+            ui.wifi.status = WifiStatus::Connected("Home".into());
+            ui.store = store();
+            m.navigation.focus = 5;
+            let skin = &ui.store.order[5];
+            ui.store.work = Some(reborn_core::skin_store::StoreWork {
+                id: skin.clone(),
+                bytes: 60,
+                size: 100,
+            });
+            for id in ui.store.order[6..].iter().chain(&ui.store.order[..3]) {
+                ui.store.files.remove(id);
+            }
+        }
+    );
+    case!(
+        "52m-store-offline-list",
+        at(Screen::Theme, "skins:store"),
+        |ui, m| {
+            ui.wifi.status = WifiStatus::Disconnected;
+            ui.store = store();
+            m.navigation.focus = 0;
+        }
+    );
     case!(
         "52c-store-skin",
         at(Screen::Theme, "skins:id:neon"),
@@ -2896,7 +2970,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .values()
         .map(|file| (reborn_core::logo_key(&file.to_string_lossy()), file.clone()))
         .collect();
-    fs::write(output.join("pictures.json"), serde_json::to_vec(&small)?)?;
+    let mut known = small.clone();
     let film = std::cell::RefCell::new(None::<PathBuf>);
     let write = |name: &str, quads: &[reborn_graphics::Quad], focus: usize| {
         fs::write(
@@ -2924,7 +2998,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // 09:41 UTC.
         ui.clock_fixed = Some(1_791_798_060);
         setup(&mut ui, &mut m);
-        let resident: Vec<u64> = keys.iter().chain(small.keys()).copied().collect();
+        let store: std::collections::BTreeMap<u64, PathBuf> = (ui.store.files.values())
+            .map(|file| (reborn_core::logo_key(&file.to_string_lossy()), file.clone()))
+            .collect();
+        known.extend(store.clone());
+        let resident: Vec<u64> = (keys.iter().chain(small.keys()).chain(store.keys()))
+            .copied()
+            .collect();
         ui.set_resident_thumbs(resident);
         let shown = ui.store_picture(&m);
         if let Some((id, _)) = shown.filter(|(_, i)| *i == reborn_ui::SHIPPED_PICTURE) {
@@ -2932,6 +3012,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .get(&id)
                 .and_then(|f| reborn_platform::skin_pictures::large(f));
             ui.store.picture = Some((id, reborn_ui::SHIPPED_PICTURE));
+        } else if let Some((id, 0)) = ui.store_picture(&m) {
+            *film.borrow_mut() = ui.store.files.get(&id).cloned();
+            ui.store.picture = Some((id, 0));
         }
         let tracks = std::mem::take(&mut m.library.tracks);
         ui.normalize(&mut m, &tracks);
@@ -2946,6 +3029,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         manifest.push(name.to_owned());
     }
+    fs::write(output.join("pictures.json"), serde_json::to_vec(&known)?)?;
     if only.is_some() {
         write_glyph_page(&output)?;
         return Ok(());

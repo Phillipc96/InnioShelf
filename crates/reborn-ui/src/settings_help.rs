@@ -39,7 +39,25 @@ const HELP: &[Help] = &[
     help("customize", "Set up buttons, scrolling and vibration.", ""),
     help("library", "Manage music, storage, sharing and Last.fm.", ""),
     help("update", "Update, set the clock or reset settings.", ""),
+    // ------------------------------------------------------------------ Wi-Fi
+    help(
+        "wifi_power",
+        "Turn Wi-Fi off when you don't need it to save battery.",
+        "",
+    ),
+    help("wifi_other", "Join a network that hides its name.", ""),
+    help("wifi_scan", "Look for networks nearby.", ""),
     // ------------------------------------------------------------------ Bluetooth
+    help(
+        "bt_power",
+        "Turn Bluetooth off when you don't need it to save battery.",
+        "",
+    ),
+    help(
+        "bt_scan",
+        "Put your headphones in pairing mode, then search.",
+        "",
+    ),
     help(
         "bt_codecs",
         "Choose a Bluetooth audio codec.",
@@ -97,7 +115,7 @@ const HELP: &[Help] = &[
         "balance",
         "Adjust the volume of the left and right channels.",
         "Move the balance left to make the right side quieter, or right to make the left side \
-         quieter. Centre keeps both sides equal.",
+         quieter. Center keeps both sides equal.",
     ),
     help(
         "playback",
@@ -150,6 +168,21 @@ const HELP: &[Help] = &[
         "The difference is subtle and may be hard to hear. Fast is the usual setting. Slow can \
          soften the treble slightly. NOS bypasses the filter.",
     ),
+    // ------------------------------------------------------------------ Equalizer
+    help("eq_preset:flat", "Play music as it was recorded.", ""),
+    help("eq_preset:bass", "More weight in the low notes.", ""),
+    help("eq_preset:vocal", "Bring voices forward.", ""),
+    help("eq_preset:treble", "More sparkle in the high notes.", ""),
+    help("eq_custom", "Set each band yourself.", ""),
+    help("eq_profile", "Use a profile made for your headphones.", ""),
+    help("eq_profile_file:*", "Select to use this profile.", ""),
+    help(
+        "eq_profile_saved",
+        "Its file is gone, but the player kept the profile.",
+        "",
+    ),
+    help("eq_band:*", "Select to change this band.", ""),
+    help("eq_reset", "Set every band back to 0 dB.", ""),
     // ------------------------------------------------------------------ Display & Battery
     help(
         "brightness",
@@ -232,6 +265,52 @@ const HELP: &[Help] = &[
         "Jump by letter in Albums and Cover Flow.",
         "Turn this off to browse by cover. A fast spin moves two albums at a time in Albums and \
          Cover Flow. You can still jump by letter in other lists.",
+    ),
+    // ------------------------------------------------------------------ Home Menu
+    help("home_audiobooks", "Show this on Home.", ""),
+    help("home_pin:*", "Show this on Home.", ""),
+    help(
+        "home_show:now_playing",
+        "Show this on Home. It always stands first.",
+        "",
+    ),
+    help("home_show:*", "Show this on Home.", ""),
+    // ------------------------------------------------------------------ Last.fm
+    help(
+        "lastfm_connect",
+        "Scan a code with your phone and allow access.",
+        "",
+    ),
+    help(
+        "lastfm_password",
+        "Type your Last.fm name and password on the player.",
+        "",
+    ),
+    help(
+        "scrobble_log",
+        "Also keep a list of what you played in a file on the player.",
+        "",
+    ),
+    help("lastfm_account", "The account your listening goes to.", ""),
+    help(
+        "lastfm_scrobble",
+        "Add the songs you play to your Last.fm profile.",
+        "",
+    ),
+    help(
+        "lastfm_now_playing",
+        "Show the song that is playing on your profile.",
+        "",
+    ),
+    help(
+        "lastfm_send",
+        "Send the plays that are still waiting on the player.",
+        "",
+    ),
+    help(
+        "lastfm_disconnect",
+        "Sign out on this player. Your profile stays.",
+        "",
     ),
     // ------------------------------------------------------------------ Home & Lists, Music & Storage
     help("home_menu", "Choose and reorder items on Home.", ""),
@@ -321,6 +400,42 @@ const HELP: &[Help] = &[
         "",
     ),
     help("time_zone", "Choose your local time zone.", ""),
+    help("tz_auto", "Find the time zone over Wi-Fi.", ""),
+    help("date_field:*", "Select to change it.", ""),
+    help("date_set", "Set the clock to this date and time.", ""),
+    help("update_notifications", "Say when a new version is out.", ""),
+    help("whats_new", "Read what changed in this version.", ""),
+    help(
+        "whats_new_after_update",
+        "Open What's New by itself after an update.",
+        "",
+    ),
+    help(
+        "report_toggle",
+        "Send a report by itself when something goes wrong.",
+        "",
+    ),
+    help(
+        "report_info",
+        "See what is in a report and what is left out.",
+        "",
+    ),
+    help(
+        "report_send",
+        "Send a report about a problem you just had.",
+        "",
+    ),
+    help("report_save", "Save a report to a file you can share.", ""),
+    help(
+        "report_dest:*",
+        "Save the report here, in the Error Reports folder.",
+        "",
+    ),
+    help(
+        "confirm:report_new_id",
+        "Marks your reports without naming you. Select for a new one.",
+        "",
+    ),
     help(
         "error_reports",
         "Send logs to the developer to help diagnose problems.",

@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{
     canvas::{Canvas, Icon},
+    place_details::{self, Mark},
     text::Face,
     theme::{fade, HEIGHT, WIDTH},
     views_places::{self, Details},
@@ -200,7 +201,8 @@ fn known(flag: Flag) -> Option<bool> {
             | Some(
                 &("library" | "date_time" | "maintenance" | "updates" | "service" | "battery"),
             )
-            | Some(&("bluetooth" | "error_reports" | "home_menu")) => None,
+            | Some(&("bluetooth" | "wifi" | "error_reports" | "home_menu" | "equalizer"))
+            | Some(&"time_zone") => None,
             _ => Some(false),
         },
         _ => None,
@@ -641,7 +643,19 @@ pub(super) fn setting(c: &mut Canvas, s: &Scene, d: &Setting, (ox, oy): (f32, f3
         c.icon(icon, x + 9., mid, 18., ink);
         x += ICON_ROOM;
     }
+    let mark = place_details::mark(s.ui, s.m, item);
+    if let Some(mark) = mark {
+        sign(c, s, mark, (right, mid), label.paint);
+    }
+    // One line has no room for "Connected": a check beside the network's signal says it.
+    let signal = matches!(mark, Some(Mark::Signal(_)));
+    let joined = signal && !d.two_lines && place_details::connected(s.m, item);
+    if joined {
+        icon_at(c, s, Icon::Check, right - 34., mid, 16., label.paint);
+    }
     let end = match item.kind {
+        _ if joined => right - 48.,
+        _ if mark.is_some() => right - 30.,
         RowKind::Toggle(on) => {
             switch(c, right, mid, on, ink);
             right - 42.
@@ -691,6 +705,26 @@ pub(super) fn setting(c: &mut Canvas, s: &Scene, d: &Setting, (ox, oy): (f32, f3
     }
 }
 
+/// How a network or a device stands, at the end of its row.
+fn sign(c: &mut Canvas, s: &Scene, mark: Mark, (right, mid): (f32, f32), paint: Paint) {
+    let ink = s.paint(paint);
+    match mark {
+        Mark::Signal(bars) => {
+            for i in 0..4u8 {
+                let h = 4. + f32::from(i) * 3.;
+                let x = right - 22. + f32::from(i) * 6.;
+                let ink = if i < bars { ink } else { fade(ink, 0.3) };
+                c.rect(x.round(), (mid + 7. - h).round(), 4., h, ink);
+            }
+        }
+        Mark::Busy => {
+            let phase = s.ui.spin_phase();
+            c.spinner(right - 9., mid, 7., ink, fade(ink, 0.3), phase);
+        }
+        Mark::Tick => icon_at(c, s, Icon::Check, right - 8., mid, 16., paint),
+    }
+}
+
 /// A switch in one colour, so that it can be read on any highlight.
 fn switch(c: &mut Canvas, right: f32, mid: f32, on: bool, ink: u32) {
     let (w, h) = (34., 18.);
@@ -728,14 +762,12 @@ pub(super) fn panel(c: &mut Canvas, s: &Scene, p: &Panel) {
     }
     let small = writer(&s.skin.fonts, p.detail);
     let step = pitch(&small);
-    let foot = small.wrap(&cased(&d.foot, p.detail.case), b.w, 4).len();
+    // Without words of its own the panel has room for a long one ("Searching…").
+    let most = if d.words.is_empty() { 6 } else { 4 };
+    let foot = small.wrap(&cased(&d.foot, p.detail.case), b.w, most).len();
     let bottom = b.y + b.h - foot as f32 * step;
     if !d.foot.is_empty() {
-        lines(c, s, p.detail, &d.foot, Bx { y: bottom, ..b }, 4);
-    }
-    if d.words.is_empty() {
-        facts(c, s, p, &d.facts, (at, bottom - 6.));
-        return;
+        lines(c, s, p.detail, &d.foot, Bx { y: bottom, ..b }, most);
     }
     let strong = Ink {
         paint: p.label.paint,
@@ -745,6 +777,16 @@ pub(super) fn panel(c: &mut Canvas, s: &Scene, p: &Panel) {
         at = lines(c, s, strong, &d.value, Bx { y: at, ..b }, 2) + 4.;
     }
     at = slider(c, s, p, &d, at);
+    if let Some(gains) = &d.curve {
+        let (ink, soft) = (s.paint(p.label.paint), fade(s.paint(p.detail.paint), 0.35));
+        let h = (b.h * 0.3).round();
+        views_places::curve(c, gains, [b.x, at + 4., b.w, h], [ink, soft, ink]);
+        at += h + 12.;
+    }
+    if d.words.is_empty() {
+        facts(c, s, p, &d.facts, (at, bottom - 6.));
+        return;
+    }
     let room = ((bottom - 6. - at) / step).max(1.) as usize;
     let fits = |w: &&String| small.wrap(&cased(w, p.detail.case), b.w, room + 1).len() <= room;
     if let Some(words) = d.words.iter().find(fits).or(d.words.last()) {

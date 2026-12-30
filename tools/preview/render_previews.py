@@ -134,7 +134,14 @@ class Rasterizer:
 
     def cover_for(self, key: int, size: int, rounded: bool = True) -> Image.Image:
         if key in self.pictures:
-            return Image.open(self.pictures[key]).convert("RGBA").resize((size, size), Image.Resampling.BILINEAR)
+            picture = Image.open(self.pictures[key]).convert("RGBA")
+            if picture.width != picture.height:
+                # As the player fits a picture into a thumbnail's square.
+                side = max(picture.size)
+                square = Image.new("RGBA", (side, side), (0x20, 0x24, 0x2E, 255))
+                square.paste(picture, ((side - picture.width) // 2, (side - picture.height) // 2))
+                picture = square
+            return picture.resize((size, size), Image.Resampling.BILINEAR)
         if (key, rounded) not in self.covers:
             self.covers[key, rounded] = cover(key >> 8 if key else 0, rounded=0.085 if rounded else 0.0)
         return self.covers[key, rounded].resize((size, size), Image.Resampling.BILINEAR)

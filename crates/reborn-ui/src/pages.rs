@@ -994,11 +994,12 @@ fn bluetooth(ui: &Ui, m: &AppModel) -> Page {
     let mut devices: Vec<&BluetoothDeviceView> = b.devices.iter().collect();
     devices.sort_by_key(|d| (!d.connected, !d.saved_pairing()));
     for d in devices {
-        rows.push(row(
-            &d.name,
-            &format!("bt_device:{}", d.path),
-            d.description(),
-        ));
+        let state = match ui.bluetooth_busy() {
+            Some((name, "pair")) if name == d.name => "Pairing…".to_owned(),
+            Some((name, _)) if name == d.name => "Connecting…".to_owned(),
+            _ => d.description(),
+        };
+        rows.push(row(&d.name, &format!("bt_device:{}", d.path), state));
     }
     let scanning = b.scan.active();
     rows.push(disabled(
@@ -1024,9 +1025,15 @@ fn bluetooth(ui: &Ui, m: &AppModel) -> Page {
         );
     }
     rows.extend(name_row(ui));
-    let quality = m.platform.snapshot.bluetooth_quality;
     let mut page = Page::rows(rows);
-    page.status = if quality.pending_restart {
+    page.status = bluetooth_status(ui, m);
+    page
+}
+
+/// What Bluetooth does or what went wrong, in a line.
+pub(crate) fn bluetooth_status(ui: &Ui, m: &AppModel) -> Option<String> {
+    let b = &ui.bluetooth;
+    if m.platform.snapshot.bluetooth_quality.pending_restart {
         Some("Saved. Pause playback to apply. Your headphones will reconnect once.".into())
     } else if let Some(problem) = &b.problem {
         Some(problem.clone())
@@ -1047,8 +1054,7 @@ fn bluetooth(ui: &Ui, m: &AppModel) -> Page {
             }
             _ => None,
         }
-    };
-    page
+    }
 }
 
 /// Bluetooth > Sound Quality (Settings v2; it was in the service menu): the codec to prefer and

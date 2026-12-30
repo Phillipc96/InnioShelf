@@ -2267,15 +2267,16 @@ fn going_up_from_the_end_the_page_stays_until_the_top_row_is_reached() {
     let list = LIST.replace(
         "\"list\": [",
         "\"list\": [{\"type\": \"list\", \"x\": 0, \"y\": 40, \"w\": 480, \"rows\": 6, \"row_height\": 40,
-          \"if\": \"!has_status\", \"row\": [{\"type\": \"text\", \"x\": 10, \"y\": 0, \"w\": 300, \"h\": 40, \"text\": \"{label}\"}]},",
+          \"if\": \"!screen_library\", \"row\": [{\"type\": \"text\", \"x\": 10, \"y\": 0, \"w\": 300, \"h\": 40, \"text\": \"{label}\"}]},",
     );
     assert_ne!(list, LIST);
     let mut ui = skinned(compile_test(&list).unwrap());
-    let mut m = model(Screen::HomeMenu);
+    let mut m = model(Screen::SettingsLibrary);
+    m.navigation.filter = crate::list_actions::UNREAD.into();
+    m.library.unread = (0..12).map(|i| format!("/int/{i}.flac").into()).collect();
     let count = ui.row_count(&m, &[]);
     let shown = ui.visible_count(&m, &[]);
-    let status = crate::pages::page(&ui, &m, &[]).status.is_some();
-    assert_eq!(shown, if status { 4 } else { 6 });
+    assert_eq!(shown, 4, "the list drawn, not the skin's first");
     assert!(shown < count, "a page longer than the screen");
     let end = count - shown;
     for _ in 1..count {
