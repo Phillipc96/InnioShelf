@@ -231,6 +231,22 @@ impl Scene<'_> {
         })
     }
 
+    /// Rows of the first list of `nodes` drawn now.
+    pub(crate) fn list_rows(&self, nodes: &[Node]) -> Option<usize> {
+        nodes
+            .iter()
+            .filter(|n| self.when(n, None))
+            .find_map(|n| match &n.el {
+                El::List {
+                    rows,
+                    source: ListSource::Rows,
+                    ..
+                } => Some(*rows),
+                El::Group { children, .. } => self.list_rows(children),
+                _ => None,
+            })
+    }
+
     /// The highlighted row's cover (`source: "focused"`), when the row has one.
     fn focused_cover(&self) -> Option<(usize, &Track)> {
         let (items, _, focus, _) = self.window(ListSource::Rows, 1);

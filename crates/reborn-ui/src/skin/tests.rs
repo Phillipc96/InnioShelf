@@ -2264,3 +2264,34 @@ fn cover_flow_and_lists_take_the_skins_missing_cover_and_shuffle_pictures() {
         "after a library change every cover is looked for again"
     );
 }
+
+/// Y2Reborn #373: a page with a description shows fewer rows than the skin's first list has. The
+/// steps up from the end counted that first list, and the page moved a row at once.
+#[test]
+fn going_up_from_the_end_the_page_stays_until_the_top_row_is_reached() {
+    use reborn_core::Action::{NavigateDown, NavigateUp};
+    let list = LIST.replace(
+        "\"list\": [",
+        "\"list\": [{\"type\": \"list\", \"x\": 0, \"y\": 40, \"w\": 480, \"rows\": 6, \"row_height\": 40,
+          \"if\": \"!has_status\", \"row\": [{\"type\": \"text\", \"x\": 10, \"y\": 0, \"w\": 300, \"h\": 40, \"text\": \"{label}\"}]},",
+    );
+    assert_ne!(list, LIST);
+    let mut ui = skinned(compile_test(&list).unwrap());
+    let mut m = model(Screen::Settings);
+    let count = ui.row_count(&m, &[]);
+    let shown = ui.visible_count(&m, &[]);
+    let status = crate::pages::page(&ui, &m, &[]).status.is_some();
+    assert_eq!(shown, if status { 4 } else { 6 });
+    assert!(shown < count, "a page longer than the screen");
+    let end = count - shown;
+    for _ in 1..count {
+        ui.action(&mut m, &[], NavigateDown);
+    }
+    for _ in 1..shown {
+        assert_eq!(m.navigation.scroll, end, "the page stays");
+        ui.action(&mut m, &[], NavigateUp);
+    }
+    assert_eq!(m.navigation.scroll, end);
+    ui.action(&mut m, &[], NavigateUp);
+    assert_eq!(m.navigation.scroll, end - 1, "and moves at its top row");
+}

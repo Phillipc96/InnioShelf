@@ -307,6 +307,29 @@ pub(crate) fn skin_layout<'s>(
         .map(|(k, l)| (k, l, page))
 }
 
+/// Rows of the list the skin shows on this page. A layout may hold several lists for one page, with
+/// fewer rows where a description stands below: the one drawn now counts (Y2Reborn #373).
+pub(crate) fn skin_rows(skin: &Skin, ui: &Ui, m: &AppModel, tracks: &[Track]) -> Option<usize> {
+    let (key, layout, page) = skin_layout(skin, ui, m, tracks)?;
+    let scene = Scene {
+        ui,
+        m,
+        tracks,
+        skin,
+        has_art: false,
+        interactive: true,
+        page: page.as_ref(),
+        sheet: None,
+        message: None,
+        opacity: 1.,
+        native: None,
+        keys: &[],
+        label_end: Default::default(),
+        rows: Default::default(),
+    };
+    scene.list_rows(layout).or_else(|| skin.list_rows(key))
+}
+
 /// A film on Now Playing: the picture on black, the same in every skin and in Reborn Light
 /// (Y2Reborn #131: a skin's Now Playing layout has no picture, and its palette would tint the
 /// film; Light made the black a grey and the subtitles dark).
