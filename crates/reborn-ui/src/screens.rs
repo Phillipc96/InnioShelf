@@ -27,6 +27,19 @@ pub fn visible_rows_for(screen: Screen) -> usize {
 }
 
 pub fn draw(ui: &Ui, m: &AppModel, tracks: &[Track], has_art: bool) -> Vec<Quad> {
+    if !m.screen_off
+        && ui.keyboard.is_none()
+        && ui.alert.is_none()
+        && m.navigation.modal.is_none()
+        && ui.pairing.is_none()
+        && !ui.update_run
+        && m.platform.busy.is_none()
+    {
+        if let Some(mut c) = ui.shelf.draw(ui, m) {
+            overlays(&mut c, ui, m, tracks);
+            return c.finish();
+        }
+    }
     if let Some(skin) = ui.skin.as_deref() {
         return skinned(ui, skin, m, tracks, has_art);
     }
@@ -161,6 +174,19 @@ fn layout_keys(m: &AppModel, page: Option<&Page>, empty: bool) -> &'static [&'st
         Screen::Equalizer => &["equalizer"],
         Screen::TextEntry | Screen::Pairing => &[],
         Screen::ValueDetail => &["value", "page"],
+        Screen::Audiobookshelf
+        | Screen::AbsContinue
+        | Screen::AbsRecent
+        | Screen::AbsDownloads
+        | Screen::AbsAll
+        | Screen::AbsGenres
+        | Screen::AbsGenre
+        | Screen::AbsResults
+        | Screen::AbsOptions
+        | Screen::AbsReader
+        | Screen::AbsDetail => {
+            keys!("audiobookshelf")
+        }
         Screen::Music => keys!("music"),
         Screen::NowPlaying => keys!("now_playing"),
         Screen::TrackInfo => keys!("song_info"),
@@ -792,6 +818,24 @@ fn title_for(m: &AppModel, screen: Screen, filter: &str) -> String {
     match screen {
         Screen::Home => String::new(),
         Screen::Music => "Music".into(),
+        Screen::Audiobookshelf | Screen::AbsDetail => "Audiobookshelf".into(),
+        Screen::AbsContinue => "Continue Listening".into(),
+        Screen::AbsAll => "All Books".into(),
+        Screen::AbsGenres => crate::shelf::category_title(filter).into(),
+        Screen::AbsGenre => crate::shelf::category_name(filter).into(),
+        Screen::AbsResults => "Search Results".into(),
+        Screen::AbsOptions if filter.starts_with("v11/") => crate::innio::title(filter).into(),
+        Screen::AbsOptions => match filter {
+            "settings" => "Audiobookshelf Settings",
+            "sort" => "Default Sort",
+            "speed" => "Default Speed",
+            _ => "View Options",
+        }
+        .into(),
+        Screen::AbsReader if filter == "description" => "Book Details".into(),
+        Screen::AbsReader => "Read Ebook".into(),
+        Screen::AbsDownloads => "Downloads".into(),
+        Screen::AbsRecent => "Recently Added".into(),
         Screen::Albums => match filter.strip_prefix("genre:") {
             Some("") => "No Genre".into(),
             Some(genre) => genre.into(),

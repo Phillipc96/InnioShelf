@@ -2462,6 +2462,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let keys: Vec<u64> = tracks().iter().map(reborn_ui::art_key).collect();
     let mut home = vec![];
+    if std::env::var_os("ABS_PREVIEW").is_some() {
+        cases.clear();
+        case!("abs-home",at(Screen::Home,""),move |ui,m| home_focus(ui,m,"audiobookshelf"));
+        case!("abs-menu",at(Screen::Audiobookshelf,""));
+        case!("abs-setup",at(Screen::Audiobookshelf,""),move |ui,_| {
+            ui.keyboard=Some(reborn_ui::keyboard::Keyboard::new(
+                reborn_ui::keyboard::Purpose::AbsServer,"https://"));
+        });
+    }
     for (name, mut m, setup) in cases {
         let mut ui = ui();
         ui.skin = skin.clone();

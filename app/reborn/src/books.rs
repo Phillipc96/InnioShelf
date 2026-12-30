@@ -37,6 +37,25 @@ pub fn seek_step(held: Duration) -> u64 {
     }
 }
 
+fn timed_step(
+    book: &books::Listening,
+    part: usize,
+    here: u64,
+    forward: bool,
+    seconds: u16,
+) -> Option<(usize, u64)> {
+    let (at, duration) = book.progress(part, here)?;
+    let delta = u64::from(seconds) * 1000;
+    if forward && at.saturating_add(delta) >= duration {
+        return None;
+    }
+    book.at_time(if forward {
+        at.saturating_add(delta)
+    } else {
+        at.saturating_sub(delta)
+    })
+}
+
 impl Runtime {
     pub(crate) fn book_by_key(&self, key: &str) -> Option<Book> {
         books::books(&self.model.library.tracks)
@@ -49,6 +68,11 @@ impl Runtime {
         let Some((listening, _)) = self.model.book_part() else {
             return;
         };
+        // InnioShelf checkpoints its own index. Building every native book
+        // here can never find its abs_book: keys and delays a title switch.
+        if listening.key.starts_with("abs_book:") {
+            return;
+        }
         let (key, speed) = (listening.key.clone(), listening.speed);
         let Some(current) = self.model.current().map(|t| t.path.clone()) else {
             return;
@@ -109,6 +133,23 @@ impl Runtime {
     /// Shuffle, repeat and crossfade never apply to it; the music settings
     /// stay as they are.
     pub(crate) fn start_book(&mut self, key: &str, start: BookStart) -> Result<(), String> {
+        if key.starts_with("abs_book:") {
+            let (book, current) = self
+                .model
+                .book_part()
+                .filter(|(b, _)| b.key == key)
+                .ok_or("Open this book first")?;
+            let (part, position) = match start {
+                BookStart::Beginning => (0, 0),
+                BookStart::Resume => (current, self.model.position_ms),
+                BookStart::Chapter(n) => book
+                    .chapters
+                    .get(n)
+                    .map(|c| (c.part, c.start_ms))
+                    .ok_or("Chapter unavailable")?,
+            };
+            return self.open_book_part(part, position);
+        }
         self.save_book();
         let book = self.book_by_key(key).ok_or("This book is not available")?;
         let marks = self.marks(&book);
@@ -167,7 +208,12 @@ impl Runtime {
         if !got {
             return;
         }
-        if let Some(listening) = &self.model.book {
+        if let Some(listening) = self
+            .model
+            .book
+            .as_ref()
+            .filter(|l| !l.key.starts_with("abs_book:"))
+        {
             let parts: Vec<&Track> = listening
                 .parts
                 .iter()
@@ -200,20 +246,45 @@ impl Runtime {
     /// a book (the queue's own step applies).
     pub(crate) fn book_step(&mut self, forward: bool) -> Option<Result<(), String>> {
         let (listening, part) = self.model.book_part()?;
-        let target = listening.button_step(part, self.model.position_ms, forward);
+        let prefs = &self.ui.shelf.settings.extra;
+        let seconds = if forward {
+            prefs.skip_forward
+        } else {
+            prefs.skip_back
+        };
+        let target = if listening.key.starts_with("abs_book:") && seconds != 0 {
+            timed_step(listening, part, self.model.position_ms, forward, seconds)
+        } else {
+            listening.button_step(part, self.model.position_ms, forward)
+        };
         let Some((to, ms)) = target else {
             // The last chapter: Next keeps the place (Y2Player lost it here).
             self.ui.flash("This is the last chapter");
             self.dirty.mark_render();
             return Some(Ok(()));
         };
-        let path = listening.parts.get(to)?.clone();
-        let index = self.model.queue.iter().position(|t| t.path == path)?;
+        Some(self.open_book_part(to, ms))
+    }
+
+    pub(crate) fn open_book_part(&mut self, part: usize, ms: u64) -> Result<(), String> {
+        let path = self
+            .model
+            .book
+            .as_ref()
+            .and_then(|b| b.parts.get(part))
+            .ok_or("Part unavailable")?;
+        let index = self
+            .model
+            .queue
+            .iter()
+            .position(|t| &t.path == path)
+            .ok_or("Part unavailable")?;
         self.model.queue_position = index;
         self.model.position_ms = ms;
         self.model.invalidate();
+        self.seek_until = None;
         self.paused_at = None;
-        Some(self.load())
+        self.load()
     }
 
     /// The book's last part ended: it is finished and starts over next time.
@@ -230,7 +301,9 @@ impl Runtime {
         }
         let key = listening.key.clone();
         let first = listening.parts.first().cloned();
-        if let Some(book) = self.book_by_key(&key) {
+        if key.starts_with("abs_book:") {
+            self.abs_finish(&key);
+        } else if let Some(book) = self.book_by_key(&key) {
             let library = &mut self.model.library;
             library
                 .shelf
@@ -339,11 +412,16 @@ impl ChapterReader {
 }
 
 pub fn read(path: &Path) -> Vec<ChapterMark> {
+    Cancel::new()
+        .map(|cancel| read_with_cancel(path, cancel))
+        .unwrap_or_default()
+}
+
+pub(crate) fn read_with_cancel(path: &Path, cancel: Cancel) -> Vec<ChapterMark> {
     let _cpu_hint = reborn_platform::workload::CpuWorkloadLease::acquire_workload_hint(
         reborn_platform::workload::Class::ArtworkDecode,
     );
-    Cancel::new()
-        .and_then(|cancel| MediaFile::open(path, cancel))
+    MediaFile::open(path, cancel)
         .and_then(|mut file| file.chapters())
         .map(|chapters| {
             chapters
@@ -362,6 +440,18 @@ pub fn read(path: &Path) -> Vec<ChapterMark> {
 mod tests {
     use super::*;
     use reborn_core::books::Progress;
+
+    #[test]
+    fn custom_skips_cross_files_and_preserve_the_last_position() {
+        let l = books::Listening {
+            part_ms: vec![30000, 10000, 40000],
+            ..Default::default()
+        };
+        assert_eq!(timed_step(&l, 0, 26000, true, 20), Some((2, 6000)));
+        assert_eq!(timed_step(&l, 2, 6000, false, 30), Some((0, 16000)));
+        assert_eq!(timed_step(&l, 0, 5000, false, 15), Some((0, 0)));
+        assert_eq!(timed_step(&l, 2, 35000, true, 10), None);
+    }
 
     #[test]
     fn a_held_seek_in_a_book_takes_big_steps() {

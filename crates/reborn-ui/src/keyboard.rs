@@ -40,6 +40,11 @@ pub enum Purpose {
     PlaylistNew,
     PlaylistRename,
     /// Last.fm fallback sign-in: the username, then the password.
+    AbsSearch,
+    AbsServer,
+    AbsHome,
+    AbsUsername(String),
+    AbsPassword(String, String),
     LastFmUser,
     LastFmPassword {
         username: String,
@@ -55,8 +60,10 @@ impl Purpose {
             Self::WifiPassword { .. } => 63,
             // An SSID: up to 32 bytes.
             Self::WifiName => 32,
-            Self::RadioSearch | Self::LibrarySearch => 40,
+            Self::RadioSearch | Self::LibrarySearch | Self::AbsSearch => 40,
             Self::PlaylistNew | Self::PlaylistRename => 60,
+            Self::AbsHome | Self::AbsServer | Self::AbsPassword(..) => 256,
+            Self::AbsUsername(_) => 128,
             Self::LastFmUser => 32,
             Self::LastFmPassword { .. } => 64,
             Self::DeviceName => DEVICE_NAME_MAX_BYTES,
@@ -73,19 +80,21 @@ impl Purpose {
     fn secret(&self) -> bool {
         matches!(
             self,
-            Self::WifiPassword { .. } | Self::LastFmPassword { .. }
+            Self::WifiPassword { .. } | Self::LastFmPassword { .. } | Self::AbsPassword(..)
         )
     }
     pub fn done_label(&self) -> &'static str {
         match self {
             Self::WifiPassword { .. } => "Join",
             Self::WifiName => "Next",
-            Self::RadioSearch | Self::LibrarySearch => "Search",
+            Self::RadioSearch | Self::LibrarySearch | Self::AbsSearch => "Search",
             Self::PlaylistNew => "Create",
             Self::PlaylistRename => "Rename",
+            Self::AbsServer | Self::AbsUsername(_) => "Next",
+            Self::AbsPassword(..) => "Sign In",
             Self::LastFmUser => "Next",
             Self::LastFmPassword { .. } => "Sign In",
-            Self::DeviceName => "Save",
+            Self::AbsHome | Self::DeviceName => "Save",
         }
     }
     pub(crate) fn title(&self) -> String {
@@ -94,9 +103,13 @@ impl Purpose {
             Self::WifiPassword { .. } => "Wi-Fi Password".into(),
             Self::WifiName => "Other Network".into(),
             Self::RadioSearch => "Radio Search".into(),
-            Self::LibrarySearch => "Search".into(),
+            Self::LibrarySearch | Self::AbsSearch => "Search".into(),
             Self::PlaylistNew => "New Playlist".into(),
             Self::PlaylistRename => "Rename Playlist".into(),
+            Self::AbsHome => "Local HTTPS Address".into(),
+            Self::AbsServer => "Server URL".into(),
+            Self::AbsUsername(_) => "Username".into(),
+            Self::AbsPassword(..) => "Password".into(),
             Self::LastFmUser => "Last.fm Username".into(),
             Self::LastFmPassword { .. } => "Last.fm Password".into(),
             Self::DeviceName => "Name".into(),
@@ -113,8 +126,13 @@ impl Purpose {
             }
             Self::WifiName => "Network name".into(),
             Self::RadioSearch => "Station name".into(),
+            Self::AbsHome => "https://host:port".into(),
+            Self::AbsSearch => "Search library".into(),
             Self::LibrarySearch => "Artist, album or song".into(),
             Self::PlaylistNew | Self::PlaylistRename => "Playlist name".into(),
+            Self::AbsServer => "https://your.server".into(),
+            Self::AbsUsername(_) => "Username".into(),
+            Self::AbsPassword(..) => "Password".into(),
             Self::LastFmUser => "Username".into(),
             Self::LastFmPassword { username } => format!("Password for “{username}”"),
             Self::DeviceName => "What cars and headphones show (empty: Y2Linux)".into(),

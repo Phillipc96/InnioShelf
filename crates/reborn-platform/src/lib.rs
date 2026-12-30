@@ -23,6 +23,33 @@ pub mod whats_new;
 pub mod wifi;
 pub mod workload;
 
+/// Best-effort memory budget for optional work such as opening a second book.
+pub fn available_memory_kib() -> Option<u64> {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|info| {
+            info.lines().find_map(|line| {
+                line.strip_prefix("MemAvailable:")?
+                    .split_whitespace()
+                    .next()?
+                    .parse::<u64>()
+                    .ok()
+            })
+        })
+}
+
+/// InnioShelf sends its credentials on standard input, with TLS required
+/// and the user's curl configuration disabled.
+pub fn innio_https() -> std::process::Command {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("/usr/bin/curl");
+    child
+        .args(["-q", "-sf", "--proto", "=https"])
+        .stdin(Stdio::piped())
+        .stderr(Stdio::null());
+    child
+}
+
 /// How a thread is scheduled against the rest of the player.
 enum ThreadClass {
     /// Yields to playback and the UI: nice 10.

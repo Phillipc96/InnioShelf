@@ -412,7 +412,7 @@ impl Scene<'_> {
             Var::Elapsed => Some(components::time(b.elapsed(m.position_ms))),
             Var::Remaining => Some(format!(
                 "-{}",
-                components::time(b.chapter_ms.saturating_sub(b.elapsed(m.position_ms)))
+                components::time(b.remaining(b.elapsed(m.position_ms)))
             )),
             Var::Duration => Some(components::time(b.chapter_ms)),
             Var::Quality => Some(b.left()),

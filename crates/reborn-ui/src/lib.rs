@@ -44,6 +44,8 @@ mod search;
 mod search_flow;
 mod selects;
 mod settings_help;
+pub mod shelf;
+pub mod innio;
 pub mod skin;
 mod storage_use;
 mod text;
@@ -479,6 +481,14 @@ pub struct RadioCategory {
 /// only through the typed `Effect` returned by `action`.
 #[derive(Default)]
 pub struct Ui {
+    pub shelf: shelf::Shelf,
+    pub abs_continue: Vec<Item>,
+    pub abs_downloads: Vec<Item>,
+    pub abs_recent: Vec<Item>,
+    pub abs_play: Option<String>,
+    pub abs_login: Option<(String, String, String)>,
+    pub abs_busy: bool,
+    pub abs_status: String,
     pub lyrics: lyrics::View,
     /// Reborn Light: Reborn's own look in light colours (Y2Linux #112, `light`).
     pub light: bool,
@@ -741,6 +751,12 @@ const FOLD_S: f32 = 0.18;
 fn route(key: &str) -> Option<Screen> {
     Some(match key {
         "music" => Screen::Music,
+        "audiobookshelf" => Screen::Audiobookshelf,
+        "abs_continue" => Screen::AbsContinue,
+        "abs_downloads" => Screen::AbsDownloads,
+        "abs_all" => Screen::AbsAll,
+        "abs_genres" => Screen::AbsGenres,
+        "abs_recent" => Screen::AbsRecent,
         "now_playing" => Screen::NowPlaying,
         "queue" => Screen::Queue,
         "settings" => Screen::Settings,

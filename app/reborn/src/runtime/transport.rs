@@ -31,6 +31,9 @@ impl Runtime {
         // The output may just have become headphones with their own volume.
         self.sync_bt_volume();
         self.playback.set_balance(self.model.settings.balance);
+        let opts = &self.ui.shelf.settings.extra;
+        self.playback
+            .set_narration(opts.voice_boost, opts.skip_silence);
         // Restore coordinator-owned cores before decoder/device startup.
         self.playback_hints
             .publish(reborn_platform::workload::playback_class(
@@ -41,10 +44,11 @@ impl Runtime {
         self.reconfiguration_attempted = true;
         let track = self.model.current().cloned().ok_or("queue is empty")?;
         let radio = track.is_radio();
-        if !radio && !track.path.is_file() {
+        let remote = track.source_id == crate::audiobookshelf::stream::SOURCE;
+        if !radio && !remote && !track.path.is_file() {
             return Err("track source unavailable".into());
         }
-        let _source = if radio {
+        let _source = if radio || remote {
             None
         } else {
             Some(storage::pin_track(

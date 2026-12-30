@@ -67,6 +67,60 @@ pub(crate) fn open_cancelled(error: &str) -> bool {
 /// (before Beta 8.18) is decoded again and replaced.
 pub(crate) const ART_BYTES: usize = ART_SIZE * ART_SIZE * 4;
 
+fn cover_path(cache: &std::path::Path, track: &Track) -> PathBuf {
+    // InnioShelf numbers parts from one for every book.
+    if track.book
+        && track
+            .path
+            .parent()
+            .and_then(|p| p.parent())
+            .is_some_and(|p| p.ends_with("Audiobooks/Audiobookshelf"))
+    {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        track.path.hash(&mut h);
+        return cache.join(format!(
+            "abs-{:016x}-{}-{}.rgba",
+            h.finish(),
+            track.size,
+            track.mtime
+        ));
+    }
+    cache.join(format!("{}-{}-{}.rgba", track.id, track.size, track.mtime))
+}
+
+pub(crate) fn cached_book_art(cache: &std::path::Path, track: &Track) -> Option<Vec<u8>> {
+    if (track.source_id != "internal" && !track.source_id.starts_with("uuid:")) || !track.book {
+        return None;
+    }
+    let file = cover_path(cache, track);
+    if std::fs::symlink_metadata(&file)
+        .ok()
+        .is_some_and(|m| m.is_file() && m.len() == ART_BYTES as u64)
+    {
+        return std::fs::read(file).ok().filter(|b| b.len() == ART_BYTES);
+    }
+    None
+}
+
+#[test]
+fn abs_cover_identity() {
+    let mut t = Track {
+        id: 1,
+        size: 9000,
+        book: true,
+        source_id: "internal".into(),
+        path: "/media/internal/music/Audiobooks/Audiobookshelf/a/01.m4b".into(),
+        ..Default::default()
+    };
+    let cache = std::path::Path::new("cache");
+    let a = cover_path(cache, &t);
+    t.path = "/media/internal/music/Audiobooks/Audiobookshelf/b/01.m4b".into();
+    assert_ne!(a, cover_path(cache, &t));
+    t.book = false;
+    assert_eq!(cover_path(cache, &t), cache.join("1-9000-0.rgba"));
+}
+
 pub(crate) fn publish_artwork(
     cache: &std::path::Path,
     track: &Track,
@@ -93,7 +147,7 @@ pub(crate) fn publish_artwork(
     if let Ok(folder) = pinned_folder_artwork(pinned) {
         return Some(folder);
     }
-    let path = cache.join(format!("{}-{}-{}.rgba", track.id, track.size, track.mtime));
+    let path = cover_path(cache, track);
     let cached = decoder
         .metadata
         .artwork

@@ -344,6 +344,7 @@ pub(crate) fn run() -> Result<(), String> {
         scrobble_queue: reborn_platform::scrobble::Queue::new(root.join("state/scrobbles.jsonl")),
         clock_trusted: None,
         lastfm: scrobbling::LastFm::load(&root),
+        abs: Default::default(),
         radio_logos: if headless {
             None
         } else {
@@ -987,7 +988,7 @@ impl MainLoop {
                             art: artwork::Art::Logo(file),
                             cache: cache.clone(),
                         });
-                    } else if rt.ui.radio.online {
+                    } else if rt.ui.radio.online && !url.is_empty() {
                         if let Some(fetcher) = &mut rt.radio_logos {
                             fetcher.want(key, &url);
                         }
@@ -1016,7 +1017,7 @@ impl MainLoop {
                                     cache: cache.clone(),
                                 });
                             }
-                        } else if rt.ui.radio.online {
+                        } else if rt.ui.radio.online && !url.is_empty() {
                             if let Some(fetcher) = &mut rt.radio_logos {
                                 fetcher.want(key, &url);
                             }
@@ -1636,6 +1637,9 @@ impl MainLoop {
         rt.whats_new_tick();
         rt.lost_peer_tick();
         rt.scrobble_tick();
+        rt.abs
+            .tick(&rt.root, &mut rt.ui, &mut rt.model, &mut rt.dirty);
+        rt.abs_transport();
         rt.note_history();
         rt.lastfm_tick();
     }
@@ -2267,7 +2271,11 @@ impl MainLoop {
                 self.render_time.elapsed(),
             )
         };
-        let interval = if rt.sleep_fade_near() {
+        // Once Play is pressed, hand off the prepared decoder promptly
+        // even if the sink opens just after this pass.
+        let interval = if rt.playback.has_pending_start() {
+            interval.min(Duration::from_millis(5))
+        } else if rt.sleep_fade_near() {
             interval.min(Duration::from_millis(50))
         } else {
             interval

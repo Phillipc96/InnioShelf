@@ -231,6 +231,11 @@ impl Ui {
             .clone()
             .or_else(|| self.row_at(m, tracks, target).map(|r| r.key))
             .unwrap_or_default();
+        if menu_key.starts_with("v11/") {
+            Self::close_modal(m);
+            self.innio_action(m, menu_key);
+            return Effect::None;
+        }
         if menu_key == "book_speed" {
             if let Some((book, _)) = m.book_part() {
                 self.speed_draft = Some(reborn_core::books::speed_percent(book.speed));
@@ -561,6 +566,59 @@ impl Ui {
                             password,
                             hidden,
                         }
+                    }
+                    Purpose::AbsSearch => {
+                        self.keyboard = None;
+                        Self::go(m, Screen::AbsResults, text.trim().to_lowercase());
+                        Effect::None
+                    }
+                    Purpose::AbsHome => {
+                        let url = text.trim().trim_end_matches('/');
+                        if !crate::innio::home_url(url) {
+                            self.flash("Enter https://host or https://host:port");
+                            return Effect::None;
+                        }
+                        self.shelf.settings.extra.home_url = url.to_owned();
+                        self.shelf.changed = true;
+                        self.keyboard = None;
+                        Effect::None
+                    }
+                    Purpose::AbsServer => {
+                        let url = text.trim_end_matches('/');
+                        if !url
+                            .strip_prefix("https://")
+                            .is_some_and(|s| !s.is_empty() && !s.starts_with('/'))
+                            || url.contains(['@', '?', '#', '\\', '"'])
+                            || url.contains(char::is_whitespace)
+                        {
+                            self.flash("Enter an HTTPS server address");
+                            return Effect::None;
+                        }
+                        self.keyboard = Some(keyboard::Keyboard::new(
+                            Purpose::AbsUsername(url.into()),
+                            "",
+                        ));
+                        Effect::None
+                    }
+                    Purpose::AbsUsername(url) => {
+                        if text.is_empty() {
+                            self.flash("Enter a username");
+                            return Effect::None;
+                        }
+                        self.keyboard =
+                            Some(keyboard::Keyboard::new(Purpose::AbsPassword(url, text), ""));
+                        Effect::None
+                    }
+                    Purpose::AbsPassword(url, user) => {
+                        if k.text.is_empty() {
+                            self.flash("Enter a password");
+                            return Effect::None;
+                        }
+                        self.abs_login = Some((url, user, std::mem::take(&mut k.text)));
+                        self.keyboard = None;
+                        self.abs_status = "Signing in…".into();
+                        self.abs_busy = true;
+                        Effect::None
                     }
                     Purpose::LastFmUser => {
                         if text.is_empty() {

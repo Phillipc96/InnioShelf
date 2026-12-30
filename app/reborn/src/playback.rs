@@ -23,11 +23,14 @@ mod click;
 mod dac_volume;
 mod decode;
 mod media_state;
+mod narration;
 mod output;
+mod preload;
 mod sink;
 /// Fade-in of the first stream after the headphone level went up.
 mod stream;
 use decode::DecodeWorker;
+pub(crate) use media_state::cached_book_art;
 use media_state::*;
 use output::SinkWorker;
 use sink::*;
@@ -84,6 +87,14 @@ impl BoundDecoder {
         dsp: DspConfig,
         cancel: Cancel,
     ) -> Result<Self, String> {
+        if track.source_id == crate::audiobookshelf::stream::SOURCE {
+            let socket = crate::audiobookshelf::stream::open(track)?;
+            let decoder = Decoder::open_range(&socket, track.size, spec, dsp, cancel)?;
+            return Ok(Self {
+                decoder,
+                _source: Source::Radio(Box::new(())),
+            });
+        }
         if track.is_radio() && reborn_platform::fm::is_fm(&track.path.to_string_lossy()) {
             // The tuner's sound as a WAV stream through the same decoder.
             let url = track.path.to_string_lossy();
@@ -168,6 +179,7 @@ struct Job {
     generation: u64,
     id: u64,
     cancel: Cancel,
+    prepared: Option<preload::Handoff>,
 }
 /// What follows the song playing, sent while it plays (a queue edit, the
 /// next song reached): the decoder takes it at its next block instead of the
@@ -237,7 +249,9 @@ pub struct Playback {
     decode: SyncSender<DecodeCommand>,
     /// The decoder thread: woken after every epoch change and command, so its wait on a full
     /// queue (up to one block) never delays a stop, a track change or a seek.
-    decoder: thread::Thread,
+    decoder: Arc<Mutex<Option<thread::Thread>>>,
+    preload: preload::Slot,
+    narration: Arc<AtomicU8>,
     sink: SyncSender<SinkCommand>,
     pub events: Receiver<PlaybackEvent>,
     #[cfg(test)]
@@ -351,7 +365,11 @@ impl Playback {
         let media_state = state.clone();
         let audio_state = state.clone();
         let state_observer = al.clone();
+        let decoder = Arc::new(Mutex::new(None));
+        let narration = Arc::new(AtomicU8::new(0));
         let decode_worker = DecodeWorker {
+            narration: narration.clone(),
+            wake: decoder.clone(),
             dl,
             dr,
             pt,
@@ -363,12 +381,10 @@ impl Playback {
             media_state,
             cache,
         };
-        let decoder = thread::Builder::new()
+        thread::Builder::new()
             .name("playback".into())
-            .spawn(move || decode_worker.run())
-            .map_err(|e| e.to_string())?
-            .thread()
-            .clone();
+            .spawn(move || decode_worker.run_from(None))
+            .map_err(|e| e.to_string())?;
         let output_worker = SinkWorker {
             al,
             sr,
@@ -392,6 +408,8 @@ impl Playback {
             .map_err(|e| e.to_string())?;
         Ok(Self {
             decode: dt,
+            preload: preload::Slot::default(),
+            narration,
             decoder,
             sink: st,
             events: er,
@@ -496,12 +514,12 @@ impl Playback {
         if !self.sink_released {
             return Err("audio sink release acknowledgement required before open".into());
         }
-        let cancel = Cancel::new()?;
         self.hold.store(false, Ordering::Release);
         self.set_volume(dsp.volume);
         // Decode once at neutral user gain; ReplayGain/EQ/headroom/limiting
         // stay in FFmpeg. The live sink applies user attenuation after them.
         dsp.volume = 100;
+        let (cancel, prepared) = self.preload.claim(&track, &music_root, &spec, &dsp)?;
         let (reply, opened) = sync_channel(1);
         let deadline = Instant::now() + open_deadline(&spec);
         let job = Box::new(Job {
@@ -517,6 +535,7 @@ impl Playback {
             generation,
             id,
             cancel: cancel.clone(),
+            prepared,
         });
         match self.sink.try_send(SinkCommand::Open {
             generation,
@@ -621,7 +640,11 @@ impl Playback {
     }
     /// End the decoder thread's wait on a full queue now (see `decoder`).
     fn wake_decoder(&self) {
-        self.decoder.unpark();
+        if let Ok(active) = self.decoder.lock() {
+            if let Some(worker) = active.as_ref() {
+                worker.unpark();
+            }
+        }
     }
     fn invalidate_start(&mut self, generation: u64) {
         self.hold.store(false, Ordering::Release);
@@ -696,6 +719,7 @@ impl Playback {
         result
     }
     pub fn shutdown(&mut self, generation: u64) -> Result<(), String> {
+        self.cancel_preload();
         self.stop(generation);
         let (tx, rx) = sync_channel(1);
         self.sink

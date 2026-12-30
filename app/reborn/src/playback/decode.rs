@@ -3,6 +3,8 @@ use super::*;
 
 /// What the thread owns and shares with `Playback`.
 pub(super) struct DecodeWorker {
+    pub(super) narration: Arc<AtomicU8>,
+    pub(super) wake: Arc<Mutex<Option<thread::Thread>>>,
     pub(super) dl: Observer,
     pub(super) dr: Receiver<DecodeCommand>,
     pub(super) pt: SyncSender<Stream>,
@@ -16,32 +18,48 @@ pub(super) struct DecodeWorker {
 }
 
 impl DecodeWorker {
-    pub(super) fn run(self) {
-        let DecodeWorker {
-            dl,
-            dr,
-            det,
-            de,
-            decode_tempo,
-            ..
-        } = &self;
+    pub(super) fn run_from(mut self, mut first: Option<(Box<Job>, Option<BoundDecoder>)>) {
+        if let Ok(mut active) = self.wake.lock() {
+            *active = Some(thread::current());
+        }
         loop {
-            dl.heartbeat("playback", 20);
-            let job = match dr.recv_timeout(Duration::from_millis(500)) {
-                Ok(DecodeCommand::Load(j)) => j,
-                Ok(DecodeCommand::Stop) => continue,
-                Err(RecvTimeoutError::Timeout) => continue,
-                Err(_) => break,
+            self.dl.heartbeat("playback", 20);
+            let (mut job, prepared) = if let Some(start) = first.take() {
+                start
+            } else {
+                match self.dr.recv_timeout(Duration::from_millis(500)) {
+                    Ok(DecodeCommand::Load(j)) => (j, None),
+                    Ok(DecodeCommand::Stop) | Err(RecvTimeoutError::Timeout) => continue,
+                    Err(_) => break,
+                }
             };
-            if de.load(Ordering::Acquire) != job.generation {
+            if self.de.load(Ordering::Acquire) != job.generation {
                 continue;
             }
+            if let Some(ready) = job.prepared.take() {
+                // Transfer the one command receiver, never a native decoder.
+                match ready.send((Box::new(self), job)) {
+                    Ok(()) => return,
+                    Err(err) => {
+                        let (worker, returned) = err.0;
+                        self = *worker;
+                        job = returned;
+                    }
+                }
+            }
+            let DecodeWorker {
+                dl,
+                det,
+                de,
+                decode_tempo,
+                ..
+            } = &self;
             decode_tempo.store((job.dsp.tempo() * 1000.).round() as u64, Ordering::Release);
             // A station may wait up to 45 s for data while it reconnects
             // (media.c RB_STREAM_STALL_MS); that is not a stuck worker.
             let heartbeat_s = if job.track.is_radio() { 60 } else { 20 };
             dl.heartbeat("playback", heartbeat_s);
-            let operation = self.play(&job, heartbeat_s);
+            let operation = self.play(&job, heartbeat_s, prepared);
             if let Err(e) = operation {
                 if de.load(Ordering::Acquire) == job.generation {
                     dl.add("ffmpeg_decode_errors", 1.);
@@ -68,7 +86,12 @@ impl DecodeWorker {
 
     /// Play one job: open its track (and the queue after it), then decode, crossfade or join
     /// gaplessly and stream to the sink thread until the job ends or is replaced.
-    fn play(&self, job: &Job, heartbeat_s: u64) -> Result<(), String> {
+    fn play(
+        &self,
+        job: &Job,
+        heartbeat_s: u64,
+        prepared: Option<BoundDecoder>,
+    ) -> Result<(), String> {
         let DecodeWorker {
             dl,
             pt,
@@ -103,13 +126,19 @@ impl DecodeWorker {
             rate: job.spec.rate,
             format: processing_format,
         };
-        let mut decoder = BoundDecoder::open(
-            &tracks[0],
-            &job.music_root,
-            output,
-            job.dsp.clone(),
-            job.cancel.clone(),
-        )?;
+        let opening = Instant::now();
+        let preloaded = prepared.is_some();
+        let mut decoder = match prepared {
+            Some(decoder) => decoder,
+            None => BoundDecoder::open(
+                &tracks[0],
+                &job.music_root,
+                output,
+                job.dsp.clone(),
+                job.cancel.clone(),
+            )?,
+        };
+        let open_ms = opening.elapsed().as_millis() as u64;
         update_media_state(
             media_state,
             &tracks[0],
@@ -130,6 +159,11 @@ impl DecodeWorker {
         if job.position > 0 && !tracks[0].is_radio() {
             decoder.seek(job.position)?;
         }
+        let ready_ms = opening.elapsed().as_millis() as u64;
+        let mut report_start = tracks[0].book;
+        let spoken = preload::eligible(&job.track, &job.music_root)
+            || job.track.source_id == crate::audiobookshelf::stream::SOURCE;
+        let mut speech = narration::Speech::default();
         let overlap_frames =
             (u64::from(job.spec.rate) * u64::from(job.dsp.crossfade_ms) / 1000) as usize;
         let mut tail = TailWindow::new(job.spec.rate, processing_format);
@@ -234,7 +268,31 @@ impl DecodeWorker {
                     }
                 }
             }
-            if let Some(block) = read_pending_or_decoder(&mut decoder, &mut decoder_pending)? {
+            if let Some(mut block) = read_pending_or_decoder(&mut decoder, &mut decoder_pending)? {
+                if spoken
+                    && tracks[current_index].book
+                    && !speech.keep(&mut block, self.narration.load(Ordering::Relaxed))
+                {
+                    continue;
+                }
+                if report_start {
+                    report_start = false;
+                    let elapsed_ms = opening.elapsed().as_millis() as u64;
+                    dl.emit(
+                        Level::Info,
+                        "audio",
+                        "book_ready",
+                        "First audiobook block decoded",
+                        Some(job.id),
+                        json!({
+                            "generation":job.generation,
+                            "preloaded":preloaded,
+                            "open_ms":open_ms,
+                            "setup_seek_ms":ready_ms.saturating_sub(open_ms),
+                            "decode_ms":elapsed_ms.saturating_sub(ready_ms)
+                        }),
+                    );
+                }
                 let packet_delta = block.packets.saturating_sub(packet_count);
                 packet_count = packet_count.max(block.packets);
                 dl.add("ffmpeg_packets_decoded", packet_delta as f64);

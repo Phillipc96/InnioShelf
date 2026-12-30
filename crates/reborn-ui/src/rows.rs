@@ -651,12 +651,17 @@ impl Ui {
 
 /// Now Playing's hold menu for a book (Previous/Next Chapter: Y2Linux #103).
 fn playing_book_rows(m: &AppModel, book: &reborn_core::books::Listening) -> Vec<Item> {
-    vec![
+    let mut rows = vec![
         Item::new("Chapters", "book_chapters"),
         Item::new("Previous Chapter", "book_chapter_previous"),
         Item::new("Next Chapter", "book_chapter_next"),
         Item::new("Speed", "book_speed").with_secondary(format!("{}×", speed_label(book.speed))),
         Item::new("Sleep Timer", "sleep_timer").with_secondary(sleep_label(m, true)),
         Item::new("Up Next", "show_queue"),
-    ]
+    ];
+    if book.key.starts_with("abs_book:") {
+        rows.insert(1, Item::new("Add Bookmark", "v11/add"));
+        rows.insert(2, Item::new("Bookmarks", format!("v11/marks/{}", book.key)));
+    }
+    rows
 }

@@ -345,7 +345,9 @@ impl Runtime {
             Effect::SetBookFinished(key, finished) => self.set_book_finished(&key, finished)?,
             Effect::ForgetBook(key) => self.forget_book(&key)?,
             Effect::LoadChapters(key) => {
-                if let Some(book) = self.book_by_key(&key) {
+                if key.starts_with("abs_book:") {
+                    self.refresh_abs_chapters();
+                } else if let Some(book) = self.book_by_key(&key) {
                     self.request_chapters(&book);
                 }
             }

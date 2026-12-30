@@ -24,7 +24,85 @@ fn ended_the_queue(before: SleepItem, now: SleepItem, queue: &[reborn_core::Queu
     before.0.is_some() && before.0 != now.0 && before.0.as_ref() == queue.last()
 }
 
+/// An automatic timer is offered only once per active listening period.
+/// Turning it off by hand suppresses the next tick, even during a seek.
+#[derive(Default)]
+pub(crate) struct Night {
+    checked: Option<Instant>,
+    settings: (u16, u8, u8),
+    armed: bool,
+    automatic_until: Option<Instant>,
+}
+
+fn in_window(hour: u8, start: u8, end: u8) -> bool {
+    if start > end {
+        hour >= start || hour < end
+    } else {
+        hour >= start && hour < end
+    }
+}
+
 impl Runtime {
+    fn night_timer_tick(&mut self) {
+        let options = &self.ui.shelf.settings.extra;
+        let config = (
+            options.night_sleep.min(180),
+            options.night_start.min(23),
+            options.night_end.min(23),
+        );
+        let (mins, start, end) = config;
+        let abs = self
+            .model
+            .book_part()
+            .is_some_and(|(l, _)| l.key.starts_with("abs_book:"));
+        let changed = self.abs.night.settings != config;
+        let disabled = !abs || mins == 0 || start == end;
+        let automatic = self.abs.night.automatic_until;
+        if (disabled || changed)
+            && automatic.is_some()
+            && automatic == self.model.sleep_timer.and_then(|t| t.until)
+        {
+            self.set_sleep_timer(SleepChoice::Off);
+        }
+        let night = &mut self.abs.night;
+        if changed || disabled {
+            *night = Night {
+                settings: config,
+                ..Night::default()
+            };
+        }
+        if disabled || self.model.playback == PlaybackState::Buffering {
+            return;
+        }
+        if self.model.playback != PlaybackState::Playing {
+            night.armed = false;
+            night.checked = None;
+            return;
+        }
+        if night
+            .checked
+            .is_some_and(|at| at.elapsed() < Duration::from_secs(15))
+        {
+            return;
+        }
+        night.checked = Some(Instant::now());
+        let Ok(utc) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
+            return;
+        };
+        let local = reborn_core::clock::zone(&self.model.settings.time_zone)
+            .unwrap_or(reborn_core::clock::Rule::UTC)
+            .local(utc.as_secs() as i64);
+        if !in_window(local.hour, start, end) {
+            night.armed = false;
+            return;
+        }
+        if !std::mem::replace(&mut night.armed, true) && self.model.sleep_timer.is_none() {
+            self.set_sleep_timer(SleepChoice::Minutes(mins));
+            self.abs.night.automatic_until = self.model.sleep_timer.and_then(|t| t.until);
+            self.ui.flash("Night sleep timer started");
+        }
+    }
+
     pub(crate) fn set_sleep_timer(&mut self, choice: SleepChoice) {
         self.end_sleep_fade();
         let item = self.model.sleep_item();
@@ -101,6 +179,10 @@ impl Runtime {
 
     /// Every pass of the main loop: fade, pause when due.
     pub(crate) fn sleep_timer_tick(&mut self) {
+        let opts = &self.ui.shelf.settings.extra;
+        self.playback
+            .set_narration(opts.voice_boost, opts.skip_silence);
+        self.night_timer_tick();
         let Some(timer) = self.model.sleep_timer else {
             self.sleep_minutes_shown = None;
             return;
@@ -147,6 +229,22 @@ impl Runtime {
         if !playing || self.model.sleep_item() == timer.item {
             return;
         }
+        // An ABS chapter may span files. Its queue entry changes in
+        // the middle of the chapter, without ending a chapter timer.
+        let item = self.model.sleep_item();
+        if timer.choice == SleepChoice::EndOfItem
+            && timer.item.1 == item.1
+            && self.model.book_part().is_some_and(|(l, part)| {
+                l.key.starts_with("abs_book:")
+                    && item
+                        .1
+                        .and_then(|n| l.chapters.get(n))
+                        .is_some_and(|span| span.part < part)
+            })
+        {
+            self.model.sleep_timer = Some(SleepTimer { item, ..timer });
+            return;
+        }
         // End of Queue: only the last entry's end pauses; before it the timer moves on.
         if timer.choice == SleepChoice::EndOfQueue
             && !ended_the_queue(
@@ -185,6 +283,16 @@ impl Runtime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn night_window_crosses_midnight_and_excludes_the_end() {
+        assert!(in_window(22, 22, 6));
+        assert!(in_window(0, 22, 6));
+        assert!(!in_window(6, 22, 6));
+        assert!(!in_window(21, 22, 6));
+        assert!(in_window(15, 14, 16));
+        assert!(!in_window(15, 15, 15));
+    }
 
     #[test]
     fn only_the_last_entry_ending_ends_the_queue() {

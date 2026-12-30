@@ -14,6 +14,15 @@ use y2p_contract::lenient::Shaped;
 use y2p_contract::storage::{Identity, MediaRecord, Y2MediaClaim};
 use y2p_contract::usb::Receipt;
 
+/// A healthy card outside a temporary media write window.
+pub fn sd_protected() -> bool {
+    fs::read("/run/y2/media-mount.json")
+        .ok()
+        .and_then(|data| serde_json::from_slice::<MediaRecord>(&data).ok())
+        .and_then(|record| record.read_only())
+        == Some(y2p_contract::storage::ReadOnly::Protected)
+}
+
 pub struct PinnedTrack {
     _file: fs::File,
     _parent: fs::File,

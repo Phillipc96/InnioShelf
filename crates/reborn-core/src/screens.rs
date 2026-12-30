@@ -10,6 +10,18 @@ pub enum Screen {
     #[serde(alias = "main")]
     Home,
     Music,
+    Audiobookshelf,
+    AbsContinue,
+    AbsRecent,
+    AbsDownloads,
+    AbsAll,
+    AbsGenres,
+    AbsGenre,
+    AbsResults,
+    AbsOptions,
+    AbsReader,
+
+    AbsDetail,
     Artists,
     Albums,
     /// Genres from the files' tags; each opens its albums.

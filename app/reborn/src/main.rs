@@ -17,6 +17,7 @@ mod playback;
 mod playlists;
 mod runtime;
 mod scrobbling;
+mod audiobookshelf;
 mod share;
 mod skins;
 mod sleep_timer;
@@ -371,6 +372,7 @@ struct Runtime {
     clock_trusted: Option<(Instant, bool)>,
     /// Last.fm: the app's key, the listener's session, sign-in and sending.
     lastfm: scrobbling::LastFm,
+    abs: audiobookshelf::Client,
     /// Station logos: downloads (once per logo) and the logo shown as Now
     /// Playing's picture.
     radio_logos: Option<LogoFetcher>,

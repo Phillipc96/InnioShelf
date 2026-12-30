@@ -815,6 +815,18 @@ impl Decoder {
         let name = CString::new(format!("rbpipe:{}", pipe.as_raw_fd())).map_err(|_| "NUL")?;
         Self::open_named(name, spec, dsp, cancel)
     }
+    pub fn open_range(
+        socket: &std::os::unix::net::UnixStream,
+        size: u64,
+        spec: OutputSpec,
+        dsp: DspConfig,
+        cancel: Cancel,
+    ) -> Result<Self, String> {
+        use std::os::fd::AsRawFd;
+        let name =
+            CString::new(format!("rbrange:{}:{size}", socket.as_raw_fd())).map_err(|_| "NUL")?;
+        Self::open_named(name, spec, dsp, cancel)
+    }
     fn open_named(
         name: CString,
         spec: OutputSpec,

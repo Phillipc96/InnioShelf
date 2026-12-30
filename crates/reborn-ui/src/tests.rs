@@ -303,7 +303,7 @@ fn music_holds_the_library_lists_and_back_returns_through_it() {
     let mut ui = radios();
     let mut m = app(Screen::Home);
     let tracks = m.library.tracks.clone();
-    m.navigation.focus = 1;
+    m.navigation.focus = 2;
     ui.action(&mut m, &tracks, Action::Select);
     assert_eq!(m.screen, Screen::Music);
     let rows = ui.rows(&m, &tracks);
@@ -328,7 +328,7 @@ fn music_holds_the_library_lists_and_back_returns_through_it() {
     assert_eq!(m.screen, Screen::Music);
     ui.action(&mut m, &tracks, Action::Back);
     assert_eq!(m.screen, Screen::Home);
-    assert_eq!(m.navigation.focus, 1);
+    assert_eq!(m.navigation.focus, 2);
 }
 
 #[test]
@@ -346,6 +346,7 @@ fn pinned_music_lists_stand_after_music_on_home() {
         labels,
         [
             "Now Playing",
+            "InnioShelf",
             "Music",
             "Albums",
             "Genres",
@@ -449,11 +450,14 @@ fn home_places_can_be_hidden_but_now_playing_and_settings_stay() {
     ] {
         m.settings.show_on_home(key, false);
     }
-    assert_eq!(keys(&m), ["now_playing", "settings"]);
+    assert_eq!(keys(&m), ["now_playing", "audiobookshelf", "settings"]);
     assert_eq!(summary(&mut m), "4 hidden");
     // Pinned lists still stand on Home without Music.
     m.settings.pin_home("albums", true);
-    assert_eq!(keys(&m), ["now_playing", "albums", "settings"]);
+    assert_eq!(
+        keys(&m),
+        ["now_playing", "audiobookshelf", "albums", "settings"]
+    );
     assert_eq!(summary(&mut m), "1 added, 4 hidden");
     let quads = ui.draw(&m, &tracks, false);
     assert_eq!(crate::focus_target_count(&quads), 1);
@@ -461,7 +465,16 @@ fn home_places_can_be_hidden_but_now_playing_and_settings_stay() {
     m.settings.show_on_home("music", true);
     m.settings.show_on_home("radio", true);
     m.settings.pin_home("albums", false);
-    assert_eq!(keys(&m), ["now_playing", "music", "radio", "settings"]);
+    assert_eq!(
+        keys(&m),
+        [
+            "now_playing",
+            "audiobookshelf",
+            "music",
+            "radio",
+            "settings"
+        ]
+    );
     assert_eq!(summary(&mut m), "Playlists, Search hidden");
     m.screen = Screen::Music;
     assert_eq!(
@@ -486,6 +499,7 @@ fn home_places_can_be_hidden_but_now_playing_and_settings_stay() {
         keys(&m),
         [
             "now_playing",
+            "audiobookshelf",
             "music",
             "playlists",
             "radio",
@@ -527,7 +541,7 @@ fn back_to_home_after_a_home_menu_change_keeps_the_place_focused() {
     }
     assert_eq!(m.screen, Screen::Home);
     assert_eq!(home(&ui, &m)[m.navigation.focus], "settings");
-    assert_eq!(home(&ui, &m).len(), 7);
+    assert_eq!(home(&ui, &m).len(), 8);
 }
 
 /// The library plus "Momo", three 60-s parts in a Hörbücher folder.
@@ -565,7 +579,10 @@ fn audiobooks_stand_on_home_once_there_is_a_book_and_can_be_switched_off() {
     );
     with_book(&mut m);
     ui.invalidate_catalog();
-    assert_eq!(keys(&ui, &m)[..3], ["now_playing", "music", "audiobooks"]);
+    assert_eq!(
+        keys(&ui, &m)[..4],
+        ["now_playing", "audiobookshelf", "music", "audiobooks"]
+    );
     m.screen = Screen::HomeMenu;
     assert_eq!(
         select_key(&mut ui, &mut m, "home_audiobooks"),
@@ -1131,6 +1148,7 @@ fn root_is_a_small_music_player_menu() {
         labels,
         [
             "Now Playing",
+            "InnioShelf",
             "Music",
             "Playlists",
             "Radio",
@@ -4172,7 +4190,7 @@ fn a_computer_connecting_shows_a_message_and_the_usb_symbol_but_never_blocks() {
     let mut m2 = app(Screen::Home);
     m2.platform.snapshot.usb = UsbTransfer::Ready;
     ui.observe(&m2);
-    m2.navigation.focus = 1;
+    m2.navigation.focus = 2;
     ui.model_action(&mut m2, Action::Select);
     assert_eq!(m2.screen, Screen::Music);
     // Copying says so; the symbol stays while the cable is in.
@@ -4526,8 +4544,8 @@ fn home_rows_keep_their_places_when_another_is_chosen() {
 fn home_with_many_places_scrolls_and_its_marker_fits_its_row() {
     let ui = radios();
     let m = full_home();
-    assert_eq!(ui.rows(&m, &m.library.tracks).len(), 11);
-    for focus in 0..11 {
+    assert_eq!(ui.rows(&m, &m.library.tracks).len(), 12);
+    for focus in 0..12 {
         let mut m = m.clone();
         m.navigation.focus = focus;
         let quads = ui.draw(&m, &m.library.tracks, false);
@@ -4571,9 +4589,10 @@ fn home_with_many_places_scrolls_and_its_marker_fits_its_row() {
     let (text, veil) = below(&m);
     assert!(text > 0 && veil > 0, "{text} {veil}");
     let mut end = m.clone();
-    end.navigation.focus = 10;
+    end.navigation.focus = 11;
     assert_eq!(below(&end), (0, 0), "the last window has nothing below");
-    let few = app(Screen::Home);
+    let mut few = app(Screen::Home);
+    few.settings.show_on_home("radio", false);
     assert!(ui.rows(&few, &few.library.tracks).len() <= 6);
     assert_eq!(below(&few), (0, 0));
 }
@@ -6638,7 +6657,7 @@ fn motion_waves_while_playing_slides_screens_and_glides_focus() {
     // A new screen slides in over the last one; one focus target only.
     let mut m = app(Screen::Home);
     ui.draw(&m, &tracks, false);
-    m.navigation.focus = 1;
+    m.navigation.focus = 2;
     ui.model_action(&mut m, Action::Select);
     assert_eq!(m.screen, Screen::Music);
     let sliding = ui.draw(&m, &tracks, false);
@@ -9687,6 +9706,7 @@ fn home_menu_moves_a_place_and_home_follows_its_order() {
             "playlists",
             "radio",
             "search",
+            "audiobookshelf",
             "music",
             "settings"
         ]
@@ -10182,4 +10202,463 @@ fn battery_saver_is_a_picker_of_battery() {
     m.platform.battery.cable = false;
     let page = crate::pages::page(&ui, &m, &m.library.tracks.clone());
     assert_eq!(page.rows[0].secondary, "On now");
+}
+
+#[test]
+fn audiobookshelf_above_music_with_wheel_navigation() {
+    let mut ui = Ui::default();
+    let mut m = app(Screen::Home);
+    for order in [vec![], vec!["radio".into(), "music".into()]] {
+        m.settings.home_order = order;
+        let rows = ui.rows(&m, &[]);
+        let pos = rows.iter().position(|r| r.key == "music").unwrap();
+        assert_eq!(rows[pos - 1].label, "InnioShelf");
+    }
+    select_key(&mut ui, &mut m, "audiobookshelf");
+    assert_eq!(m.screen, Screen::Audiobookshelf);
+    assert_eq!(
+        ui.rows(&m, &[])
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "Continue Listening",
+            "Recently Added",
+            "Series",
+            "Authors",
+            "Narrators",
+            "Genres",
+            "All Books",
+            "Search",
+            "Collections",
+            "Downloads",
+            "Settings"
+        ]
+    );
+    select_key(&mut ui, &mut m, "abs_continue");
+    assert_eq!(m.screen, Screen::AbsContinue);
+    ui.model_action(&mut m, Action::Back);
+    select_key(&mut ui, &mut m, "abs_recent");
+    assert_eq!(m.screen, Screen::AbsRecent);
+}
+
+#[test]
+fn audiobookshelf_setup_is_personal_and_masks_secrets() {
+    let mut ui = Ui::default();
+    let mut m = app(Screen::Audiobookshelf);
+    select_key(&mut ui, &mut m, "abs_settings");
+    select_key(&mut ui, &mut m, "abs_setup");
+    assert_eq!(ui.keyboard.as_ref().unwrap().text, "https://");
+    for text in ["https://example.org/books/", "reader"] {
+        ui.keyboard.as_mut().unwrap().text = text.into();
+        ui.model_action(&mut m, Action::ContextMenu);
+    }
+    ui.keyboard.as_mut().unwrap().text = "demo-secret".into();
+    assert!(!drawn_text(&ui.draw(&m, &m.library.tracks, false)).contains("demo-secret"));
+    ui.model_action(&mut m, Action::ContextMenu);
+    assert_eq!(
+        ui.abs_login.take(),
+        Some((
+            "https://example.org/books".into(),
+            "reader".into(),
+            "demo-secret".into()
+        ))
+    );
+    ui.abs_busy = false;
+    ui.model_action(&mut m, Action::Back);
+    ui.abs_recent.push(Item::new("Sample", "abs_book:123"));
+    select_key(&mut ui, &mut m, "abs_recent");
+    select_key(&mut ui, &mut m, "abs_book:123");
+    select_key(&mut ui, &mut m, "abs_play");
+    assert_eq!(ui.abs_play.as_deref(), Some("123"));
+}
+
+#[test]
+fn offline_download_plays_during_refresh() {
+    let mut ui = Ui::default();
+    let mut m = app(Screen::Audiobookshelf);
+    ui.abs_busy = true;
+    ui.abs_downloads.push(Item::new("Saved", "abs_book:123"));
+    select_key(&mut ui, &mut m, "abs_downloads");
+    assert_eq!(m.screen, Screen::AbsDownloads);
+    select_key(&mut ui, &mut m, "abs_book:123");
+    assert_eq!(ui.rows(&m, &[])[0].label, "Play");
+    select_key(&mut ui, &mut m, "abs_play");
+    assert_eq!(ui.abs_play.as_deref(), Some("123"));
+}
+
+#[test]
+fn all_shelves_share_options_without_leaking_filters() {
+    let mut ui = Ui::default();
+    for screen in [
+        Screen::AbsAll,
+        Screen::AbsContinue,
+        Screen::AbsRecent,
+        Screen::AbsDownloads,
+        Screen::AbsGenres,
+        Screen::AbsGenre,
+        Screen::AbsResults,
+    ] {
+        let mut m = app(screen);
+        ui.model_action(&mut m, Action::ContextMenu);
+        assert_eq!(m.screen, Screen::AbsOptions);
+        assert_eq!(
+            ui.rows(&m, &[]).len(),
+            if screen == Screen::AbsContinue {
+                14
+            } else {
+                13
+            }
+        );
+        select_key(&mut ui, &mut m, "view:grid");
+        assert_eq!(m.screen, screen);
+        assert!(ui.shelf.pref(screen).grid);
+    }
+    ui.shelf.connected = true;
+    for (key, title, seconds, epub) in [
+        ("a", "Alpha", 0, true),
+        ("b", "Beta", 100, true),
+        ("c", "Cora", 300, false),
+    ] {
+        ui.shelf.books.insert(
+            format!("abs_book:{key}"),
+            crate::shelf::Entry {
+                title: title.into(),
+                seconds,
+                epub,
+                audio: seconds > 0,
+                genres: vec!["Fiction".into()],
+                ..Default::default()
+            },
+        );
+    }
+    let mut m = app(Screen::AbsAll);
+    ui.shelf.change("all", "long");
+    assert_eq!(ui.rows(&m, &[])[0].label, "Cora");
+    ui.shelf.change("all", "epub");
+    let rows = ui.rows(&m, &[]);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1].label, "Alpha");
+    select_key(&mut ui, &mut m, "abs_book:a");
+    assert_eq!(ui.rows(&m, &[])[0].label, "Read Ebook");
+    m = app(Screen::AbsGenre);
+    m.navigation.filter = "Fiction".into();
+    assert_eq!(ui.rows(&m, &[]).len(), 3);
+    m = app(Screen::AbsResults);
+    m.navigation.filter = "or".into();
+    assert_eq!(ui.rows(&m, &[])[0].label, "Cora");
+}
+#[test]
+fn shelf_options_from_main_menu_persist_and_reader_returns_to_page() {
+    let mut ui = Ui::default();
+    let mut m = app(Screen::Audiobookshelf);
+    for (i, key) in [
+        "continue",
+        "recent",
+        "series",
+        "author",
+        "narrator",
+        "genre",
+        "all",
+        "search",
+        "collection",
+        "downloads",
+    ]
+    .iter()
+    .enumerate()
+    {
+        m.navigation.focus = i;
+        ui.model_action(&mut m, Action::ContextMenu);
+        assert_eq!(m.screen, Screen::AbsOptions);
+        assert_eq!(m.navigation.filter, *key);
+        select_key(&mut ui, &mut m, "view:epub");
+        assert_eq!(m.navigation.focus, i);
+        assert!(ui.shelf.settings.prefs[*key].epub);
+    }
+    let body = "Some words on the page. ".repeat(120);
+    ui.shelf.open("a".into(), body.clone());
+    Ui::open_reader(&mut m);
+    ui.model_action(&mut m, Action::WheelClockwise(1));
+    let offset = ui.shelf.offset;
+    assert!(offset > 0);
+    ui.model_action(&mut m, Action::Select);
+    assert!(ui.shelf.settings.large);
+    let mut second = Ui::default();
+    second.shelf.settings =
+        serde_json::from_slice(&serde_json::to_vec(&ui.shelf.settings).unwrap()).unwrap();
+    second.shelf.open("a".into(), body);
+    assert_eq!(second.shelf.offset, offset);
+    assert!(second.shelf.settings.prefs["all"].epub);
+}
+
+#[test]
+fn continue_auto_download_is_opt_in() {
+    let mut ui = Ui::default();
+    let mut m = app(Screen::AbsContinue);
+    assert!(!ui.shelf.settings.auto_download);
+    for on in [true, false] {
+        ui.model_action(&mut m, Action::ContextMenu);
+        select_key(&mut ui, &mut m, "view:auto");
+        assert_eq!(ui.shelf.settings.auto_download, on);
+        assert_eq!(m.screen, Screen::AbsContinue);
+        assert!(ui.abs_play.is_none());
+    }
+}
+#[test]
+fn abs_book_management_requires_separate_confirmation() {
+    let mut ui = Ui::default();
+    ui.shelf.connected = true;
+    let mut m = app(Screen::AbsContinue);
+    let item = Item::new("Example", "abs_book:123");
+    ui.abs_continue.push(item.clone());
+    select_key(&mut ui, &mut m, "abs_book:123");
+    select_key(&mut ui, &mut m, "abs_stream");
+    assert_eq!(ui.shelf.stream.take().as_deref(), Some("abs_book:123"));
+    ui.abs_downloads.push(item);
+    for screen in [Screen::AbsContinue, Screen::AbsDownloads] {
+        m = app(screen);
+        select_key(&mut ui, &mut m, "abs_book:123");
+        assert_eq!(ui.rows(&m, &[]).last().unwrap().key, "abs_reset");
+        select_key(&mut ui, &mut m, "abs_remove");
+        assert_eq!(ui.rows(&m, &[])[0].key, "abs_cancel");
+        select_key(&mut ui, &mut m, "abs_cancel");
+        assert!(ui.shelf.remove.is_none());
+        select_key(&mut ui, &mut m, "abs_remove");
+        select_key(&mut ui, &mut m, "abs_delete");
+        assert!(ui.shelf.reset.is_none());
+        assert_eq!(ui.shelf.remove.take().as_deref(), Some("abs_book:123"));
+        select_key(&mut ui, &mut m, "abs_reset");
+        select_key(&mut ui, &mut m, "abs_confirm");
+        assert_eq!(ui.shelf.reset.take().as_deref(), Some("abs_book:123"));
+        assert!(ui.shelf.remove.is_none());
+    }
+}
+
+#[test]
+fn abs_defaults_and_overrides_survive_restart() {
+    let mut m = app(Screen::Audiobookshelf);
+    let mut ui = Ui::default();
+    select_key(&mut ui, &mut m, "abs_settings");
+    select_key(&mut ui, &mut m, "abs_sort");
+    select_key(&mut ui, &mut m, "abs_sort:4");
+    assert_eq!(ui.shelf.pref(Screen::AbsAll).sort, 4);
+    ui.shelf.change("genre", "az");
+    assert_eq!(ui.shelf.pref(Screen::AbsGenre).sort, 1);
+    assert_eq!(ui.shelf.pref(Screen::AbsResults).sort, 4);
+    ui.shelf.change("genre", "default");
+    assert_eq!(ui.shelf.pref(Screen::AbsGenre).sort, 4);
+    select_key(&mut ui, &mut m, "abs_speed");
+    select_key(&mut ui, &mut m, "abs_speed:145");
+    ui.shelf.settings.speeds.insert("a".into(), 125);
+    assert_eq!(ui.shelf.settings.speed_for("a"), 1.25);
+    select_key(&mut ui, &mut m, "abs_remember");
+    select_key(&mut ui, &mut m, "abs_auto");
+    let mut restored = Ui::default();
+    restored.shelf.settings =
+        serde_json::from_slice(&serde_json::to_vec(&ui.shelf.settings).unwrap()).unwrap();
+    assert_eq!(restored.shelf.settings.speed_for("a"), 1.45);
+    assert_eq!(restored.shelf.pref(Screen::AbsGenre).sort, 4);
+    assert!(restored.shelf.settings.auto_download);
+}
+
+#[test]
+fn innio_catalog_sections_have_independent_options_and_ordered_series() {
+    use crate::shelf::{Entry, Series};
+    let mut ui = Ui::default();
+    ui.shelf.connected = true;
+    for (id, title, sequence) in [
+        ("b", "Beta", "10"),
+        ("z", "Zulu", "2"),
+        ("a", "Alpha", "2.5"),
+    ] {
+        ui.shelf.books.insert(
+            format!("abs_book:{id}"),
+            Entry {
+                title: title.into(),
+                author: "Casey, Ari".into(),
+                authors: vec!["Casey".into(), "Ari".into(), "Pen Name".into()],
+                narrators: vec!["Reader".into()],
+                series: vec![Series {
+                    name: "Cycle: Special".into(),
+                    sequence: sequence.into(),
+                }],
+                collections: vec!["Favorites".into()],
+                description: "A sample description".into(),
+                published: "1996".into(),
+                audio: true,
+                ..Default::default()
+            },
+        );
+    }
+    let mut m = app(Screen::Home);
+    select_key(&mut ui, &mut m, "audiobookshelf");
+    assert_eq!(m.screen, Screen::Audiobookshelf);
+    for (root, group, name) in [
+        ("abs_authors", "author", "Ari"),
+        ("abs_narrators", "narrator", "Reader"),
+        ("abs_collections", "collection", "Favorites"),
+    ] {
+        select_key(&mut ui, &mut m, root);
+        select_key(&mut ui, &mut m, &format!("abs_group:{group}:{name}"));
+        assert_eq!(ui.rows(&m, &[]).len(), 3);
+        ui.model_action(&mut m, Action::ContextMenu);
+        assert_eq!(m.navigation.filter, group);
+        select_key(&mut ui, &mut m, "view:grid");
+        assert!(ui.shelf.view(&m).grid);
+        assert!(!ui.shelf.pref(Screen::AbsGenre).grid);
+        if group == "author" {
+            select_key(&mut ui, &mut m, "abs_book:z");
+            select_key(&mut ui, &mut m, "abs_info");
+            assert_eq!(m.screen, Screen::AbsReader);
+            assert!(ui.shelf.body.contains("By Casey, Ari"));
+            ui.model_action(&mut m, Action::Back);
+            assert_eq!(m.screen, Screen::AbsDetail);
+            select_key(&mut ui, &mut m, "v11/enqueue/abs_book:z");
+            assert_eq!(
+                ui.shelf.extra.transfer_action.take(),
+                Some(("add".into(), "abs_book:z".into()))
+            );
+            select_key(&mut ui, &mut m, "v11/finish/abs_book:z");
+            assert_eq!(
+                ui.shelf.extra.request.take(),
+                Some(crate::innio::Request::Mark("abs_book:z".into(), true))
+            );
+            ui.model_action(&mut m, Action::Back);
+            assert_eq!(m.screen, Screen::AbsGenre);
+        }
+        ui.model_action(&mut m, Action::Back);
+        ui.model_action(&mut m, Action::Back);
+    }
+    select_key(&mut ui, &mut m, "abs_series");
+    ui.model_action(&mut m, Action::ContextMenu);
+    assert!(!ui.shelf.settings.auto_next);
+    select_key(&mut ui, &mut m, "view:next");
+    assert!(ui.shelf.settings.auto_next);
+    ui.model_action(&mut m, Action::Back);
+    select_key(&mut ui, &mut m, "abs_settings");
+    select_key(&mut ui, &mut m, "abs_next_auto");
+    assert!(!ui.shelf.settings.auto_next);
+    select_key(&mut ui, &mut m, "v11/playback");
+    assert_eq!(m.navigation.filter, "v11/playback");
+    ui.model_action(&mut m, Action::Back);
+    ui.model_action(&mut m, Action::Back);
+    select_key(&mut ui, &mut m, "abs_series");
+    select_key(&mut ui, &mut m, "abs_group:series:Cycle: Special");
+    assert_eq!(
+        ui.rows(&m, &[])
+            .iter()
+            .map(|r| r.key.as_str())
+            .collect::<Vec<_>>(),
+        ["abs_book:z", "abs_book:a", "abs_book:b"]
+    );
+    assert!(!ui.shelf.view(&m).grid);
+    select_key(&mut ui, &mut m, "abs_book:z");
+    select_key(&mut ui, &mut m, "abs_book:a");
+    assert_eq!(m.navigation.filter, "abs_book:a");
+    select_key(&mut ui, &mut m, "abs_info");
+    assert_eq!(m.screen, Screen::AbsReader);
+    for detail in [
+        "A sample description",
+        "1996",
+        "Reader",
+        "Cycle: Special #2.5",
+    ] {
+        assert!(ui.shelf.body.contains(detail));
+    }
+    ui.model_action(&mut m, Action::Back);
+    assert_eq!(m.screen, Screen::AbsDetail);
+    for query in ["alpha", "ari", "reader", "cycle", "pen name"] {
+        m = app(Screen::AbsResults);
+        m.navigation.filter = query.into();
+        assert!(ui.rows(&m, &[]).iter().any(|r| r.key == "abs_book:a"));
+    }
+}
+
+#[test]
+fn innio_progress_filters_are_cached_offline_and_follow_status_changes() {
+    let mut ui = Ui::default();
+    ui.shelf.connected = true;
+    for title in ["a", "b", "c"] {
+        ui.shelf.books.insert(
+            format!("abs_book:{title}"),
+            crate::shelf::Entry {
+                title: title.into(),
+                audio: true,
+                ..Default::default()
+            },
+        );
+    }
+    ui.shelf.replace_progress([
+        ("abs_book:a".into(), 100, true),
+        ("abs_book:b".into(), 123, false),
+    ]);
+    let m = app(Screen::AbsAll);
+    for (choice, want) in [
+        ("finished", "a"),
+        ("unfinished", "bc"),
+        ("unstarted", "c"),
+        ("started", "b"),
+        ("any", "abc"),
+    ] {
+        ui.shelf.change("all", choice);
+        assert_eq!(
+            ui.rows(&m, &[])
+                .iter()
+                .map(|r| r.label.as_str())
+                .collect::<String>(),
+            want
+        );
+    }
+    ui.shelf.change("all", "finished");
+    ui.shelf.set_progress("abs_book:b", 123, true);
+    assert_eq!(ui.rows(&m, &[]).len(), 2);
+    ui.shelf.set_progress("abs_book:a", 0, false);
+    assert_eq!(ui.rows(&m, &[])[0].label, "b");
+    let mut reboot = Ui::default();
+    reboot.shelf.settings =
+        serde_json::from_slice(&serde_json::to_vec(&ui.shelf.settings).unwrap()).unwrap();
+    reboot.shelf.books = ui.shelf.books;
+    reboot.abs_downloads.push(Item::new("b", "abs_book:b"));
+    assert_eq!(reboot.rows(&m, &[]).len(), 1);
+    reboot.shelf.change("all", "any");
+    assert_eq!(reboot.rows(&m, &[]).len(), 1);
+    let old: crate::shelf::Settings = serde_json::from_str(
+        r#"{"large":false,"marks":{},"prefs":{"all":{"grid":true,"epub":false,"sort":1}}}"#,
+    )
+    .unwrap();
+    assert!(old.prefs["all"].grid && !old.auto_next);
+}
+
+#[test]
+fn innio_next_book_uses_numbered_audio_and_respects_library_boundary() {
+    let mut shelf = crate::shelf::Shelf::default();
+    for (id, library, num, audio) in [
+        ("a", "one", "1", true),
+        ("b", "two", "2", true),
+        ("c", "one", "3", false),
+        ("d", "one", "4", true),
+        ("e", "one", "", true),
+    ] {
+        shelf.books.insert(
+            format!("abs_book:{id}"),
+            crate::shelf::Entry {
+                title: id.into(),
+                audio,
+                library: library.into(),
+                series: vec![crate::shelf::Series {
+                    name: "Example".into(),
+                    sequence: num.into(),
+                }],
+                ..Default::default()
+            },
+        );
+    }
+    assert_eq!(shelf.next_book("abs_book:a").as_deref(), Some("abs_book:d"));
+    assert_eq!(shelf.next_book("abs_book:b"), None);
+    assert_eq!(shelf.next_book("abs_book:d"), None);
+    assert_eq!(shelf.next_book("abs_book:e"), None);
+    let mut books = shelf.books.clone();
+    books.get_mut("abs_book:c").unwrap().audio = true;
+    shelf.install_catalog(books);
+    assert_eq!(shelf.next_book("abs_book:a").as_deref(), Some("abs_book:c"));
 }

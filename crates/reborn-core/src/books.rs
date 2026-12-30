@@ -500,8 +500,38 @@ impl Listening {
             self.part_ms.get(span.part).copied().unwrap_or(0)
         }
     }
+    /// Convert an absolute bookmark or skip target to a file and position.
+    pub fn at_time(&self, mut ms: u64) -> Option<(usize, u64)> {
+        for (part, &duration) in self.part_ms.iter().enumerate() {
+            if duration == 0 {
+                return None;
+            }
+            if ms < duration {
+                return Some((part, ms));
+            }
+            ms -= duration;
+        }
+        let last = self.part_ms.len().checked_sub(1)?;
+        Some((last, self.part_ms[last].saturating_sub(1)))
+    }
+
+    /// A server chapter can continue across a file boundary. Return
+    /// the recorded time in it, excluding the current file position.
+    pub fn chapter_offset(&self, index: usize, part: usize) -> u64 {
+        self.chapters
+            .get(index)
+            .and_then(|c| self.part_ms.get(c.part..part))
+            .map_or(0, |times| times.iter().copied().sum())
+    }
+
     /// The chapter playing at `position_ms` of `part`.
     pub fn chapter_at(&self, part: usize, position_ms: u64) -> Option<usize> {
+        if self.key.starts_with("abs_book:") && part < self.part_ms.len() {
+            return self
+                .chapters
+                .iter()
+                .rposition(|c| (c.part, c.start_ms) <= (part, position_ms));
+        }
         self.chapters
             .iter()
             .rposition(|c| c.part == part && c.start_ms <= position_ms)
@@ -522,7 +552,12 @@ impl Listening {
     pub fn previous(&self, part: usize, position_ms: u64) -> Option<(usize, u64)> {
         let at = self.chapter_at(part, position_ms)?;
         let c = &self.chapters[at];
-        if at == 0 || position_ms.saturating_sub(c.start_ms) > RESTART_AFTER_MS {
+        if at == 0
+            || position_ms
+                .saturating_add(self.chapter_offset(at, part))
+                .saturating_sub(c.start_ms)
+                > RESTART_AFTER_MS
+        {
             return Some((c.part, c.start_ms));
         }
         let p = &self.chapters[at - 1];
@@ -533,7 +568,9 @@ impl Listening {
     /// `None` after the last chapter.
     pub fn chapter_step(&self, part: usize, position_ms: u64, forward: bool) -> Option<usize> {
         let at = self.chapter_at(part, position_ms)?;
-        let into = position_ms.saturating_sub(self.chapters[at].start_ms);
+        let into = position_ms
+            .saturating_add(self.chapter_offset(at, part))
+            .saturating_sub(self.chapters[at].start_ms);
         match forward {
             true => Some(at + 1).filter(|&n| n < self.chapters.len()),
             false if at == 0 || into > RESTART_AFTER_MS => Some(at),

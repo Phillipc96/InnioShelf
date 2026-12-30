@@ -2,6 +2,10 @@
 use crate::*;
 
 impl Ui {
+    pub fn show_abs_playback(m: &mut AppModel) {
+        Self::go(m, Screen::NowPlaying, "");
+    }
+
     pub(crate) fn go(m: &mut AppModel, screen: Screen, filter: impl Into<String>) {
         let filter = filter.into();
         if m.screen != screen || m.navigation.filter != filter {

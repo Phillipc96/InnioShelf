@@ -240,6 +240,8 @@ pub fn now_playing(
     // A broadcast has no end; its LIVE pill says so above.
     let remaining = if radio {
         String::new()
+    } else if let Some(b) = &book {
+        format!("-{}", components::time(b.remaining(position)))
     } else {
         format!("-{}", components::time(length.saturating_sub(position)))
     };

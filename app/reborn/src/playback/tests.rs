@@ -961,7 +961,9 @@ fn stop_send_deadline_covers_a_full_command_queue() {
     let (event_sender, events) = sync_channel(64);
     let mut playback = Playback {
         decode,
-        decoder: thread::current(),
+        decoder: Arc::new(Mutex::new(Some(thread::current()))),
+        preload: preload::Slot::default(),
+        narration: Default::default(),
         sink,
         events,
         #[cfg(test)]
@@ -1000,7 +1002,9 @@ fn stop_with_unavailable_worker_fails_without_blocking() {
     let (event_sender, events) = sync_channel(64);
     let mut playback = Playback {
         decode,
-        decoder: thread::current(),
+        decoder: Arc::new(Mutex::new(Some(thread::current()))),
+        preload: preload::Slot::default(),
+        narration: Default::default(),
         sink,
         events,
         #[cfg(test)]

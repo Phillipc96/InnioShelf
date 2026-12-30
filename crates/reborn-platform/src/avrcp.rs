@@ -86,6 +86,7 @@ impl View {
                     view.length_us = length.saturating_mul(1000).min(i64::MAX as u64) as i64;
                     view.position_us = model
                         .position_ms
+                        .saturating_add(book.chapter_offset(at, part))
                         .saturating_sub(start)
                         .saturating_mul(1000)
                         .min(i64::MAX as u64) as i64;

@@ -69,6 +69,11 @@ pub(crate) fn home_rows(s: &Settings, shelves: (bool, bool)) -> Vec<Item> {
             .filter(|(key, _)| s.home_place_shown(key, has_books, has_videos))
             .map(|(key, label)| row(label, key, "")),
     );
+    let at = rows
+        .iter()
+        .position(|item| item.key == "music")
+        .unwrap_or(1);
+    rows.insert(at, row("InnioShelf", "audiobookshelf", ""));
     rows.push(row("Settings", "settings", ""));
     rows
 }
@@ -202,6 +207,227 @@ pub fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
 fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
     match m.screen {
         Screen::Home => Page::rows(home_rows(&m.settings, ui.home_shelves(tracks))),
+        Screen::Audiobookshelf => Page::rows(vec![
+            row("Continue Listening", "abs_continue", ""),
+            row("Recently Added", "abs_recent", ""),
+            row("Series", "abs_series", ""),
+            row("Authors", "abs_authors", ""),
+            row("Narrators", "abs_narrators", ""),
+            row("Genres", "abs_genres", ""),
+            row("All Books", "abs_all", ""),
+            row("Search", "abs_search", ""),
+            row("Collections", "abs_collections", ""),
+            row("Downloads", "abs_downloads", ""),
+            row("Settings", "abs_settings", &ui.abs_status),
+        ]),
+        Screen::AbsOptions if m.navigation.filter.starts_with("v11/") => {
+            Page::rows(crate::innio::rows(ui, m))
+        }
+        Screen::AbsOptions if m.navigation.filter == "settings" => {
+            let s = &ui.shelf.settings;
+            Page::rows(vec![
+                row(
+                    "Default Sort",
+                    "abs_sort",
+                    crate::shelf::SORTS[s.default_sort.min(4) as usize],
+                ),
+                row(
+                    "Default Playback Speed",
+                    "abs_speed",
+                    format!("{}×", crate::speed_label(s.speed as f32 / 100.)),
+                ),
+                row(
+                    "Remember Speed Per Book",
+                    "abs_remember",
+                    on_off(s.remember),
+                ),
+                row(
+                    "Auto-download Continue Listening",
+                    "abs_auto",
+                    on_off(s.auto_download),
+                ),
+                row(
+                    "Auto-download Next Book",
+                    "abs_next_auto",
+                    on_off(s.auto_next),
+                ),
+                row("Playback Options", "v11/playback", ""),
+                row("Night Sleep Timer", "v11/night", ""),
+                row(
+                    "Download Location",
+                    "v11/location",
+                    crate::innio::destination(s.extra.location),
+                ),
+                row("Manage Downloads", "v11/queue", &ui.shelf.extra.free_space),
+                row(
+                    "Listening History",
+                    "v11/history",
+                    &ui.shelf.extra.sync_status,
+                ),
+                row("Home Wi-Fi", "v11/home", &ui.shelf.settings.extra.home_ssid),
+                disabled(
+                    row("Server Setup", "abs_setup", &ui.abs_status),
+                    !ui.abs_busy,
+                ),
+            ])
+        }
+        Screen::AbsOptions if m.navigation.filter == "sort" => Page::rows(
+            crate::shelf::SORTS
+                .iter()
+                .enumerate()
+                .map(|(i, label)| {
+                    Item::new(*label, format!("abs_sort:{i}")).with_secondary(
+                        if i == ui.shelf.settings.default_sort as usize {
+                            "On"
+                        } else {
+                            ""
+                        },
+                    )
+                })
+                .collect(),
+        ),
+        Screen::AbsOptions if m.navigation.filter == "speed" => Page::rows(
+            (50..=200)
+                .step_by(5)
+                .map(|n| {
+                    Item::new(
+                        format!("{}×", crate::speed_label(n as f32 / 100.)),
+                        format!("abs_speed:{n}"),
+                    )
+                    .with_secondary(if n == ui.shelf.settings.speed {
+                        "On"
+                    } else {
+                        ""
+                    })
+                })
+                .collect(),
+        ),
+        Screen::AbsOptions => Page::rows(ui.shelf.options(&m.navigation.filter)),
+        Screen::AbsReader => Page::default(),
+        Screen::AbsContinue
+        | Screen::AbsRecent
+        | Screen::AbsAll
+        | Screen::AbsGenres
+        | Screen::AbsGenre
+        | Screen::AbsResults
+        | Screen::AbsDownloads => {
+            let rows = ui.shelf.rows(ui, m);
+            if !rows.is_empty() {
+                Page::rows(rows)
+            } else if ui.shelf.view(m).progress != 0 {
+                Page::hero("No matching books", "Hold Center to change filters.")
+            } else if ui.shelf.view(m).epub {
+                Page::hero("No matching ebooks", "Hold Center to change filters.")
+            } else if !ui.abs_status.is_empty() {
+                Page::hero("Audiobookshelf", &ui.abs_status)
+            } else {
+                Page::hero("No books found", "Check your library or search.")
+            }
+        }
+        Screen::AbsDetail => {
+            let key = &m.navigation.filter;
+            let local = ui.abs_downloads.iter().any(|r| &r.key == key);
+            let meta = ui.shelf.books.get(key);
+            let book = ui
+                .abs_continue
+                .iter()
+                .chain(&ui.abs_recent)
+                .chain(&ui.abs_downloads)
+                .find(|r| &r.key == key)
+                .cloned()
+                .or_else(|| meta.map(|b| b.row(key)));
+            if let Some(b) = book {
+                if let Some((target, delete)) = &ui.shelf.prompt {
+                    if target == key {
+                        return if *delete {
+                            Page::hero("Delete this audiobook from Y2?", &b.label).with_rows(vec![
+                                row("Keep Download", "abs_cancel", ""),
+                                row("Delete Download", "abs_delete", ""),
+                            ])
+                        } else {
+                            Page::hero("Reset playback on all devices?", &b.label).with_rows(vec![
+                                row("Cancel", "abs_cancel", ""),
+                                row("Reset Playback", "abs_confirm", ""),
+                            ])
+                        };
+                    }
+                }
+                let mut rows = vec![];
+                if !local && ui.shelf.connected && meta.is_none_or(|b| b.audio) {
+                    rows.push(disabled(
+                        row("Stream", "abs_stream", "Wi-Fi"),
+                        !ui.abs_busy || ui.shelf.automatic,
+                    ));
+                }
+                if local || meta.is_none_or(|b| b.audio && ui.shelf.connected) {
+                    rows.push(disabled(
+                        row(
+                            if local {
+                                "Play"
+                            } else if ui.abs_busy {
+                                "Please wait…"
+                            } else {
+                                "Download & Play"
+                            },
+                            "abs_play",
+                            if local { "Downloaded" } else { &ui.abs_status },
+                        ),
+                        local || !ui.abs_busy,
+                    ));
+                }
+                crate::innio::details(ui, key, local, &mut rows);
+                if meta.is_some_and(|b| b.epub) {
+                    let saved = ui.shelf.saved.contains(key);
+                    rows.push(disabled(
+                        row(
+                            "Read Ebook",
+                            "abs_read",
+                            if saved { "Downloaded" } else { "" },
+                        ),
+                        saved || !ui.abs_busy,
+                    ));
+                    if !saved {
+                        rows.push(disabled(
+                            row("Download Ebook", "abs_save_epub", ""),
+                            !ui.abs_busy,
+                        ));
+                    }
+                }
+                if let Some(entry) = meta {
+                    rows.push(row("Book Details", "abs_info", &entry.published));
+                    if let Some(next) = ui.shelf.next_book(key) {
+                        let available = ui.shelf.connected
+                            || ui.shelf.saved.contains(&next)
+                            || ui.abs_downloads.iter().any(|r| r.key == next);
+                        if let Some(book) = ui.shelf.books.get(&next).filter(|_| available) {
+                            rows.push(
+                                Item::new("Next in Series", next).with_secondary(&book.title),
+                            );
+                        }
+                    }
+                }
+                if local {
+                    rows.push(row("Delete Download", "abs_remove", ""));
+                }
+                if local || ui.abs_continue.iter().any(|r| &r.key == key) {
+                    rows.push(disabled(
+                        row(
+                            "Reset Playback",
+                            "abs_reset",
+                            if ui.shelf.connected {
+                                ""
+                            } else {
+                                "Wi-Fi required"
+                            },
+                        ),
+                        ui.shelf.connected && (!ui.abs_busy || ui.shelf.automatic),
+                    ));
+                }
+                Page::hero(&b.label, &b.secondary).with_rows(rows)
+            } else {
+                Page::hero("Book unavailable", "Return to Audiobookshelf to refresh.")
+            }
+        }
         Screen::Music => Page::rows(music(ui, m, tracks)),
         Screen::HomeMenu => home_menu(ui, m, tracks),
         Screen::NowPlaying if m.current().is_none() => Page::hero(

@@ -163,6 +163,18 @@ impl Ui {
         if self.keyboard.is_some() {
             return self.entry(m, tracks, action);
         }
+        if m.screen == Screen::AbsDetail
+            && action == Action::Back
+            && self.shelf.prompt.take().is_some()
+        {
+            m.navigation.focus = 0;
+            m.navigation.scroll = 0;
+            return Effect::None;
+        }
+        if m.screen == Screen::AbsReader && m.navigation.modal.is_none() && self.shelf.turn(action)
+        {
+            return Effect::None;
+        }
         if let Some(effect) = self.mode_input(m, action) {
             return effect;
         }
@@ -253,6 +265,29 @@ impl Ui {
         if self.quick_menu_hold(m) || m.navigation.modal.is_some() {
             return;
         }
+        if let Some(group) = crate::shelf::section(m) {
+            Self::go(m, Screen::AbsOptions, group);
+            return;
+        }
+        if m.screen == Screen::Audiobookshelf {
+            if let Some(row) = self.row_at(m, tracks, m.navigation.focus) {
+                let section = match row.key.as_str() {
+                    "abs_continue" => "continue",
+                    "abs_recent" => "recent",
+                    "abs_genres" => "genre",
+                    "abs_series" => "series",
+                    "abs_authors" => "author",
+                    "abs_narrators" => "narrator",
+                    "abs_collections" => "collection",
+                    "abs_all" => "all",
+                    "abs_search" => "search",
+                    "abs_downloads" => "downloads",
+                    _ => return,
+                };
+                Self::go(m, Screen::AbsOptions, section);
+            }
+            return;
+        }
         if m.screen == Screen::HomeMenu {
             self.start_home_move(m);
             return;
@@ -324,6 +359,7 @@ impl Ui {
         // fast as a long library list.
         let accelerate = m.navigation.modal.is_none()
             && (Self::is_catalog(m.screen)
+                || crate::shelf::group(m.screen).is_some()
                 || matches!(m.screen, Screen::TimeZone | Screen::Audiobooks))
             && self.row_count(m, tracks) >= ACCELERATED_LIST_MINIMUM;
         let now = Instant::now();
@@ -777,6 +813,165 @@ impl Ui {
         if let Some((screen, filter)) = pages::sub_page(key) {
             Self::go(m, screen, filter);
             m.navigation.focus = crate::customize::picker_focus(self, m, key);
+            return Effect::None;
+        }
+        if m.screen == Screen::AbsDetail
+            && matches!(
+                key,
+                "abs_stream"
+                    | "abs_remove"
+                    | "abs_reset"
+                    | "abs_confirm"
+                    | "abs_delete"
+                    | "abs_cancel"
+            )
+        {
+            let target = m.navigation.filter.clone();
+            let prompt = self.shelf.prompt.take();
+            match key {
+                "abs_stream" => self.shelf.stream = Some(target),
+                "abs_remove" => self.shelf.prompt = Some((target, true)),
+                "abs_reset" => self.shelf.prompt = Some((target, false)),
+                "abs_confirm" if prompt == Some((target.clone(), false)) => {
+                    self.shelf.reset = Some(target)
+                }
+                "abs_delete" if prompt == Some((target.clone(), true)) => {
+                    self.shelf.remove = Some(target)
+                }
+                _ => {}
+            }
+            m.navigation.focus = 0;
+            m.navigation.scroll = 0;
+            return Effect::None;
+        }
+        if key.starts_with("v11/") {
+            self.innio_action(m, key);
+            return Effect::None;
+        }
+        if key == "abs_settings" {
+            Self::go(m, Screen::AbsOptions, "settings");
+            return Effect::None;
+        }
+        if m.screen == Screen::AbsOptions {
+            match key {
+                "abs_sort" => {
+                    Self::go(m, Screen::AbsOptions, "sort");
+                    m.navigation.focus = self.shelf.settings.default_sort.min(4) as usize;
+                    return Effect::None;
+                }
+                "abs_speed" => {
+                    Self::go(m, Screen::AbsOptions, "speed");
+                    m.navigation.focus =
+                        ((self.shelf.settings.speed.clamp(50, 200) - 50) / 5) as usize;
+                    return Effect::None;
+                }
+                "abs_remember" => {
+                    self.shelf.settings.remember = !self.shelf.settings.remember;
+                    self.shelf.changed = true;
+                    return Effect::None;
+                }
+                "abs_next_auto" => {
+                    self.shelf.change("series", "next");
+                    return Effect::None;
+                }
+                "abs_auto" => {
+                    self.shelf.change("continue", "auto");
+                    return Effect::None;
+                }
+                _ => {}
+            }
+            if let Some(n) = key
+                .strip_prefix("abs_sort:")
+                .and_then(|s| s.parse::<u8>().ok())
+                .filter(|n| *n <= 4)
+            {
+                self.shelf.settings.default_sort = n;
+                self.shelf.invalidate();
+                self.shelf.changed = true;
+                Self::back(m);
+                return Effect::None;
+            }
+            if let Some(n) = key
+                .strip_prefix("abs_speed:")
+                .and_then(|s| s.parse::<u16>().ok())
+                .filter(|n| (50..=200).contains(n) && n % 5 == 0)
+            {
+                self.shelf.settings.speed = n;
+                self.shelf.changed = true;
+                Self::back(m);
+                return Effect::None;
+            }
+        }
+        if key == "abs_search" {
+            self.keyboard = Some(crate::keyboard::Keyboard::new(
+                crate::keyboard::Purpose::AbsSearch,
+                "",
+            ));
+            return Effect::None;
+        }
+        let category = match key {
+            "abs_series" => Some("series"),
+            "abs_authors" => Some("author"),
+            "abs_narrators" => Some("narrator"),
+            "abs_collections" => Some("collection"),
+            _ => None,
+        };
+        if let Some(category) = category {
+            Self::go(m, Screen::AbsGenres, category);
+            return Effect::None;
+        }
+        if key == "abs_info" && m.screen == Screen::AbsDetail {
+            if let Some(book) = self.shelf.books.get(&m.navigation.filter) {
+                self.shelf.open(String::new(), book.details());
+                Self::go(m, Screen::AbsReader, "description");
+            }
+            return Effect::None;
+        }
+        if let Some(g) = key
+            .strip_prefix("abs_group:")
+            .or_else(|| key.strip_prefix("abs_genre:"))
+        {
+            Self::go(m, Screen::AbsGenre, g);
+            return Effect::None;
+        }
+        if let Some(k) = key.strip_prefix("view:") {
+            self.shelf.change(&m.navigation.filter, k);
+            Self::back(m);
+            if m.screen != Screen::Audiobookshelf {
+                m.navigation.focus = 0;
+                m.navigation.scroll = 0;
+            }
+            return Effect::None;
+        }
+        if key == "abs_read" || key == "abs_save_epub" {
+            self.shelf.request = Some((m.navigation.filter.clone(), key == "abs_read"));
+            return Effect::None;
+        }
+        if key == "abs_play"
+            && m.screen == Screen::AbsDetail
+            && (!self.abs_busy
+                || self
+                    .abs_downloads
+                    .iter()
+                    .any(|r| r.key == m.navigation.filter))
+        {
+            self.abs_play = m
+                .navigation
+                .filter
+                .strip_prefix("abs_book:")
+                .map(str::to_owned);
+            return Effect::None;
+        }
+        if key == "abs_setup" {
+            self.keyboard = Some(crate::keyboard::Keyboard::new(
+                crate::keyboard::Purpose::AbsServer,
+                "https://",
+            ));
+            return Effect::None;
+        }
+        if key.starts_with("abs_book:") {
+            self.shelf.prompt = None;
+            Self::go(m, Screen::AbsDetail, key);
             return Effect::None;
         }
         if let Some(screen) = route(key) {

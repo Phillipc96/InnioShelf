@@ -33,6 +33,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <ctype.h>
@@ -160,6 +161,7 @@ typedef struct {
   FILE *file;
   /* Internet radio: a pipe from the network fetcher, never a socket. */
   int stream_fd;
+  int64_t range_pos;
   int64_t file_size;
   /* A local file (not radio): its kept seek points (seek_index.c). */
   RbFileIdentity identity;
@@ -1050,6 +1052,27 @@ static int local_read(void *opaque, uint8_t *buffer, int size) {
     if (!remaining) return AVERROR(EFBIG);
     if ((uint64_t)size > remaining) size = (int)remaining;
   }
+  if (!m->file && m->stream_fd > 0) {
+    if (m->range_pos >= m->file_size) return AVERROR_EOF;
+    if (size > 32768) size = 32768;
+    if (size > m->file_size - m->range_pos) size = (int)(m->file_size - m->range_pos);
+    uint64_t req[2] = {(uint64_t)m->range_pos, (uint64_t)size};
+    if (send(m->stream_fd, req, sizeof(req), MSG_NOSIGNAL) != (ssize_t)sizeof(req)) return AVERROR(EIO);
+    int done = 0;
+    while (done < size) {
+      if (interrupted(m->cancel)) return AVERROR_EXIT;
+      struct pollfd fd = {m->stream_fd, POLLIN, 0};
+      int ready = poll(&fd, 1, 50);
+      if (!ready || (ready < 0 && errno == EINTR)) continue;
+      if (ready < 0) return AVERROR(EIO);
+      ssize_t n = read(fd.fd, buffer + done, (size_t)(size - done));
+      if (n <= 0) return AVERROR(EIO);
+      done += (int)n;
+    }
+    m->range_pos += done;
+    m->io_read += (uint64_t)done;
+    return done;
+  }
   size_t n = fread(buffer, 1, (size_t)size, m->file);
   m->io_read += n;
   if (n) return (int)n;
@@ -1060,6 +1083,11 @@ static int64_t local_seek(void *opaque, int64_t offset, int whence) {
   if (interrupted(m->cancel)) return AVERROR_EXIT;
   if (whence & AVSEEK_SIZE) return m->file_size;
   whence &= ~AVSEEK_FORCE;
+  if (!m->file && m->stream_fd > 0) {
+    int64_t base = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? m->range_pos : whence == SEEK_END ? m->file_size : -1;
+    if (base < 0 || offset < -base || offset > m->file_size - base) return AVERROR(EINVAL);
+    return m->range_pos = base + offset;
+  }
   if (fseeko(m->file, offset, whence) != 0) return AVERROR(errno);
   return ftello(m->file);
 }
@@ -1165,6 +1193,14 @@ static int open_input(RbMedia *m, const char *path, RbCancel *cancel) {
   m->f->interrupt_callback = (AVIOInterruptCB){interrupted, cancel};
   int stream = stream_fd_from_path(path);
   if (stream >= 0) return open_stream(m, stream);
+  int channel; long long length; char extra;
+  if (sscanf(path, "rbrange:%d:%lld%c", &channel, &length, &extra) == 2) {
+    struct stat st;
+    if (channel < 3 || length <= 0 || fstat(channel, &st) || !S_ISSOCK(st.st_mode)) return AVERROR(EINVAL);
+    m->stream_fd = fcntl(channel, F_DUPFD_CLOEXEC, 3);
+    if (m->stream_fd < 0) return AVERROR(errno);
+    m->file_size = length;
+  } else {
   int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
   if (fd < 0) return AVERROR(errno);
   struct stat info;
@@ -1176,6 +1212,7 @@ static int open_input(RbMedia *m, const char *path, RbCancel *cancel) {
   m->has_identity = 1;
   m->file = fdopen(fd, "rb");
   if (!m->file) { int error = errno; close(fd); return AVERROR(error); }
+  }
   uint8_t *buffer = av_malloc(32768);
   if (!buffer) return AVERROR(ENOMEM);
   m->io = avio_alloc_context(buffer, 32768, 0, m, local_read, NULL, local_seek);

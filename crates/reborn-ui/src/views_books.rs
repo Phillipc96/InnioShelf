@@ -151,6 +151,9 @@ fn place(m: &AppModel, tracks: &[Track], book: &Book) -> Option<(usize, u64)> {
 }
 
 fn finished(m: &AppModel, tracks: &[Track], book: &Book) -> bool {
+    if book.key.starts_with("abs_book:") {
+        return false;
+    }
     m.library
         .shelf
         .find(book, tracks)
@@ -291,9 +294,28 @@ pub(crate) fn book_rows(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
     rows.into_iter().map(|(_, item)| item).collect()
 }
 
+/// InnioShelf's chapter screen uses the active queue. Its book keys are
+/// distinct from the scan library, and streams never have a library row.
+fn page_book(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Option<Book> {
+    let key = &m.navigation.filter;
+    if !key.starts_with("abs_book:") {
+        return ui.book(tracks, key);
+    }
+    let (l, _) = m.book_part().filter(|(l, _)| &l.key == key)?;
+    Some(Book {
+        key: key.clone(),
+        title: l.title.clone(),
+        author: l.author.clone(),
+        parts: Vec::new(),
+        duration_ms: l.part_ms.iter().sum(),
+        art: None,
+        series: None,
+    })
+}
+
 /// A book's page: Continue (or Play) and Start Over, then its chapters.
 pub(crate) fn page_rows(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Vec<Item> {
-    let Some(book) = ui.book(tracks, &m.navigation.filter) else {
+    let Some(book) = page_book(ui, m, tracks) else {
         return vec![];
     };
     let mut rows = buttons(
@@ -344,7 +366,7 @@ pub(crate) fn book_page(
 ) {
     let accent = ui.accent();
     components::status_bar(c, ui, m, "Audiobook", true);
-    let Some(book) = ui.book(tracks, &m.navigation.filter) else {
+    let Some(book) = page_book(ui, m, tracks) else {
         c.text_center(
             240.,
             180.,
@@ -426,7 +448,7 @@ pub(crate) fn book_page(
             .and_then(|(part, pos)| l.progress(part, pos))
             .filter(|(d, t)| *t > *d)
         {
-            line += &format!(" · {} left", length(total - done));
+            line += &format!(" · {} left", length(listening_time(total - done, l.speed)));
         }
         c.text_mid(144., 119., 310., &line, Face::R11, color::MUTED);
         let labels: Vec<(&str, bool)> = buttons
@@ -438,6 +460,14 @@ pub(crate) fn book_page(
     }
 }
 
+fn listening_time(source_ms: u64, speed: f32) -> u64 {
+    if (0.5..=2.).contains(&speed) {
+        (source_ms as f64 / f64::from(speed)).round() as u64
+    } else {
+        source_ms
+    }
+}
+
 /// What Now Playing shows for a book: chapter title, book, author, the
 /// chapter's start and length, and the book's place and length.
 pub(crate) struct BookNow {
@@ -445,6 +475,7 @@ pub(crate) struct BookNow {
     pub book: String,
     pub author: String,
     pub chapter_start: u64,
+    pub chapter_offset: u64,
     pub chapter_ms: u64,
     pub done_ms: u64,
     pub total_ms: u64,
@@ -457,9 +488,14 @@ impl BookNow {
     /// Where in the chapter `position_ms` (of the part) is.
     pub fn elapsed(&self, position_ms: u64) -> u64 {
         position_ms
+            .saturating_add(self.chapter_offset)
             .saturating_sub(self.chapter_start)
             .min(self.chapter_ms)
     }
+    pub fn remaining(&self, chapter_elapsed: u64) -> u64 {
+        listening_time(self.chapter_ms.saturating_sub(chapter_elapsed), self.speed)
+    }
+
     /// "23 % · 16 h 7 min left" (empty while the book's length is unknown).
     pub fn left(&self) -> String {
         (self.done_ms * 100)
@@ -467,7 +503,10 @@ impl BookNow {
             .map(|percent| {
                 format!(
                     "{percent} % · {} left",
-                    length(self.total_ms.saturating_sub(self.done_ms))
+                    length(listening_time(
+                        self.total_ms.saturating_sub(self.done_ms),
+                        self.speed
+                    ))
                 )
             })
             .unwrap_or_default()
@@ -483,6 +522,7 @@ pub(crate) fn now(m: &AppModel) -> Option<BookNow> {
         book: l.title.clone(),
         author: l.author.clone(),
         chapter_start: start,
+        chapter_offset: l.chapter_offset(at, part),
         chapter_ms: ms,
         done_ms: done,
         total_ms: total,
@@ -495,6 +535,64 @@ pub(crate) fn now(m: &AppModel) -> Option<BookNow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn innio_chapters_use_the_live_queue_without_a_scanned_book() {
+        let ui = Ui::default();
+        let mut m = AppModel {
+            screen: reborn_core::Screen::Book,
+            ..Default::default()
+        };
+        let track = Track {
+            id: 1,
+            path: "/music/abs/last.m4b".into(),
+            online: true,
+            book: true,
+            duration_ms: 180000,
+            ..Default::default()
+        };
+        m.navigation.filter = "abs_book:example".into();
+        m.book = Some(Listening {
+            key: m.navigation.filter.clone(),
+            title: "Example".into(),
+            author: "Narrator".into(),
+            parts: vec![track.path.clone()],
+            part_ms: vec![180000],
+            speed: 1.5,
+            chapters: vec![
+                books::Span {
+                    part: 0,
+                    start_ms: 0,
+                    end_ms: 90000,
+                    title: "Opening".into(),
+                },
+                books::Span {
+                    part: 0,
+                    start_ms: 90000,
+                    end_ms: 180000,
+                    title: "Finale".into(),
+                },
+            ],
+        });
+        m.queue.push(track);
+        m.position_ms = 90000;
+        let rows = page_rows(&ui, &m, &[]);
+        assert_eq!(
+            rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(),
+            ["book_resume", "book_restart", "chapter:0", "chapter:1"]
+        );
+        let current = now(&m).unwrap();
+        assert_eq!(current.chapter, "Finale");
+        assert_eq!(current.left(), "50 % · 1 min left");
+        assert_eq!(current.remaining(0), 60000);
+    }
+
+    #[test]
+    fn remaining_time_accounts_for_speed() {
+        assert_eq!(listening_time(10_800_000, 1.5), 7_200_000);
+        assert_eq!(listening_time(300_000, 0.5), 600_000);
+        assert_eq!(listening_time(300_000, 0.), 300_000);
+    }
 
     #[test]
     fn lengths_read_as_hours_and_minutes() {
