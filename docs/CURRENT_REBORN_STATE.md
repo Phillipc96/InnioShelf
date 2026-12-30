@@ -1,6 +1,6 @@
 # Current Reborn state
 
-**1.0 Beta 10.3.2**, 30 December 2026 (`baseline-361`, Y2Reborn `af95f6c3`). Reborn ships with Y2Linux under one version
+**1.0 Beta 10.4**, 30 December 2026 (`baseline-363`, Y2Reborn `0b0f72ab`). Reborn ships with Y2Linux under one version
 number. This page is rewritten at every release. Older versions: [changelog](https://github.com/SchulzCode/Y2Linux/blob/main/docs/CHANGELOG.md). The system underneath:
 [current platform state](https://github.com/SchulzCode/Y2Linux/blob/main/docs/CURRENT_PLATFORM_STATE.md).
 
@@ -33,6 +33,8 @@ What 1.0 contains and what waits: [feature baseline](https://github.com/SchulzCo
 
 ## Not tried on a player
 
+- For You with weeks of real listening, and with a large library that has poor tags.
+- Suggestions for music that is not on the player: Last.fm refuses the key ([plan](ui/REBORN-FOR-YOU-PLAN.md)).
 - Update and Update All in the app drawer with a real update; more than one page of apps.
 - Holding the real Back button on Home for the drawer was not part of the release check.
 - The skin engine's newer parts (turning, sprite sheets, bar fills) were checked in previews when they were built.
