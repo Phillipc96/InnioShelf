@@ -429,19 +429,46 @@ fn shared<'a>(mut values: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     (!first.is_empty() && values.all(|v| v.trim() == first)).then_some(first)
 }
 
+fn folder_of(track: &Track) -> &std::ffi::OsStr {
+    track.path.parent().unwrap_or(Path::new("")).as_os_str()
+}
+
+/// The parts of every online book by its key, with its folder and whether one file is the book.
+fn by_book(tracks: &[Track]) -> HashMap<String, (std::path::PathBuf, bool, Vec<usize>)> {
+    let mut keys: HashMap<String, usize> = HashMap::new();
+    let mut groups: Vec<(std::path::PathBuf, bool, Vec<usize>)> = vec![];
+    // The files of one folder are parts of one book, unless each is a book of its own. Working a
+    // key out again for every file took the first look at a big library a second (Y2Linux #192).
+    let mut folders: HashMap<(&str, &std::ffi::OsStr), usize> = HashMap::new();
+    for (i, t) in tracks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.book && t.online)
+    {
+        let folder = folder_of(t);
+        let of_folder = !t.podcast && !is_m4b(&t.path);
+        let known = folders.get(&(t.source_id.as_str(), folder)).copied();
+        let group = known.filter(|_| of_folder).unwrap_or_else(|| {
+            let (key, dir, alone) = identity(t);
+            let group = *keys.entry(key).or_insert_with(|| {
+                groups.push((dir, alone, vec![]));
+                groups.len() - 1
+            });
+            if of_folder && !alone {
+                folders.insert((&t.source_id, folder), group);
+            }
+            group
+        });
+        groups[group].2.push(i);
+    }
+    keys.into_iter()
+        .map(|(key, group)| (key, std::mem::take(&mut groups[group])))
+        .collect()
+}
+
 /// Every book in `tracks` (only online books), A to Z by title.
 pub fn books(tracks: &[Track]) -> Vec<Book> {
-    let mut groups: HashMap<String, (std::path::PathBuf, bool, Vec<usize>)> = HashMap::new();
-    for (i, t) in tracks.iter().enumerate() {
-        if t.book && t.online {
-            let (key, dir, alone) = identity(t);
-            groups
-                .entry(key)
-                .or_insert_with(|| (dir, alone, vec![]))
-                .2
-                .push(i);
-        }
-    }
+    let groups = by_book(tracks);
     // How many books each folder holds (several `.m4b` books share one).
     let mut per_dir: HashMap<(&str, &Path), usize> = HashMap::new();
     for (dir, _, parts) in groups.values() {
@@ -556,10 +583,11 @@ pub fn order(tracks: &[Track], parts: &mut [usize]) {
         x.disc
             .cmp(&y.disc)
             .then_with(|| {
-                natural(
-                    &x.path.parent().unwrap_or(Path::new("")).to_string_lossy(),
-                    &y.path.parent().unwrap_or(Path::new("")).to_string_lossy(),
-                )
+                let (a, b) = (folder_of(x), folder_of(y));
+                if a == b {
+                    return Ordering::Equal;
+                }
+                natural(&a.to_string_lossy(), &b.to_string_lossy())
             })
             .then_with(|| {
                 if numbered {
@@ -1101,6 +1129,37 @@ mod tests {
         let mut radio = Track::radio(&Default::default());
         radio.path = "/Audiobooks/stream".into();
         assert!(!is_book(&radio));
+    }
+
+    #[test]
+    fn files_of_one_folder_are_grouped_as_each_file_alone_would_be() {
+        // The folder's key is worked out once (Y2Linux #192); files that are books of their own in
+        // the same folder must not be drawn in, whichever comes first.
+        let paths = [
+            "/media/sd/Audiobooks/One/CD 1/01.mp3",
+            "/media/sd/Audiobooks/One/alone.m4b",
+            "/media/sd/Audiobooks/One/CD 2/01.mp3",
+            "/media/sd/Audiobooks/One/CD 1/02.mp3",
+            "/media/sd/Audiobooks/single.mp3",
+            "/media/sd/Audiobooks/other.mp3",
+            "/media/sd/Podcasts/Show/1.mp3",
+            "/media/sd/Podcasts/Show/2.mp3",
+        ];
+        let mut tracks: Vec<Track> = paths.iter().map(|p| file(p)).collect();
+        tracks.iter_mut().for_each(super::mark);
+        for _ in 0..tracks.len() {
+            tracks.rotate_left(1);
+            let mut alone: HashMap<String, Vec<usize>> = HashMap::new();
+            for (i, t) in tracks.iter().enumerate() {
+                alone.entry(identity(t).0).or_default().push(i);
+            }
+            let grouped: HashMap<_, _> = by_book(&tracks)
+                .into_iter()
+                .map(|(key, (_, _, parts))| (key, parts))
+                .collect();
+            assert_eq!(grouped, alone);
+            assert_eq!(grouped.len(), 6);
+        }
     }
 
     #[test]

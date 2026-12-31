@@ -38,10 +38,10 @@ pub fn seek_step(held: Duration) -> u64 {
 }
 
 impl Runtime {
+    /// From the list the pages keep: grouping the whole library again took a second each time a
+    /// book was opened, whatever its size, and at every checkpoint while one played (Y2Linux #192).
     pub(crate) fn book_by_key(&self, key: &str) -> Option<Book> {
-        books::books(&self.model.library.tracks)
-            .into_iter()
-            .find(|b| b.key == key)
+        self.ui.book(&self.model.library.tracks, key)
     }
 
     /// Remember where the playing book is (written with the next checkpoint).

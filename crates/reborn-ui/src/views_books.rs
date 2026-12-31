@@ -55,7 +55,7 @@ impl Ui {
     pub(crate) fn books(&self, tracks: &[Track]) -> Vec<Book> {
         self.with_books(tracks, <[Book]>::to_vec)
     }
-    pub(crate) fn book(&self, tracks: &[Track], key: &str) -> Option<Book> {
+    pub fn book(&self, tracks: &[Track], key: &str) -> Option<Book> {
         self.with_books(tracks, |books| books.iter().find(|b| b.key == key).cloned())
     }
     pub(crate) fn with_books<R>(&self, tracks: &[Track], read: impl FnOnce(&[Book]) -> R) -> R {
