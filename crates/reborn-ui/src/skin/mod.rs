@@ -805,10 +805,10 @@ impl Skin {
     pub(crate) fn bg(&self) -> u32 {
         self.palette.bg
     }
-    /// Visible rows of the first list in `key`'s layout.
+    /// Visible rows of the longest list in `key`'s layout.
     pub(crate) fn list_rows(&self, key: &str) -> Option<usize> {
         fn find(nodes: &[Node]) -> Option<usize> {
-            nodes.iter().find_map(|n| match &n.el {
+            let rows = nodes.iter().filter_map(|n| match &n.el {
                 El::List {
                     rows,
                     source: ListSource::Rows,
@@ -816,7 +816,8 @@ impl Skin {
                 } => Some(*rows),
                 El::Group { children, .. } => find(children),
                 _ => None,
-            })
+            });
+            rows.max()
         }
         self.layouts.get(key).and_then(|l| find(l))
     }

@@ -2,7 +2,7 @@
  "format": 1,
  "name": "Lowercase",
  "author": "Reborn",
- "version": "2.0",
+ "version": "2.1",
  "description": "It talks in quiet sentences, and one enormous word fills up as the song goes by.",
  "cover_shape": "square",
  "palette": {
@@ -1507,148 +1507,96 @@
   ],
   "cover_flow": [
    {
-    "type": "list",
+    "type": "native",
+    "part": "screen",
+    "captions": false
+   },
+   {
+    "type": "rect",
     "x": 0,
     "y": 0,
     "w": 480,
-    "rows": 1,
-    "row_height": 360,
-    "row": [
-     {
-      "type": "art",
-      "x": 230,
-      "y": 0,
-      "size": 360,
-      "source": "row"
-     },
-     {
-      "type": "rect",
-      "x": 0,
-      "y": 0,
-      "w": 230,
-      "h": 360,
-      "color": "black"
-     },
-     {
-      "type": "text",
-      "x": 20,
-      "y": 60,
-      "w": 200,
-      "h": 26,
-      "text": "how about",
-      "font": "row",
-      "color": "muted",
-      "align": "left",
-      "case": "lower"
-     },
-     {
-      "type": "text",
-      "x": 20,
-      "y": 88,
-      "w": 204,
-      "h": 0,
-      "text": "{label}",
-      "font": "title",
-      "color": "text",
-      "align": "left",
-      "lines": 4,
-      "line_height": 40,
-      "case": "lower"
-     },
-     {
-      "type": "text",
-      "x": 20,
-      "y": 262,
-      "w": 200,
-      "h": 0,
-      "text": "by {detail}",
-      "font": "row",
-      "color": "magenta",
-      "align": "left",
-      "lines": 2,
-      "line_height": 26,
-      "case": "lower"
-     }
-    ],
-    "focused": [
-     {
-      "type": "art",
-      "x": 230,
-      "y": 0,
-      "size": 360,
-      "source": "row"
-     },
-     {
-      "type": "rect",
-      "x": 0,
-      "y": 0,
-      "w": 230,
-      "h": 360,
-      "color": "black"
-     },
-     {
-      "type": "text",
-      "x": 20,
-      "y": 60,
-      "w": 200,
-      "h": 26,
-      "text": "how about",
-      "font": "row",
-      "color": "muted",
-      "align": "left",
-      "case": "lower"
-     },
-     {
-      "type": "text",
-      "x": 20,
-      "y": 88,
-      "w": 204,
-      "h": 0,
-      "text": "{label}",
-      "font": "title",
-      "color": "text",
-      "align": "left",
-      "lines": 4,
-      "line_height": 40,
-      "case": "lower"
-     },
-     {
-      "type": "text",
-      "x": 20,
-      "y": 262,
-      "w": 200,
-      "h": 0,
-      "text": "by {detail}",
-      "font": "row",
-      "color": "magenta",
-      "align": "left",
-      "lines": 2,
-      "line_height": 26,
-      "case": "lower"
-     }
-    ]
+    "h": 40,
+    "color": "black"
    },
    {
     "type": "text",
-    "x": 20,
+    "x": 400,
     "y": 12,
-    "w": 100,
+    "w": 64,
     "h": 20,
     "text": "{clock}",
     "font": "small",
     "color": "text",
-    "align": "left"
+    "align": "right"
+   },
+   {
+    "type": "indicators",
+    "x": 396,
+    "y": 15,
+    "size": 14,
+    "gap": 5,
+    "color": "muted",
+    "charge": "magenta"
+   },
+   {
+    "type": "text",
+    "x": 280,
+    "y": 12,
+    "w": 46,
+    "h": 20,
+    "text": "{battery}",
+    "font": "small",
+    "color": "muted",
+    "align": "right"
    },
    {
     "type": "text",
     "x": 20,
-    "y": 328,
-    "w": 200,
+    "y": 10,
+    "w": 250,
+    "h": 26,
+    "text": "{screen}, {position}",
+    "font": "row",
+    "color": "magenta",
+    "align": "left",
+    "case": "lower"
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 246,
+    "w": 440,
+    "h": 42,
+    "text": "{flow_title}",
+    "font": "title",
+    "color": "text",
+    "align": "center",
+    "case": "lower"
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 290,
+    "w": 440,
+    "h": 26,
+    "text": "{flow_artist}",
+    "font": "row",
+    "color": "magenta",
+    "align": "center",
+    "case": "lower"
+   },
+   {
+    "type": "text",
+    "x": 20,
+    "y": 318,
+    "w": 440,
     "h": 20,
-    "text": "{position}",
+    "text": "{flow_detail}",
     "font": "small",
     "color": "muted",
-    "align": "left"
+    "align": "center",
+    "case": "lower"
    }
   ],
   "sheet": [

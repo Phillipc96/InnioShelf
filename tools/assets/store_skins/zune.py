@@ -76,12 +76,13 @@ def plain_list():
                   text(20, 260, 440, 40, "{empty_action}", "title", "magenta", **LOW, **{"if": "has_action"}))]
 
 
-def memory():
-    row = [art(230, 0, 360, "row"), rect(0, 0, 230, 360, "black"),
-           say(20, 60, 200, "how about"), text(20, 88, 204, 0, "{label}", "title", lines=4, line_height=40, **LOW),
-           text(20, 262, 200, 0, "by {detail}", "row", "magenta", lines=2, line_height=26, **LOW)]
-    return [{"type": "list", "x": 0, "y": 0, "w": 480, "rows": 1, "row_height": 360, "row": row, "focused": row},
-            text(20, 12, 100, 20, "{clock}", "small", "text"), text(20, 328, 200, 20, "{position}", "small", "muted")]
+def cover_flow():
+    """Reborn's own row of covers (Y2Linux #223), told in the skin's voice."""
+    return [native(captions=False), rect(0, 0, 480, 40, "black"), *corner(),
+            say(20, 10, 250, "{screen}, {position}", "magenta"),
+            text(20, 246, 440, 42, "{flow_title}", "title", "text", "center", **LOW),
+            say(20, 290, 440, "{flow_artist}", "magenta", align="center"),
+            text(20, 318, 440, 20, "{flow_detail}", "small", "muted", "center", **LOW)]
 
 
 def lowered(element):
@@ -116,7 +117,7 @@ def build(fonts: Path):
          "small": ("Jost", 15)},
         colors={"black": "#000000", "magenta": MAGENTA},
         images={"word": word(fonts, "listening", "#262626"), "word_lit": word(fonts, "listening", MAGENTA)},
-        version="2.0", shipped=True)
+        version="2.1", shipped=True)
     # The highlight is size alone.
     look = {"x": 20, "right": 40, "detail": "small", "detail_w": 128, "text": LOW, "detail_text": LOW, "fg": "muted"}
     skin.parts["row"] = Row(480, 50, **look).draw(False)
@@ -125,7 +126,7 @@ def build(fonts: Path):
                                fmuted="magenta", ffg="magenta", fmark="magenta"))
     skin.rows("home", Row(230, 37, x=20, right=6, label_only=True, text=LOW, fg="dim", ffg="magenta"))
     skin.screens = {
-        "now_playing": now_playing(), "home": home(), "list": plain_list(), "page": page(), "cover_flow": memory(),
+        "now_playing": now_playing(), "home": home(), "list": plain_list(), "page": page(), "cover_flow": cover_flow(),
         "sheet": question(),
         "toast": [rect(0, 284, 480, 76, "magenta", **{"if": "!error"}), rect(0, 284, 480, 76, "#B3261E", **{"if": "error"}),
                   text(20, 284, 440, 76, "{message}", "row", "#FFFFFF", lines=2, line_height=26, **LOW)],

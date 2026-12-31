@@ -170,6 +170,8 @@ Now a `list` screen, used for every list in Reborn: the main menu, your music, s
 ```
 
 - The **`list`** element shows `rows` rows of `row_height` pixels and scrolls by itself.
+  Two lists of the same rows may stand on one screen (Lowercase's Home shows the selected entry large above its
+  menu); the wheel then scrolls by the longer one.
 - **`row`** is drawn for every row and **`focused`** for the selected one. Inside a row, `x` and `y` count from the
   row's top-left corner.
 - `{screen}` is the screen's name ("Albums", "Settings"). It is empty on Home.
@@ -651,7 +653,7 @@ Where to see the newer parts of the engine:
 | A figure at the tip of a bar (`fill_image` with `slice`) | Stray (a walking cat), Departures (a plane) |
 | `fill_mode: reveal` with a drawn bar | Night Garden (a vine that blooms), Orbit (a flight path), Neon Night (a skyline), Lowercase (a word) |
 | Tilted words and covers (`angle`) | Comic, Blueprint, Grotesk |
-| A Cover Flow of your own (a `list` with `rows` 1) | all thirteen, Neon Night, Lowercase, Tangerine and Green Display |
+| A Cover Flow of your own (a `list` with `rows` 1) | all thirteen, Neon Night, Tangerine and Green Display |
 | `spin`, meters (`level`), `output_` and `usb` conditions, Play All rows | the example skins Ember and Console |
 | `scroll`, `pan`, `source` `focused`, `{row_duration}`, the `scrub` and `storage_usage` screens | Poster; Classic and Mono |
 

@@ -1785,6 +1785,47 @@ fn a_sheet_over_a_scrolled_list_scrolls_apart_from_it() {
     assert!(rows.iter().any(|q| q.y < 230.), "the top row is not blank");
 }
 
+/// Y2Linux #223: Lowercase's home shows the highlighted entry large, above the menu. The two lists
+/// shared one spring, which never came to rest and left rows lying over each other, and the wheel
+/// scrolled by the first one's single row.
+#[test]
+fn two_lists_of_the_same_rows_scroll_by_the_long_one_and_come_to_rest() {
+    let tracks = library(30);
+    let skin = compile_test(
+        r##"{"list": [
+          {"type": "list", "x": 0, "y": 0, "w": 480, "rows": 1, "row_height": 90,
+            "row": [{"type": "text", "x": 10, "y": 0, "w": 300, "h": 90, "text": "{label}", "color": "#FF0000"}]},
+          {"type": "list", "x": 0, "y": 120, "w": 480, "rows": 6, "row_height": 40,
+            "row": [{"type": "rect", "x": 0, "y": 0, "w": 200, "h": 40, "color": "#00FF00"}]}]}"##,
+    )
+    .unwrap();
+    let mut ui = skinned(skin);
+    ui.ui_motion = true;
+    let mut m = model(Screen::Tracks);
+    ui.draw(&m, &tracks, false);
+    for _ in 0..3 {
+        ui.action(&mut m, &tracks, reborn_core::Action::NavigateDown);
+        ui.draw(&m, &tracks, false);
+    }
+    assert_eq!((m.navigation.focus, m.navigation.scroll), (3, 0));
+    for _ in 0..4 {
+        ui.action(&mut m, &tracks, reborn_core::Action::NavigateDown);
+        ui.draw(&m, &tracks, false);
+    }
+    assert_eq!((m.navigation.focus, m.navigation.scroll), (7, 2));
+    let mut quads = ui.draw(&m, &tracks, false);
+    for _ in 0..40 {
+        if !ui.motion.settling() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        quads = ui.draw(&m, &tracks, false);
+    }
+    assert!(!ui.motion.settling(), "the lists come to rest");
+    let rows: Vec<f32> = coloured(&quads, 0x00FF_00FF).iter().map(|q| q.y).collect();
+    assert_eq!(rows, [120., 160., 200., 240., 280., 320.]);
+}
+
 /// Y2Reborn #221: when the atlas runs short, the small fonts that show names get Cyrillic first,
 /// and the letters most languages use come before the rare ones. A Winamp copy with full Noto
 /// fonts had Cyrillic only in its first three fonts by name, not in the list's.

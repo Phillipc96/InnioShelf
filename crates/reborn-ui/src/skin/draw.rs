@@ -232,12 +232,13 @@ impl Scene<'_> {
         })
     }
 
-    /// Rows of the first list of `nodes` drawn now.
+    /// Rows of the list of `nodes` drawn now, the longest where several show the same rows (a home with
+    /// the highlighted entry large above its menu, Y2Linux #223): the wheel scrolls by it.
     pub(crate) fn list_rows(&self, nodes: &[Node]) -> Option<usize> {
         nodes
             .iter()
             .filter(|n| self.when(n, None))
-            .find_map(|n| match &n.el {
+            .filter_map(|n| match &n.el {
                 El::List {
                     rows,
                     source: ListSource::Rows,
@@ -246,6 +247,7 @@ impl Scene<'_> {
                 El::Group { children, .. } => self.list_rows(children),
                 _ => None,
             })
+            .max()
     }
 
     /// The highlighted row's cover (`source: "focused"`), when the row has one.
