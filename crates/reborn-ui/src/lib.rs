@@ -32,6 +32,7 @@ pub mod keyboard;
 mod light;
 pub mod lyrics;
 mod maskdata;
+mod morph;
 mod motion;
 pub mod pages;
 mod place_details;
@@ -635,6 +636,8 @@ pub struct Ui {
     /// the slide to the next screen.
     seen: RefCell<Option<Seen>>,
     slide: RefCell<Option<Slide>>,
+    /// Where the frame being drawn put what Home and Now Playing share (`morph`).
+    parts: RefCell<morph::Parts>,
     /// The search's keys folding away into its page (Beta 8.32): when it
     /// began, and the keys as they were.
     folding: RefCell<Option<(Instant, keyboard::Keyboard)>>,
@@ -756,14 +759,22 @@ pub const POWER_HOLD: Duration = Duration::from_millis(1200);
 
 impl Ui {}
 
-/// The screen last drawn: screen, filter, history depth and its frame.
-type Seen = (Screen, String, usize, Vec<Quad>);
+/// The screen last drawn: screen, filter, history depth, its frame and parts.
+type Seen = (Screen, String, usize, Vec<Quad>, morph::Parts);
 
 /// A screen slide in progress: the frame being left and the direction.
 struct Slide {
     started: Instant,
     push: bool,
     old: Vec<Quad>,
+    /// Between Home and Now Playing the shared elements travel instead.
+    morph: Option<Morph>,
+}
+
+/// The parts of the frame being left, and which way.
+struct Morph {
+    old: morph::Parts,
+    to_playing: bool,
 }
 
 /// How long a screen slide takes.

@@ -6769,6 +6769,168 @@ fn motion_waves_while_playing_slides_screens_and_glides_focus() {
     assert!(!ui.gliding() && crate::focus_target_count(&rested) == 1);
 }
 
+/// The cover's quads: left, top, size.
+fn covers(frame: &[reborn_graphics::Quad]) -> Vec<(f32, f32, f32)> {
+    let art = |q: &&reborn_graphics::Quad| q.tex == reborn_graphics::Tex::Art;
+    frame.iter().filter(art).map(|q| (q.x, q.y, q.w)).collect()
+}
+
+/// A frame `ms` into the running transition.
+fn frame_at(ui: &Ui, m: &AppModel, ms: u64) -> Vec<reborn_graphics::Quad> {
+    if let Some(slide) = ui.slide.borrow_mut().as_mut() {
+        slide.started = Instant::now() - Duration::from_millis(ms);
+    }
+    ui.draw(m, &m.library.tracks, true)
+}
+
+#[test]
+fn home_and_now_playing_morph_into_each_other() {
+    let mut ui = Ui {
+        ui_motion: true,
+        ..radios()
+    };
+    let mut m = app(Screen::Home);
+    // The status icons: top right, above the screen's own things.
+    let icons = |f: &[reborn_graphics::Quad]| -> Vec<String> {
+        let top = f.iter().filter(|q| q.x >= 380. && q.y + q.h <= 32.);
+        top.map(|q| format!("{} {} {} {:08x}", q.x, q.y, q.w, q.color))
+            .collect()
+    };
+    let home = ui.draw(&m, &m.library.tracks, true);
+    assert_eq!(covers(&home), [(266., 58., 180.)]);
+    ui.model_action(&mut m, Action::Select);
+    assert_eq!(m.screen, Screen::NowPlaying);
+
+    let first = frame_at(&ui, &m, 0);
+    assert!(covers(&first).iter().all(|c| c.0 > 260. && c.2 > 179.));
+    assert!(ui.gliding(), "it runs at the full frame rate");
+    let half = frame_at(&ui, &m, 60);
+    // Both screens' covers, one on the other, on their way.
+    let at = covers(&half)[0];
+    let near = |c: &(f32, f32, f32)| (c.0 - at.0).abs() < 0.01 && (c.1 - at.1).abs() < 0.01;
+    assert!(covers(&half).iter().all(near), "{:?}", covers(&half));
+    assert!(at.0 > 26. && at.0 < 266. && at.2 > 176. && at.2 < 180.);
+    assert_eq!(crate::focus_target_count(&half), 1);
+    assert_eq!(icons(&half), icons(&home), "the status icons hold still");
+    let there = frame_at(&ui, &m, 400);
+    assert_eq!(covers(&there), [(26., 46., 176.)]);
+    assert!(ui.slide.borrow().is_none());
+
+    ui.model_action(&mut m, Action::Back);
+    assert_eq!(m.screen, Screen::Home);
+    assert!(covers(&frame_at(&ui, &m, 0)).iter().all(|c| c.0 < 30.));
+    assert_eq!(covers(&frame_at(&ui, &m, 400)), [(266., 58., 180.)]);
+}
+
+#[test]
+fn a_song_that_changed_behind_home_does_not_fade_in_on_the_way() {
+    let mut ui = Ui {
+        ui_motion: true,
+        ..radios()
+    };
+    let mut m = app(Screen::NowPlaying);
+    ui.draw(&m, &m.library.tracks, true);
+    m.screen = Screen::Home;
+    m.queue_position = 1;
+    ui.draw(&m, &m.library.tracks, true);
+    frame_at(&ui, &m, 400);
+    ui.model_action(&mut m, Action::Select);
+    ui.draw(&m, &m.library.tracks, true);
+    let seen = ui.seen.borrow();
+    let raw = &seen.as_ref().unwrap().3;
+    let art = raw.iter().find(|q| q.tex == reborn_graphics::Tex::Art);
+    assert_eq!(
+        art.map(|q| q.color & 0xFF),
+        Some(0xFF),
+        "the cover is whole"
+    );
+}
+
+#[test]
+fn the_volume_line_stays_on_top_and_does_not_travel() {
+    let mut ui = Ui {
+        ui_motion: true,
+        ..radios()
+    };
+    let mut m = app(Screen::Home);
+    ui.draw(&m, &m.library.tracks, true);
+    ui.model_action(&mut m, Action::Select);
+    ui.draw(&m, &m.library.tracks, true);
+    frame_at(&ui, &m, 400);
+    ui.show_volume();
+    ui.draw(&m, &m.library.tracks, true);
+    ui.model_action(&mut m, Action::Back);
+    let frame = ui.draw(&m, &m.library.tracks, true);
+    let seen = ui.seen.borrow();
+    let (raw, over) = (&seen.as_ref().unwrap().3, seen.as_ref().unwrap().4.over);
+    assert!(over > 0, "the line is drawn over Home");
+    let places = |q: &[reborn_graphics::Quad]| -> Vec<(f32, f32)> {
+        q[q.len() - over..].iter().map(|q| (q.x, q.y)).collect()
+    };
+    assert_eq!(places(&frame), places(raw));
+}
+
+#[test]
+fn a_morph_turned_back_half_way_goes_on_from_there() {
+    let mut ui = Ui {
+        ui_motion: true,
+        ..radios()
+    };
+    let mut m = app(Screen::Home);
+    ui.draw(&m, &m.library.tracks, true);
+    ui.model_action(&mut m, Action::Select);
+    ui.draw(&m, &m.library.tracks, true);
+    let before = covers(&frame_at(&ui, &m, 60))[0];
+    ui.model_action(&mut m, Action::Back);
+    let after = covers(&ui.draw(&m, &m.library.tracks, true))[0];
+    // Starting over from Now Playing would put it 120 px on, at its end.
+    assert!(
+        (before.0 - after.0).abs() < 50. && (before.1 - after.1).abs() < 4.,
+        "{before:?} → {after:?}"
+    );
+}
+
+#[test]
+fn only_home_and_now_playing_with_a_song_morph() {
+    let morphs = |ui: &Ui| ui.slide.borrow().as_ref().map(|s| s.morph.is_some());
+    let mut ui = Ui {
+        ui_motion: true,
+        ..radios()
+    };
+    // Another screen slides.
+    let mut m = app(Screen::Home);
+    ui.draw(&m, &m.library.tracks, true);
+    m.navigation.focus = 1;
+    ui.model_action(&mut m, Action::Select);
+    ui.draw(&m, &m.library.tracks, true);
+    assert_eq!(morphs(&ui), Some(false));
+    // A sheet opened on the way: nothing is left to travel to.
+    let mut m = app(Screen::Home);
+    frame_at(&ui, &m, 400);
+    ui.draw(&m, &m.library.tracks, true);
+    frame_at(&ui, &m, 400);
+    ui.model_action(&mut m, Action::Select);
+    ui.draw(&m, &m.library.tracks, true);
+    assert_eq!(morphs(&ui), Some(true));
+    ui.model_action(&mut m, Action::Select);
+    assert!(m.navigation.modal.is_some(), "Now Playing's options");
+    ui.draw(&m, &m.library.tracks, true);
+    assert_eq!(morphs(&ui), None);
+    // A film has no cover or wave to carry over.
+    let mut m = app(Screen::Home);
+    let mut film = m.queue[0].clone();
+    film.path = "/data/videos/film.mp4".into();
+    film.filename = "film.mp4".into();
+    film.codec = "h264/aac".into();
+    assert!(film.is_video());
+    m.replace_queue(vec![film], 0).unwrap();
+    ui.draw(&m, &m.library.tracks, true);
+    frame_at(&ui, &m, 400);
+    m.screen = Screen::NowPlaying;
+    ui.draw(&m, &m.library.tracks, true);
+    assert_ne!(morphs(&ui), Some(true));
+}
+
 #[test]
 fn the_screen_kept_for_a_slide_reuses_its_buffer() {
     // The last frame is kept for a slide on every redraw, while the screen changes only now and

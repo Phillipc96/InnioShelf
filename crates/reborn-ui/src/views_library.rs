@@ -3,6 +3,7 @@
 use crate::{
     canvas::{Canvas, Icon, Moving},
     components::{self, cover, cover_rounded, cover_shadow},
+    morph::{Part, Place, Wave},
     screens::{is_current, row_track, screen_title, visible_rows_for},
     text::{self, Face},
     theme::{alpha, color, HEIGHT, WIDTH},
@@ -37,15 +38,32 @@ pub fn home(
     let cover = ui.cover_accent();
     let current = m.current();
     if let Some(t) = current {
+        // Now Playing opened from here has this song on screen already: no fade-in there.
+        let heard = matches!(
+            m.playback,
+            reborn_core::PlaybackState::Playing | reborn_core::PlaybackState::Buffering
+        );
+        ui.np_changes(t.id, heard);
+        let from = c.draw.len();
         c.glow(360., 172., 150., 160., alpha(cover, 0x46));
+        c.part(Part::Glow, from, Place::new(360., 172., 300., 320.));
+        let from = c.draw.len();
         art_quad(c, 266., 58., 180., has_art, Some(t));
+        c.part(Part::Cover, from, Place::square(266., 58., 180.));
         // As wide as the line below: a long title ran into the menu.
+        let title = text::fit(Face::S15, crate::track_title(t), 200.);
+        let from = c.draw.len();
         c.text_center(
             356.,
             270. + Face::S15.mid_offset(),
-            &text::fit(Face::S15, crate::track_title(t), 200.),
+            &title,
             Face::S15,
             color::TEXT,
+        );
+        c.part(
+            Part::Title,
+            from,
+            Place::text(356., 270., Face::S15, &title),
         );
         let sub = format!(
             "{}  ·  {} / {}",
@@ -54,13 +72,15 @@ pub fn home(
             components::time(t.duration_ms)
         );
         let shown = text::fit(Face::R11, &sub, 200.);
-        c.text_center(
-            356.,
-            290. + Face::R11.mid_offset(),
-            &shown,
-            Face::R11,
-            color::MUTED,
-        );
+        // The name travels to Now Playing, the times after it do not.
+        let (name, times) = shown.split_at(shown.find("  ·  ").unwrap_or(shown.len()));
+        let x = 356. - text::width(Face::R11, &shown) / 2.;
+        let baseline = 290. + Face::R11.mid_offset();
+        let from = c.draw.len();
+        let name_w = c.text(x, baseline, name, Face::R11, color::MUTED);
+        let at = Place::text(x + name_w / 2., 290., Face::R11, name);
+        c.part(Part::Artist, from, at);
+        c.text(x + name_w, baseline, times, Face::R11, color::MUTED);
         // The playing wave, smaller, as on Now Playing (8.38).
         let playing = matches!(m.playback, reborn_core::PlaybackState::Playing);
         let amp = ui.ease("home:wave", None, if playing { 2.4 } else { 0. }, 6., 0.02);
@@ -72,18 +92,17 @@ pub fn home(
         } else {
             0.
         };
-        components::wave_progress(
-            c,
-            272.,
-            313.,
-            168.,
-            components::progress(ui.shown_position(m), t.duration_ms),
-            cover,
+        c.wave(Wave {
+            x: 272.,
+            cy: 313.,
+            w: 168.,
+            value: components::progress(ui.shown_position(m), t.duration_ms),
+            color: cover,
             phase,
             amp,
-            false,
-            ui.wave_levels(),
-        );
+            knob: false,
+            levels: ui.wave_levels(),
+        });
     } else {
         recently_added(c, ui, tracks);
     }

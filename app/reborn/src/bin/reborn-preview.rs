@@ -2907,6 +2907,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui.draw(m, &m.library.tracks, false);
             wait(70);
         });
+        // Home and Now Playing morph into each other: a frame on the way, each way.
+        for (name, back, ms) in [
+            ("m2b-home-to-playing", false, 50),
+            ("m2c-playing-to-home", true, 50),
+        ] {
+            case!(name, at(Screen::Home, ""), move |ui, m| {
+                ui.ui_motion = true;
+                let draw = |ui: &Ui, m: &AppModel| ui.draw(m, &m.library.tracks, true);
+                draw(ui, m);
+                wait(260);
+                ui.model_action(m, Action::Select);
+                draw(ui, m);
+                if back {
+                    wait(360);
+                    draw(ui, m);
+                    ui.model_action(m, Action::Back);
+                    draw(ui, m);
+                }
+                wait(ms);
+            });
+        }
         case!("m3-sheet-rising", at(Screen::Tracks, ""), |ui, m| {
             ui.ui_motion = true;
             m.navigation.focus = 2;

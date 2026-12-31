@@ -252,6 +252,8 @@ pub struct Canvas {
     /// own captions: how far right of the centre and how much they show
     /// (Y2Reborn #112). `None` at rest or off Cover Flow.
     pub(crate) flow_caption: Option<(f32, f32)>,
+    /// Where the screen drew what Home and Now Playing share (`morph`).
+    pub(crate) parts: crate::morph::Parts,
 }
 
 /// A run of quads `[start, end)` that one kind of motion moves.
@@ -349,6 +351,7 @@ impl Canvas {
             skin_captions: false,
             animated: false,
             flow_caption: None,
+            parts: Default::default(),
         }
     }
     pub fn from_quads(draw: Vec<Quad>) -> Self {
@@ -358,6 +361,7 @@ impl Canvas {
             skin_captions: false,
             animated: false,
             flow_caption: None,
+            parts: Default::default(),
         }
     }
     /// A skin's `native` element: whether the skin writes Cover Flow's captions itself, with

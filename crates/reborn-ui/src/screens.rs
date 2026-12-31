@@ -66,8 +66,14 @@ pub fn draw(ui: &Ui, m: &AppModel, tracks: &[Track], has_art: bool) -> Vec<Quad>
     if ui.keyboard.is_none() {
         native_screen(&mut c, ui, m, tracks, has_art, interactive);
     }
+    let screen = c.draw.len();
     overlays(&mut c, ui, m, tracks);
+    c.parts.over = c.draw.len() - screen;
     crate::motion::apply(ui, m, &mut c);
+    // Under a sheet or a dialog nothing travels.
+    if interactive {
+        ui.parts.replace(std::mem::take(&mut c.parts));
+    }
     c.finish()
 }
 
