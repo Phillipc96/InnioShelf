@@ -67,6 +67,7 @@ impl Runtime {
         if !self.model.screen_off && (self.headless || self.graphics.is_some()) {
             return Ok(());
         }
+        let started = Instant::now();
         let mut dac_hold = None;
         if !self.headless {
             self.graphics_recovery.wake();
@@ -105,7 +106,8 @@ impl Runtime {
             "screen_wake",
             "Display woke",
             None,
-            json!({"playback":self.model.playback,"dac_hold":dac_hold}),
+            json!({"playback":self.model.playback,"dac_hold":dac_hold,
+                "took_ms":started.elapsed().as_millis() as u64}),
         );
         Ok(())
     }

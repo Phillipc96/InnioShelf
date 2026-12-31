@@ -1819,7 +1819,10 @@ impl ScanBatch<'_> {
                     "file_failed",
                     &e,
                     Some(self.id),
-                    json!({"path":logical_path,"recovery":"retain_source_rows"}),
+                    json!({"path":logical_path,"recovery":"retain_source_rows",
+                        // The path never leaves the player; the kind of file may.
+                        "extension":Path::new(&logical_path).extension()
+                            .map(|e| e.to_string_lossy().to_lowercase())}),
                 );
                 return Ok(Decoded::Unreadable);
             }
