@@ -337,7 +337,7 @@ fn page_of(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
             row(
                 "Clear Cache",
                 "confirm:clear_cache",
-                "Removes saved artwork copies",
+                "Saved artwork and lyrics",
             ),
         ]),
         _ => Page::default(),

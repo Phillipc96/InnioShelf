@@ -1083,6 +1083,9 @@ pub struct Settings {
     /// After the queue's last song, songs that go with it.
     #[serde(default)]
     pub keep_playing: bool,
+    /// Look online for the lyrics of a song that brings none: its names go to LRCLIB.
+    #[serde(default)]
+    pub find_lyrics: bool,
     /// The one-time "Set Up Internal Storage?" question was shown.
     #[serde(default)]
     pub internal_setup_asked: bool,
@@ -1449,6 +1452,7 @@ impl Default for Settings {
             learn: true,
             outside_music: false,
             keep_playing: false,
+            find_lyrics: false,
             internal_setup_asked: false,
             update_notifications: false,
             whats_new_after_update: false,
@@ -1725,6 +1729,10 @@ pub enum Effect {
     Playlist(Box<PlaylistRequest>),
     LastFm(LastFmRequest),
     ForYou(recommend::Request),
+    /// Settings → Music & Storage → Find Lyrics Online.
+    SetFindLyrics(bool),
+    /// The lyrics found online for the song playing are another song's.
+    WrongLyrics,
     SetScrobbleLog(bool),
     /// Settings → System → Software Update → Update Notifications (Y2Reborn #97).
     SetUpdateNotices(bool),

@@ -351,6 +351,9 @@ impl Ui {
         if m.screen == Screen::NowPlaying {
             return self.playing_rows(m, tracks);
         }
+        if m.screen == Screen::Lyrics {
+            return self.lyrics_rows(m);
+        }
         let selected_key = m.navigation.context_key.clone().or_else(|| {
             m.navigation
                 .context_target

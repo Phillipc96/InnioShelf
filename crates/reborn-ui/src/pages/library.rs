@@ -37,6 +37,8 @@ pub(super) fn page(ui: &Ui, m: &AppModel, tracks: &[Track]) -> Page {
         ),
         row("Storage", "storage", storage).with_kind(RowKind::Chevron),
         row("Wi-Fi Share", "wifi_share", "Copy music over Wi-Fi").with_kind(RowKind::Chevron),
+        row("Find Lyrics Online", "find_lyrics", "")
+            .with_kind(RowKind::Toggle(m.settings.find_lyrics)),
         row("Last.fm", "lastfm", lastfm_summary(ui, m)).with_kind(RowKind::Chevron),
         row(
             "Listening History",

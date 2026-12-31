@@ -4,7 +4,7 @@ use crate::{
     motion,
     text::{self, Face},
     theme::{color, HEIGHT, WIDTH},
-    Ui,
+    Item, Ui,
 };
 use reborn_core::{
     lyrics::{Key, Lyrics},
@@ -12,6 +12,7 @@ use reborn_core::{
 };
 use std::{cell::Cell, sync::Arc};
 
+const WRONG: &str = "wrong_lyrics";
 const TOP: f32 = 54.;
 const BOTTOM: f32 = 326.;
 const PITCH: f32 = 30.;
@@ -27,6 +28,8 @@ struct Row {
 #[derive(Debug)]
 pub struct Prepared {
     pub document: Lyrics,
+    /// Found online, so they can be another song's.
+    pub online: bool,
     rows: Vec<Row>,
     centers: Vec<f32>,
     total: f32,
@@ -56,9 +59,17 @@ impl Prepared {
         }
         Self {
             document,
+            online: false,
             rows,
             centers,
             total: y,
+        }
+    }
+    /// Lyrics that came from online.
+    pub fn found_online(document: Lyrics) -> Self {
+        Self {
+            online: true,
+            ..Self::new(document)
         }
     }
     fn target(&self, active: Option<usize>) -> f32 {
@@ -78,6 +89,13 @@ pub enum State {
     Loading,
     #[default]
     Missing,
+    /// Not known online either.
+    Unknown,
+    Instrumental,
+    /// To be looked for online, without Wi-Fi.
+    NoWifi,
+    /// The service online did not answer.
+    NoAnswer,
     Ready(Arc<Prepared>),
     Failed(String),
 }
@@ -131,12 +149,23 @@ impl View {
 impl Ui {
     /// The new menu entry uses ordinary context-menu selection and navigation.
     pub(crate) fn lyrics_menu(&mut self, model: &mut AppModel, key: &str) -> Option<Effect> {
+        if key == WRONG {
+            Self::close_modal(model);
+            return Some(Effect::WrongLyrics);
+        }
         if key != "lyrics" || model.screen != Screen::NowPlaying {
             return None;
         }
         Self::go(model, Screen::Lyrics, "");
         self.lyrics.follow();
         Some(Effect::None)
+    }
+    /// Hold Select in Lyrics: only lyrics found online can be the wrong ones.
+    pub(crate) fn lyrics_rows(&self, model: &AppModel) -> Vec<Item> {
+        match self.lyrics.prepared(model) {
+            Some(prepared) if prepared.online => vec![Item::new("Wrong Lyrics", WRONG)],
+            _ => vec![],
+        }
     }
     /// Wheel browsing is local to Lyrics; physical playback actions retain their normal routing.
     pub(crate) fn lyrics_action(&mut self, model: &AppModel, action: Action) -> Option<Effect> {
@@ -181,6 +210,20 @@ pub(crate) fn draw(c: &mut Canvas, ui: &Ui, model: &AppModel) {
         let (title, body) = match &view.state {
             State::Loading if same => ("Loading lyrics…", ""),
             State::Failed(reason) if same => ("Unable to read lyrics", reason.as_str()),
+            State::Instrumental if same => ("Instrumental", "This song has no words."),
+            State::NoWifi if same => (
+                "No lyrics found",
+                "Connect to Wi-Fi to look for them online.",
+            ),
+            State::NoAnswer if same => (
+                "Couldn't look for lyrics",
+                "Check your Wi-Fi or try again later.",
+            ),
+            State::Missing if !model.settings.find_lyrics => (
+                "No lyrics found",
+                "Turn on Find Lyrics Online in Settings, Music & Storage, or put an .lrc file \
+                 next to the song.",
+            ),
             _ => (
                 "No lyrics found",
                 "Add lyrics to the song's tags or put an .lrc file next to the song.",

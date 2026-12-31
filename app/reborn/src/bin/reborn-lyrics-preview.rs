@@ -91,8 +91,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     write(&ui, &model, &output, "lyrics")?;
     model.playback = PlaybackState::Paused;
     write(&ui, &model, &output, "lyrics-paused")?;
-    ui.lyrics.publish(Some(key), State::Missing);
-    write(&ui, &model, &output, "lyrics-missing")?;
+    for (state, name) in [
+        (State::Missing, "lyrics-missing"),
+        (State::Unknown, "lyrics-unknown"),
+        (State::Instrumental, "lyrics-instrumental"),
+        (State::NoWifi, "lyrics-no-wifi"),
+        (State::NoAnswer, "lyrics-no-answer"),
+    ] {
+        model.settings.find_lyrics = !matches!(state, State::Missing);
+        ui.lyrics.publish(Some(key.clone()), state);
+        write(&ui, &model, &output, name)?;
+    }
     model.screen = Screen::NowPlaying;
     model.navigation.modal = Some(Modal::ContextMenu);
     model.navigation.modal_focus = 1;

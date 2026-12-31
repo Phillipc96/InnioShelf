@@ -184,6 +184,8 @@ impl Runtime {
     /// `Effect::ClearCache`.
     pub(crate) fn on_clear_cache(&mut self) -> Result<(), String> {
         let removed = clear_cache(&self.root.join("cache"));
+        // Not there before the first lyrics came from online.
+        let _ = clear_cache(&self.root.join(lyrics::FOLDER));
         self.art = false;
         self.dirty.mark_render();
         self.ui.flash(if removed.is_ok() {

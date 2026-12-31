@@ -150,6 +150,11 @@ impl Runtime {
             Effect::Radio(request) => self.radio(request)?,
             Effect::LastFm(request) => self.lastfm_request(request)?,
             Effect::ForYou(request) => self.for_you_request(request)?,
+            Effect::SetFindLyrics(on) => {
+                self.model.settings.find_lyrics = on;
+                self.checkpoint();
+            }
+            Effect::WrongLyrics => self.wrong_lyrics(),
             Effect::SetScrobbleLog(on) => {
                 self.model.settings.scrobble_log = on;
                 self.checkpoint();

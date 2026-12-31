@@ -334,6 +334,7 @@ impl Ui {
                 crate::for_you::setting(m, key)?
             }
             "gapless" => Effect::SetGapless(!m.settings.gapless_enabled),
+            "find_lyrics" => Effect::SetFindLyrics(!m.settings.find_lyrics),
             "scrobble_log" => Effect::SetScrobbleLog(!m.settings.scrobble_log),
             "sd_disk" => Effect::Platform(PlatformTask::SdDisk(!m.platform.snapshot.sd_disk?)),
             "update_notifications" => Effect::SetUpdateNotices(!m.settings.update_notifications),

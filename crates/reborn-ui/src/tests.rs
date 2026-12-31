@@ -5241,6 +5241,7 @@ fn wifi_share_is_a_page_of_library_that_stops_with_back() {
             "scan_library",
             "storage",
             "wifi_share",
+            "find_lyrics",
             "lastfm",
             "listening_history"
         ]
@@ -6796,8 +6797,9 @@ fn lastfm_settings_follow_the_account_and_the_sign_in() {
     assert_eq!(row(&ui, &m).secondary, "Off");
     m.settings.scrobble_log = true;
     assert_eq!(row(&ui, &m).secondary, "Log file");
-    // Music & Storage: Scan for Music, Storage, Wi-Fi Share, Last.fm and Listening History.
-    assert_eq!(ui.rows(&m, &m.library.tracks).len(), 5);
+    // Music & Storage: Scan for Music, Storage, Wi-Fi Share, Find Lyrics Online, Last.fm and
+    // Listening History.
+    assert_eq!(ui.rows(&m, &m.library.tracks).len(), 6);
     assert_eq!(select_key(&mut ui, &mut m, "lastfm"), Effect::None);
     assert_eq!(m.screen, Screen::LastFm);
     // A build without the app key: the log still works.

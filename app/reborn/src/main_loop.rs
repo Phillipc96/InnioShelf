@@ -337,7 +337,7 @@ pub(crate) fn run() -> Result<(), String> {
         power: power::status(),
         kernel_events: Arc::new(Mutex::new(Vec::new())),
         background,
-        lyrics: Default::default(),
+        lyrics: lyrics::Controller::new(root.join(lyrics::FOLDER)),
         art: false,
         art_square: Vec::new(),
         history_seen: None,

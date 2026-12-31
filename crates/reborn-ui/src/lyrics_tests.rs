@@ -154,3 +154,41 @@ fn custom_skin_fallback_uses_its_palette_without_a_lyrics_variable() {
     assert!(crate::tests::drawn_text(&frame).contains("Original line"));
     assert!(frame.iter().all(|q| q.x.is_finite() && q.y.is_finite()));
 }
+
+#[test]
+fn only_lyrics_found_online_can_be_called_wrong() {
+    let (mut ui, mut model) = fixture();
+    ui.action(&mut model, &[], Action::ContextMenu);
+    assert!(model.navigation.modal.is_none(), "the song's own lyrics");
+    let State::Ready(prepared) = &ui.lyrics.state else {
+        panic!("the fixture has lyrics");
+    };
+    let online = Prepared {
+        online: true,
+        ..Prepared::new(prepared.document.clone())
+    };
+    ui.lyrics.state = State::Ready(Arc::new(online));
+    ui.action(&mut model, &[], Action::ContextMenu);
+    let shown = crate::tests::drawn_text(&ui.draw(&model, &[], false));
+    assert!(shown.contains("Wrong Lyrics"), "{shown}");
+    let effect = ui.action(&mut model, &[], Action::Select);
+    assert_eq!(effect, Effect::WrongLyrics);
+    assert!(model.navigation.modal.is_none());
+    assert_eq!(model.screen, Screen::Lyrics);
+}
+
+#[test]
+fn a_page_without_lyrics_says_what_helps() {
+    let (mut ui, mut model) = fixture();
+    let mut shown = |state: State, find: bool| {
+        ui.lyrics.state = state;
+        model.settings.find_lyrics = find;
+        crate::tests::drawn_text(&ui.draw(&model, &[], false))
+    };
+    assert!(shown(State::Missing, false).contains("Find Lyrics Online"));
+    assert!(!shown(State::Missing, true).contains("Find Lyrics Online"));
+    assert!(shown(State::NoWifi, true).contains("Connect to Wi-Fi"));
+    assert!(shown(State::NoAnswer, true).contains("Couldn't look for lyrics"));
+    assert!(shown(State::Instrumental, true).contains("Instrumental"));
+    assert!(shown(State::Unknown, true).contains("No lyrics found"));
+}

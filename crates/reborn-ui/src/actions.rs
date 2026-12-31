@@ -280,6 +280,13 @@ impl Ui {
             }
             return;
         }
+        if m.screen == Screen::Lyrics {
+            if !self.lyrics_rows(m).is_empty() {
+                Self::open_modal(m, Modal::ContextMenu);
+                m.navigation.context_target = Some(0);
+            }
+            return;
+        }
         let Some(row) = self
             .row_at(m, tracks, m.navigation.focus)
             .filter(|row| row.enabled)

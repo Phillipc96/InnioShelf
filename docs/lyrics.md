@@ -15,8 +15,8 @@ Music/Homeward.lrc
 The reader checks `.lrc`, then `.LRC`, in that directory on Internal Storage or an available
 SD-card source. Without a `.lrc` file it reads the lyrics stored in the song's tags (MP3 USLT, FLAC
 and Ogg `LYRICS` or `UNSYNCEDLYRICS`, M4A lyrics). Tag lyrics with LRC timestamps follow the music
-like a `.lrc` file; plain tag lyrics show as text you scroll with the wheel. It never searches the
-internet. Radio retains its existing menu. This example uses original demonstration lyrics:
+like a `.lrc` file; plain tag lyrics show as text you scroll with the wheel. Only with **Find
+Lyrics Online** on does it look further ([below](#lyrics-from-online)). Radio retains its existing menu. This example uses original demonstration lyrics:
 
 ```lrc
 [ar:Reborn original examples]
@@ -39,8 +39,8 @@ The parser accepts integer minutes, two-digit seconds from 00–59, and optional
 three-digit fractional seconds. UTF-8 BOM, LF/CRLF and Unicode text are supported. Metadata such
 as `[ar:]`, `[ti:]` and `[al:]` is ignored; the header uses the playing song's title. Malformed
 timestamps and untimed lines are ignored. Invalid encoding or limits produce a readable error
-without changing playback. Enhanced word timing, translation selection, embedded lyrics and
-automatic downloads are outside this implementation. Missing glyphs use the existing font fallback.
+without changing playback. Enhanced word timing and translation selection
+are outside this implementation. Missing glyphs use the existing font fallback.
 
 ## Controls
 
@@ -48,6 +48,7 @@ automatic downloads are outside this implementation. Missing glyphs use the exis
 | --- | --- |
 | Wheel | Browse the text without seeking audio |
 | Centre | Return to following the current line |
+| Centre held | **Wrong Lyrics**, for lyrics found online |
 | Back | Return to Now Playing |
 | Play/Pause, Previous/Next, held seeks, volume | Existing global playback actions |
 
@@ -55,8 +56,27 @@ There is no new global gesture. Track changes and seeking return the viewer to t
 position. Paused lyrics remain at the paused position. Reduced UI motion skips scroll easing.
 Close and reopen Lyrics to reload a sidecar edited while it was open.
 
-Missing files show **No lyrics found**, followed by
-“Add an .lrc file beside your song to display synced lyrics.”
+Without lyrics the page says **No lyrics found** and what would help.
+
+## Lyrics from online
+
+**Settings → Music & Storage → Find Lyrics Online** (off at first): when you open Lyrics for a song that
+brings none, the player asks [LRCLIB](https://lrclib.net), a free service without accounts. The song's
+own `.lrc` file or tags always come first, and your music files are never changed.
+
+- **What is sent:** the artist, title, album and length of that one song, and the name and version of
+  Reborn. LRCLIB sees the internet address, as every website does.
+- **When:** only while Lyrics is open and Wi-Fi is connected; never for audiobooks, podcasts, radio or
+  songs without an artist and title.
+- **What is kept:** the answer, in `cache/lyrics` below Reborn's data folder, so it shows without Wi-Fi
+  next time. A song LRCLIB doesn't know is asked about again after two weeks. **Clear Cache** removes
+  all of it.
+- **Wrong words:** hold **Select** in Lyrics → **Wrong Lyrics**. They don't come back until the cache is
+  cleared.
+
+LRCLIB allows about 90 questions a minute for one internet address; the player asks once or twice for a
+song. When LRCLIB asks for a pause, the player keeps it (`crates/reborn-platform/src/lrclib.rs`).
+The rights to lyrics stay with their owners; Reborn hosts none.
 
 ## Architecture and resource bounds
 

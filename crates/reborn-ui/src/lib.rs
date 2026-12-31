@@ -953,9 +953,9 @@ fn confirm_copy(action: ConfirmAction) -> (&'static str, &'static str) {
                  devices stay.",
         ),
         ConfirmAction::ClearCache => (
-            "Clear cached artwork?",
-            "This removes saved copies of covers. They'll reload as you browse. Your music \
-                 won't change.",
+            "Clear artwork and lyrics?",
+            "This removes saved copies of covers and lyrics found online. They'll load again \
+                 when you need them. Your music won't change.",
         ),
         ConfirmAction::ClearHistory => (
             "Clear your listening history?",

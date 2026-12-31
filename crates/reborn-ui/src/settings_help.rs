@@ -145,6 +145,13 @@ const HELP: &[Help] = &[
         "After the last song, the player adds songs from your library that go with what you \
          heard. It doesn't apply with Repeat on, or to audiobooks, podcasts and radio.",
     ),
+    help(
+        "find_lyrics",
+        "Look for lyrics online when a song has none.",
+        "When you open Lyrics on Wi-Fi, the player sends the song's artist, title, album and \
+         length to lrclib.net, a free service. You don't need an account. What it finds is kept \
+         on the player. If the words are wrong, hold Select in Lyrics and choose Wrong Lyrics.",
+    ),
     help("listening_history", "Choose what For You learns from.", ""),
     help(
         "learn",
@@ -513,7 +520,7 @@ const HELP: &[Help] = &[
     ),
     help(
         "confirm:clear_cache",
-        "Clear saved artwork. Covers reload as you browse.",
+        "Clear saved artwork and lyrics found online.",
         "",
     ),
     help("version", "See which version of Reborn is installed.", ""),
@@ -594,6 +601,7 @@ pub(crate) fn default_label(key: &str) -> Option<String> {
         "learn" => on_off(d.learn),
         "outside_music" => on_off(d.outside_music),
         "keep_playing" => on_off(d.keep_playing),
+        "find_lyrics" => on_off(d.find_lyrics),
         "gapless" => on_off(d.gapless_enabled),
         "crossfade" => crate::crossfade_label(d.crossfade_ms).to_owned(),
         "balance" => crate::pages::balance_label(d.balance),
@@ -639,6 +647,10 @@ pub(crate) fn restore(m: &AppModel, key: &str) -> Option<Effect> {
                 _ => s.keep_playing == d.keep_playing,
             })?;
             crate::for_you::setting(m, key)?
+        }
+        "find_lyrics" => {
+            differs(s.find_lyrics == d.find_lyrics)?;
+            Effect::SetFindLyrics(d.find_lyrics)
         }
         "gapless" => {
             differs(s.gapless_enabled == d.gapless_enabled)?;

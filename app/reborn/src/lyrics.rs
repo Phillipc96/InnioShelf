@@ -2,8 +2,13 @@
 use crate::*;
 use reborn_core::lyrics::Key;
 use reborn_ui::lyrics::State;
+mod online;
 mod worker;
+use online::{Ask, Online};
 use worker::Worker;
+
+/// Lyrics found online, below the data folder.
+pub(crate) const FOLDER: &str = "cache/lyrics";
 
 #[derive(Default)]
 pub(crate) struct Controller {
@@ -13,8 +18,17 @@ pub(crate) struct Controller {
     active: Option<usize>,
     /// Why the last song has no lyrics, as written to the log.
     said: Option<String>,
+    folder: PathBuf,
+    /// Wi-Fi with internet.
+    connected: bool,
 }
 impl Controller {
+    pub(crate) fn new(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            ..Self::default()
+        }
+    }
     pub(crate) fn quiesce(&mut self) -> bool {
         self.key = None;
         self.pending = false;
@@ -53,9 +67,13 @@ impl Controller {
             view.publish(self.key.clone(), State::Loading);
             changed = true;
         }
+        if self.connected && matches!(view.state, State::NoWifi) {
+            view.publish(self.key.clone(), State::Loading);
+            changed = true;
+        }
         if !self.pending && matches!(view.state, State::Loading) {
             if self.worker.is_none() {
-                match Worker::spawn() {
+                match Worker::spawn(Online::new(self.folder.clone())) {
                     Ok(worker) => self.worker = Some(worker),
                     Err(error) => {
                         view.publish(self.key.clone(), State::Failed(error.to_string()));
@@ -68,6 +86,11 @@ impl Controller {
                     key.clone(),
                     track.clone(),
                     model.settings.music_directory.clone(),
+                    match (model.settings.find_lyrics, self.connected) {
+                        (false, _) => Ask::No,
+                        (true, false) => Ask::NoWifi,
+                        (true, true) => Ask::Yes,
+                    },
                 );
             }
         }
@@ -94,7 +117,19 @@ fn keeps_screen_on(model: &AppModel, view: &reborn_ui::lyrics::View) -> bool {
 }
 
 impl Runtime {
+    /// Lyrics → hold Select → Wrong Lyrics.
+    pub(crate) fn wrong_lyrics(&mut self) {
+        let Some(track) = self.model.current() else {
+            return;
+        };
+        Online::new(self.lyrics.folder.clone()).reject(track);
+        let key = self.lyrics.key.clone();
+        self.ui.lyrics.publish(key, State::Unknown);
+        self.ui.flash("Lyrics removed");
+        self.dirty.mark_render();
+    }
     pub(crate) fn lyrics_tick(&mut self) {
+        self.lyrics.connected = self.online();
         if self.lyrics.tick(&self.model, &mut self.ui.lyrics) {
             // Once for each song: a state stays until the next one.
             let said = match &self.ui.lyrics.state {
