@@ -1,0 +1,10 @@
+{
+ "license": "CC-BY-4.0",
+ "needs": "",
+ "submitter": "JoshuaProductions",
+ "issue": 386,
+ "credits": "All images were generated programmatically for this skin (drawn in code with Pillow): glass panels, cover-colour glow, corner overlays, no-cover artwork, and SF-style transport/star/shuffle glyphs drawn as simple shapes. No copied logos or product pictures. The font is Inter (weights 400/600/700, latin subset), included under the SIL Open Font License 1.1",
+ "tags": [
+  "dark"
+ ]
+}
