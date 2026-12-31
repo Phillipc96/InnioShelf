@@ -29,6 +29,7 @@ Every page of this repository, checked by Y2Linux's `tools/development/check-doc
 | --- | --- |
 | [Reborn ↔ Y2Linux platform API boundary](architecture/platform-api-boundary.md) | What belongs to the player and what to the platform |
 | [How the newer features work](architecture/features.md) | Notes on the newer features, by feature |
+| [Logging: what Reborn writes down](architecture/logging.md) | Subsystems, incidents and the rules |
 | [Audio: one path through FFmpeg](architecture/audio.md) | Decoding, filters, gapless and crossfade |
 | [Live user volume](architecture/live-volume.md) | Volume changes without a gap |
 | [Input: from the wheel to an action](architecture/input.md) | Wheel and buttons, from the kernel to an action |

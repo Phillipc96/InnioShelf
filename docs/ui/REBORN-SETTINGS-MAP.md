@@ -85,6 +85,8 @@ Settings                     (beside the places: what stands on the one in focus
    (This Player's Name on About and, while it is on, on Bluetooth: typed on the keyboard, #217; shown only
    when the platform tells it)
    (Date & Time: Time Zone › first, then the date and the time)
+   (Error Reports ›: Send Error Reports · What Is Sent · Send Report Now › what went wrong · Save Report › ·
+   Weekly Summary and Install ID while reports are on)
    (About › Version, tapped seven times: the service menu — Sleep, Storage, Diagnostics, Restart, Power Off)
 ```
 
