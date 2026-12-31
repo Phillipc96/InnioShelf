@@ -128,10 +128,19 @@ struct Record {
     plain_lyrics: Option<String>,
     synced_lyrics: Option<String>,
 }
+/// Some instrumentals are entered as a single "♪".
+fn has_words(lyrics: &str) -> bool {
+    lyrics.lines().any(|line| {
+        let words = line.trim_start().strip_prefix('[');
+        let words = words.and_then(|l| l.split_once(']')).map_or(line, |l| l.1);
+        words.chars().any(char::is_alphanumeric)
+    })
+}
 impl From<Record> for Answer {
     fn from(record: Record) -> Self {
         let text = |lyrics: Option<String>| lyrics.filter(|l| !l.trim().is_empty());
         match text(record.synced_lyrics).or_else(|| text(record.plain_lyrics)) {
+            Some(lyrics) if !has_words(&lyrics) => Self::Instrumental,
             Some(lyrics) => Self::Lyrics(lyrics),
             None if record.instrumental => Self::Instrumental,
             None => Self::Unknown,

@@ -66,6 +66,13 @@ fn answers_are_read_for_what_they_are() {
         known(r#"{"instrumental":true,"plainLyrics":null}"#),
         Ok(Answer::Instrumental)
     );
+    assert_eq!(
+        known(r#"{"syncedLyrics":"[00:00.00]♪\n[00:09.00]"}"#),
+        Ok(Answer::Instrumental)
+    );
+    for sung in ["[00:01.00] 愛", "[00:01.00]99", "[Chorus]\nLa"] {
+        assert!(has_words(sung), "{sung}");
+    }
     assert_eq!(known("{}"), Ok(Answer::Unknown));
     assert_eq!(known("<html>"), Err(Error::Failed));
     assert_eq!(read(b"\n000 "), Err(Error::Failed));
