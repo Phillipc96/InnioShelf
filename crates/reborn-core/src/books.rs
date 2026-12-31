@@ -231,8 +231,9 @@ pub struct Book {
     pub podcast: bool,
     /// The folder it stands in, for browsing by folder: the one that holds its file or its folder.
     pub place: std::path::PathBuf,
-    /// When its newest file was made (unix seconds), for Recently Added and a show's order.
-    pub added: i64,
+    /// When its newest part came to the player, for Recently Added; an episode's file date, which
+    /// orders its show.
+    pub added: (i64, i64),
 }
 
 /// A book's series (Y2Linux #144).
@@ -525,7 +526,10 @@ pub fn books(tracks: &[Track]) -> Vec<Book> {
             } else {
                 dir.parent().map_or_else(|| dir.clone(), Path::to_path_buf)
             };
-            let added = parts.iter().map(|&i| tracks[i].mtime).max().unwrap_or(0);
+            let added = all()
+                .map(|t| if podcast { (t.mtime, 0) } else { t.arrival() })
+                .max()
+                .unwrap_or_default();
             // An episode is named by itself and its show, not by its album.
             let (title, author) = match &series {
                 Some(show) if podcast => (episode_title(&tracks[parts[0]]), show.name.clone()),

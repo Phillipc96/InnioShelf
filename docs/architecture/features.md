@@ -121,7 +121,8 @@ keys `group_*`, `collection_*`, `pl_*`), and what each choice starts (`Ui::play_
 those rows, menus and `PlayCollection` effects were built separately in seven files. Songs gains Play All and
 Shuffle All (#163); the rows have no letter, so fast scrolling steps over them.
 
-Music lists **Recently Added** (newest file first, `play_stats::recently_added`, by `mtime`), **Recently Played** and
+Music lists **Recently Added** (the last to come first, `play_stats::recently_added`, by `Track::arrival`: the scan that
+first found the file, `reborn-library/src/arrival.rs`; the file's date among those that came together or before that was kept), **Recently Played** and
 **Most Played** (100 songs each) as Songs with a filter (`recent:added`, `recent:played`, `most:played`). A play
 counts by the scrobbling rule (`scrobble::Tracker`, half the song or 4 minutes heard), now with or without Last.fm and
 for untagged songs too (`Counted::play` is `None` for those, so they are not scrobbled). `play_stats::PlayStats`

@@ -135,7 +135,7 @@ mod tests {
             series: None,
             podcast: false,
             place: Default::default(),
-            added: 0,
+            added: (0, 0),
         }
     }
 

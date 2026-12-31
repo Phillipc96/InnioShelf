@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod arrival;
 pub mod benchmark;
 mod files;
 pub mod history;
@@ -272,6 +273,11 @@ fn open(path: &Path) -> Result<Connection, OpenFailure> {
         )
         .map_err(|e| classify_open_error(e, OpenStage::Migration))?;
     }
+    // Additive like year: when the song came to the player (`arrival`, Y2Linux #224).
+    if !has_column(&c, "added")? {
+        c.execute_batch("ALTER TABLE tracks ADD COLUMN added INTEGER NOT NULL DEFAULT 0;")
+            .map_err(|e| classify_open_error(e, OpenStage::Migration))?;
+    }
     books_only_reread(&c).map_err(|e| classify_open_error(e, OpenStage::Migration))?;
     quick_check(&c)?;
     // Additive indexes preserve the v1 file format and rollback compatibility.
@@ -381,6 +387,7 @@ fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         year: r.get(20)?,
         series: r.get(21)?,
         series_part: r.get(22)?,
+        added: r.get(23)?,
         book: false,
         podcast: false,
         own_album_artist: None,
@@ -389,7 +396,7 @@ fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
     reborn_core::books::mark(&mut track);
     Ok(track)
 }
-const SELECT:&str="SELECT t.id,t.source_id,t.path,t.filename,t.size,t.mtime,t.title,t.artist,t.album,t.album_artist,t.track,t.disc,t.duration_ms,t.codec,t.sample_rate,t.channels,t.bitrate,t.artwork,s.online,t.genre,t.year,t.series,t.series_part FROM tracks t JOIN sources s ON s.id=t.source_id";
+const SELECT:&str="SELECT t.id,t.source_id,t.path,t.filename,t.size,t.mtime,t.title,t.artist,t.album,t.album_artist,t.track,t.disc,t.duration_ms,t.codec,t.sample_rate,t.channels,t.bitrate,t.artwork,s.online,t.genre,t.year,t.series,t.series_part,t.added FROM tracks t JOIN sources s ON s.id=t.source_id";
 fn list(c: &Connection, f: &Filter) -> Result<Vec<Track>, String> {
     let mut sql = format!("{SELECT} WHERE t.deleted=0");
     // Keep values bound, but expose actual predicates to SQLite so it can seek
@@ -716,17 +723,18 @@ fn catalog(c: &mut Connection) -> Result<Vec<Track>, String> {
     Ok(tracks)
 }
 fn batch(c: &mut Connection, tracks: Vec<Track>, seen: i64) -> Result<(), String> {
-    batch_tracked(c, tracks, seen, false)
+    batch_tracked(c, tracks, seen, false, 0)
 }
 fn batch_tracked(
     c: &mut Connection,
     tracks: Vec<Track>,
     seen: i64,
     mark_seen: bool,
+    added: i64,
 ) -> Result<(), String> {
     let tx = c.transaction().map_err(err)?;
     {
-        let mut q=tx.prepare_cached("INSERT INTO tracks(source_id,path,filename,size,mtime,title,artist,album,album_artist,track,disc,duration_ms,codec,sample_rate,channels,bitrate,artwork,seen,metadata_revision,genre,year,series,series_part) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23) ON CONFLICT(source_id,path) DO UPDATE SET filename=excluded.filename,size=excluded.size,mtime=excluded.mtime,title=excluded.title,artist=excluded.artist,album=excluded.album,album_artist=excluded.album_artist,track=excluded.track,disc=excluded.disc,duration_ms=excluded.duration_ms,codec=excluded.codec,sample_rate=excluded.sample_rate,channels=excluded.channels,bitrate=excluded.bitrate,artwork=excluded.artwork,seen=excluded.seen,metadata_revision=excluded.metadata_revision,genre=excluded.genre,year=excluded.year,series=excluded.series,series_part=excluded.series_part,deleted=0 WHERE tracks.deleted<>0 OR tracks.metadata_revision IS NOT excluded.metadata_revision OR
+        let mut q=tx.prepare_cached("INSERT INTO tracks(source_id,path,filename,size,mtime,title,artist,album,album_artist,track,disc,duration_ms,codec,sample_rate,channels,bitrate,artwork,seen,metadata_revision,genre,year,series,series_part,added) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24) ON CONFLICT(source_id,path) DO UPDATE SET filename=excluded.filename,size=excluded.size,mtime=excluded.mtime,title=excluded.title,artist=excluded.artist,album=excluded.album,album_artist=excluded.album_artist,track=excluded.track,disc=excluded.disc,duration_ms=excluded.duration_ms,codec=excluded.codec,sample_rate=excluded.sample_rate,channels=excluded.channels,bitrate=excluded.bitrate,artwork=excluded.artwork,seen=excluded.seen,metadata_revision=excluded.metadata_revision,genre=excluded.genre,year=excluded.year,series=excluded.series,series_part=excluded.series_part,added=CASE WHEN tracks.deleted<>0 THEN excluded.added ELSE tracks.added END,deleted=0 WHERE tracks.deleted<>0 OR tracks.metadata_revision IS NOT excluded.metadata_revision OR
  tracks.filename IS NOT excluded.filename OR tracks.size IS NOT excluded.size OR tracks.mtime IS NOT excluded.mtime OR
  tracks.title IS NOT excluded.title OR tracks.artist IS NOT excluded.artist OR tracks.album IS NOT excluded.album OR
  tracks.album_artist IS NOT excluded.album_artist OR tracks.track IS NOT excluded.track OR tracks.disc IS NOT excluded.disc OR
@@ -757,7 +765,8 @@ fn batch_tracked(
                 t.genre,
                 t.year,
                 t.series,
-                t.series_part
+                t.series_part,
+                added
             ])
             .map_err(err)?;
             if mark_seen {
@@ -1020,6 +1029,8 @@ impl Database {
             .spawn(move || {
                 let mut generation = 0_i64;
                 let mut active_scan: Option<(String, i64)> = None;
+                // Of the active scan: the stamp of the songs it finds.
+                let mut arriving: Option<arrival::Arrival> = None;
                 log.health_set("database", HealthState::Ok, true, "schema ready");
                 loop {
                     log.heartbeat("database", 15);
@@ -1085,10 +1096,12 @@ impl Database {
                                 .execute_batch(
                                     "DELETE FROM scan_seen; DELETE FROM scan_candidates;",
                                 )
-                                .map_err(err);
-                            if r.is_ok() {
+                                .map_err(err)
+                                .and_then(|()| arrival::Arrival::of_scan(&c, &source));
+                            let r = r.map(|of_scan| {
+                                arriving = Some(of_scan);
                                 active_scan = Some((source, generation));
-                            }
+                            });
                             let _ = reply.try_send(r.clone().map(|()| generation));
                             r
                         }
@@ -1105,7 +1118,10 @@ impl Database {
                             let r = if active_scan.as_ref().is_some_and(|(source, active)| {
                                 *active == token && v.iter().all(|t| &t.source_id == source)
                             }) {
-                                batch_tracked(&mut c, v, token, true)
+                                arriving
+                                    .as_mut()
+                                    .map_or(Ok(0), |arrival| arrival.stamp(&c))
+                                    .and_then(|added| batch_tracked(&mut c, v, token, true, added))
                             } else {
                                 Err("scan superseded".into())
                             };
@@ -1804,6 +1820,8 @@ impl ScanBatch<'_> {
                     year: year_of(&m.date),
                     series: m.series.trim().to_owned(),
                     series_part: m.series_part.trim().to_owned(),
+                    // The database thread stamps it (`arrival`).
+                    added: 0,
                     // Not stored: `from_row` derives it when the catalog loads.
                     book: false,
                     podcast: false,

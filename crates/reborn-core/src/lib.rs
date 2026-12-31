@@ -480,6 +480,10 @@ pub struct Track {
     /// The book's place in that series as tagged (SERIES-PART or MVIN: "3", "2.5", "3/10").
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub series_part: String,
+    /// When the library first found the file, in `mtime`'s unit; 0: with its storage's first scan, or
+    /// before Reborn kept it (Y2Linux #224).
+    #[serde(default)]
+    pub added: i64,
     /// An audiobook part (`books::is_book`), set when the library loads; never
     /// stored, so the rule can change without a rescan.
     #[serde(default)]
@@ -508,6 +512,16 @@ impl Track {
     /// the directory id (if any), `album` a short description.
     pub fn is_radio(&self) -> bool {
         self.source_id == RADIO_SOURCE
+    }
+    /// What Recently Added sorts by: when the song came to the player, and its file's date among those
+    /// that came together or whose arrival is not known.
+    pub fn arrival(&self) -> (i64, i64) {
+        let known = if self.added == 0 {
+            self.mtime
+        } else {
+            self.added
+        };
+        (known, self.mtime)
     }
     /// Shown in the music lists, counts and search: available, not part of
     /// an audiobook and not a film (books and videos have their own places).

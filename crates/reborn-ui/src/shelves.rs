@@ -215,7 +215,7 @@ fn online_films(tracks: &[Track]) -> Vec<usize> {
 }
 fn newest_films(tracks: &[Track]) -> Vec<usize> {
     let mut films = online_films(tracks);
-    films.sort_by(|&a, &b| tracks[b].mtime.cmp(&tracks[a].mtime).then(a.cmp(&b)));
+    films.sort_by_key(|&i| std::cmp::Reverse(tracks[i].arrival()));
     films.truncate(RECENT_LEN);
     films
 }
