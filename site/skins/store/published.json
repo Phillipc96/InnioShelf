@@ -1,5 +1,5 @@
 {
- "serial": 1798721609,
+ "serial": 1798742851,
  "skins": {
   "big-type": {
    "revision": 1,
@@ -705,40 +705,40 @@
    ]
   },
   "zune": {
-   "revision": 2,
-   "source": "f8cbf90baf7d96960edc0d00eb4860c27bc1db38bb488e89f75316b00de2aa24",
+   "revision": 3,
+   "source": "1e78d79b6758ab3ef6e438eb114b9eb57bf70cf5c24e9efa64807da6ce98734d",
    "recipe": 1,
    "added": "2026-12-28",
-   "updated": "2026-12-30",
-   "package": "zune/2-skin-fd5ec238.tar.gz",
-   "sha256": "fd5ec238567cf171dd0d286f866bca5c971497e7a9a3010ef2d9a7f53eab793d",
-   "size": 73505,
-   "unpacked": 154031,
-   "zip": "zune/2-skin-2c114b0f.zip",
+   "updated": "2026-12-31",
+   "package": "zune/3-skin-111d4cb7.tar.gz",
+   "sha256": "111d4cb73624cb9edbe0421af034d28693e8c67cbba67869d89fbd3f762c6d32",
+   "size": 73433,
+   "unpacked": 153085,
+   "zip": "zune/3-skin-dbd10def.zip",
    "pictures": [
     {
-     "path": "zune/2-now-playing-c75617ce.webp",
+     "path": "zune/3-now-playing-c75617ce.webp",
      "sha256": "c75617cec3fe8e4fb28e70fe7dd408d82e58352641105b292ce16e7466fe916a",
      "label": "Now Playing"
     },
     {
-     "path": "zune/2-home-d5d0d335.webp",
+     "path": "zune/3-home-d5d0d335.webp",
      "sha256": "d5d0d3357e583626f1dc508bc7281e3b5c6f9aafb3386b81117de2524f66b0a0",
      "label": "Home"
     },
     {
-     "path": "zune/2-songs-8c6754b0.webp",
+     "path": "zune/3-songs-8c6754b0.webp",
      "sha256": "8c6754b06c7bca5162e73fc7463d67617ea2fd117f93001833fe0ca53f511968",
      "label": "Songs"
     },
     {
-     "path": "zune/2-cover-flow-45bcab8c.webp",
-     "sha256": "45bcab8c6c7ab126d6bba2c461d06d2e12166e0b808399c28cc4f116771170a2",
+     "path": "zune/3-cover-flow-da16384a.webp",
+     "sha256": "da16384a4be8e4891834326bfb93e0b2838b1e8510393c506f4045b90ac4efbb",
      "label": "Cover Flow"
     },
     {
-     "path": "zune/2-settings-fef2afd5.webp",
-     "sha256": "fef2afd55a125825af5cf0897658052b6b151a8e6f515b763705480f58253b50",
+     "path": "zune/3-settings-0c52a26f.webp",
+     "sha256": "0c52a26fa54e00bd6256f7c5345238aa9953a8e6ac863c4c1917194519aaecea",
      "label": "Settings"
     }
    ],
@@ -746,7 +746,7 @@
    "name": "Lowercase",
    "author": "Reborn",
    "description": "It talks in quiet sentences, and one enormous word fills up as the song goes by.",
-   "version": "2.0",
+   "version": "2.1",
    "license": "MIT, fonts OFL-1.1",
    "needs": "1.0.0-beta.9.3.65",
    "tags": [
