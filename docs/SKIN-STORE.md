@@ -47,7 +47,8 @@ is for.
   of its files: an update asks before it replaces files that were changed.
 - Hold Select on a skin in the picker for its page, with Update and Remove.
 - A skin of the store stands for the shipped one of the same id unless the shipped one is newer. The shipped skin in
-  use is copied to `Skins` once, so that it stays when Reborn stops shipping it.
+  use is copied to `Skins` once, so that it stays when Reborn stops shipping it. A changed shipped skin therefore needs a
+  higher `revision` in its `listing.json` before the build, or that copy hides the change (a test checks it).
 - Get Skins is the same gallery of pictures as Skins: updates first, then the skins to get, then those already on the
   player. The order stands while the page is open, so nothing moves when a download arrives.
 - The list is asked for when Get Skins opens, at most every ten minutes. Of the pictures, the one in the middle is
