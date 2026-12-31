@@ -81,7 +81,7 @@ fn native_screen(
     interactive: bool,
 ) {
     match m.screen {
-        Screen::Lyrics => crate::lyrics::draw(c, ui, m),
+        Screen::Lyrics => crate::lyrics::draw(c, ui, m, interactive),
         Screen::WhatsNew => crate::whats_new::draw(c, ui),
         Screen::NowPlaying if m.current().is_some_and(Track::is_video) => {
             if let Some(film) = m.current() {

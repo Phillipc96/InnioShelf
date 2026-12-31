@@ -157,6 +157,8 @@ pub enum Command {
     ScrollBack,
     NowPlaying,
     Queue,
+    /// The lyrics of the song playing.
+    Lyrics,
     PlayPause,
     Next,
     Previous,
@@ -195,7 +197,7 @@ pub enum Command {
 
 impl Command {
     /// What the pickers offer, in their order.
-    pub const OFFERED: [Self; 37] = [
+    pub const OFFERED: [Self; 38] = [
         Self::Select,
         Self::Back,
         Self::Home,
@@ -204,6 +206,7 @@ impl Command {
         Self::ScrollBack,
         Self::NowPlaying,
         Self::Queue,
+        Self::Lyrics,
         Self::PlayPause,
         Self::Next,
         Self::Previous,
@@ -246,6 +249,7 @@ impl Command {
             Self::ScrollBack => "Scroll Up",
             Self::NowPlaying => "Now Playing",
             Self::Queue => "Up Next",
+            Self::Lyrics => "Lyrics",
             Self::PlayPause => "Play/Pause",
             Self::Next => "Next",
             Self::Previous => "Previous",
@@ -290,6 +294,7 @@ impl Command {
             Self::ScrollBack => "scroll_back",
             Self::NowPlaying => "now_playing",
             Self::Queue => "queue",
+            Self::Lyrics => "lyrics",
             Self::PlayPause => "play_pause",
             Self::Next => "next",
             Self::Previous => "previous",
@@ -343,6 +348,7 @@ impl Command {
             }
             Self::NowPlaying => "Opens Now Playing.",
             Self::Queue => "Opens Up Next.",
+            Self::Lyrics => "Opens the lyrics of the song playing.",
             Self::PlayPause => "Plays or pauses.",
             Self::Next | Self::Previous => "The next or previous song, chapter, station or film.",
             Self::NextChapter | Self::PreviousChapter => {

@@ -498,7 +498,7 @@ impl Ui {
             }
             return Effect::None;
         }
-        if place.is_some() || command == Command::OpenSearch {
+        if place.is_some() || matches!(command, Command::OpenSearch | Command::Lyrics) {
             if self.keyboard.is_some() || self.pairing.is_some() {
                 return Effect::None;
             }
@@ -514,6 +514,7 @@ impl Ui {
                         self.open_up_next(m, tracks);
                     }
                 }
+                None if command == Command::Lyrics => self.open_lyrics(m),
                 None => self.open_library_search(m, tracks),
             }
             return Effect::None;

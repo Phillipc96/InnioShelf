@@ -126,7 +126,7 @@ screen (then it lights the screen first), whether it is "destructive" (never in 
 
 | Group | Commands |
 |---|---|
-| Navigation | Select, Back, Home, Up/scroll back, Down/scroll forward, Context menu (Options), Now Playing, Queue |
+| Navigation | Select, Back, Home, Up/scroll back, Down/scroll forward, Context menu (Options), Now Playing, Queue, Lyrics |
 | Playback | Play/Pause, Next, Previous, Seek forward, Seek back, Restart song, Stop, Shuffle on/off, Repeat (cycle), Shuffle Albums, Play something (shuffle all) |
 | Volume and sound | Volume up, Volume down, Mute, Next output (Bluetooth / wired / speaker), EQ on/off |
 | Books, radio, films | Next/previous chapter, Rewind 30 s, Speed (cycle), Next/previous station, FM ⇄ Internet, Favourite station |

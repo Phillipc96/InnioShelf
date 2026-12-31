@@ -1,6 +1,8 @@
 # Synchronized lyrics
 
-Open the Now Playing options menu (hold Select) and select **Lyrics**. Reborn shows the lyrics of
+On Now Playing press Select and choose **Lyrics**, or give a button the **Lyrics** command
+([Button Mapper](ui/REBORN-BUTTON-MAPPER.md)). The page is Now Playing's reading side: the cover's colour, the line being
+sung in white, and the song's time below. Reborn shows the lyrics of
 the song playing: from a `.lrc` file beside it, or, without one, from the song's own tags. While
 lyrics are shown and the music plays, the screen stays on, as it does for a film; paused, it turns
 off after the usual time.
@@ -33,7 +35,7 @@ Negative offsets delay them. The final valid offset applies to the entire file; 
 below zero clamp to zero. Multiple timestamps repeat a line. Valid entries are sorted by time,
 preserving file order for equal times; simultaneous lines share the accent. Before the first
 timestamp no line is highlighted. The final line remains until the track changes. Empty timed
-lines mark instrumental breaks.
+lines, and lines of only `♪`, are breaks: three dots fill until the words return.
 
 The parser accepts integer minutes, two-digit seconds from 00–59, and optional one-, two- or
 three-digit fractional seconds. UTF-8 BOM, LF/CRLF and Unicode text are supported. Metadata such
@@ -46,17 +48,19 @@ are outside this implementation. Missing glyphs use the existing font fallback.
 
 | Input in Lyrics | Action |
 | --- | --- |
-| Wheel | Browse the text without seeking audio |
-| Centre | Return to following the current line |
+| Wheel | Pick a line; the music plays on. Lyrics without times scroll |
+| Centre | Play from the picked line (paused, the song moves there and stays paused). On an empty page with the button: turn on Find Lyrics Online |
 | Centre held | **Wrong Lyrics**, for lyrics found online |
-| Back | Return to Now Playing |
+| Back | Let the picked line go; otherwise leave Lyrics |
 | Play/Pause, Previous/Next, held seeks, volume | Existing global playback actions |
 
-There is no new global gesture. Track changes and seeking return the viewer to the audio
+While a line is picked, the time line shows its time and a knob where Centre would jump to. After five
+seconds without input the page returns to the line being sung. Track changes and seeking return the viewer to the audio
 position. Paused lyrics remain at the paused position. Reduced UI motion skips scroll easing.
 Close and reopen Lyrics to reload a sidecar edited while it was open.
 
-Without lyrics the page says **No lyrics found** and what would help.
+Without lyrics the page says **No lyrics found** and what would help; with Find Lyrics Online off, a button turns it on
+(for songs that can be asked about).
 
 ## Lyrics from online
 
@@ -102,7 +106,9 @@ entries, 32 timestamps per input line and 256 KiB of expanded lyric text. Repeat
 share parsed strings. Rows and entry centers are bounded by these limits; only visible rows are
 drawn. These are resource bounds, not on-device memory or latency qualification.
 
-The screen uses existing native fonts, skin colors and opaque clipping bands. It does not add
+Rows fade at both edges. While music plays the page is drawn once a second for its time line, which is flat for that
+reason: Now Playing's wave would redraw all the time. The screen uses existing native fonts and skin colors, without
+the cover's glow in a skin. It does not add
 `{lyrics}`, change the skin compiler, or edit any of the shipped skins. Custom skins
 use the ordinary native fallback in their existing colors.
 

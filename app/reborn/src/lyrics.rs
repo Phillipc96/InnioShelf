@@ -52,7 +52,7 @@ impl Controller {
             view.publish(None, State::Missing);
             return changed;
         };
-        let mut changed = false;
+        let mut changed = view.expire_pick();
         if !self
             .key
             .as_ref()

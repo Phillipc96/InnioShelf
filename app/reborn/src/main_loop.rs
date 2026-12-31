@@ -1474,7 +1474,7 @@ impl MainLoop {
                         if generation == rt.model.generation && ms != rt.model.position_ms {
                             rt.dirty.mark_persistence();
                             if ms / 1000 != rt.model.position_ms / 1000
-                                && rt.model.screen == Screen::NowPlaying
+                                && matches!(rt.model.screen, Screen::NowPlaying | Screen::Lyrics)
                                 && !rt.model.screen_off
                             {
                                 rt.dirty.mark_render();

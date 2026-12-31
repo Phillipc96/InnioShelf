@@ -148,8 +148,9 @@ draw nothing. Runtime glyphs are cached by font and glyph id. Preview states `77
 
 ## Lyrics (PR #126 by Lord-Funion, merged 2026-11-17; embedded lyrics added)
 
-Now Playing → Lyrics (after Add to Playlist; audiobooks: last row): a `.lrc` file beside the song,
+Now Playing → Lyrics (second row, songs only; also a button command): a `.lrc` file beside the song,
 else the lyrics in the song's tags (`reborn_media::embedded_lyrics`, C `rb_media_lyrics_file`: ID3
 USLT, Vorbis/FLAC LYRICS or UNSYNCEDLYRICS, MP4 ©lyr; header only). Timed lyrics follow the audio
-position; untimed tag lyrics (`Lyrics::synced == false`) are plain text browsed with the wheel. See
+position, and the wheel picks a line that Select plays from (`Effect::SeekTo`); untimed tag lyrics
+(`Lyrics::synced == false`) are plain text the wheel scrolls. The page wears the cover's colour, as Now Playing does. See
 the [guide](../lyrics.md).

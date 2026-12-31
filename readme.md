@@ -68,7 +68,8 @@ selection or set the sleep timer to fade out at the end of the queue.
   For wired playback, Reborn converts other sample rates to 44.1 kHz. Bluetooth supports SBC, AAC and LDAC, with automatic
   selection and a codec preference under **Settings → Bluetooth → Sound Quality**.
 - **[Lyrics](docs/lyrics.md)** — Hold **Select** on Now Playing and choose **Lyrics**. Pair `Song.flac` with
-  `Song.lrc` in the same folder, or use embedded lyrics. Timed lines scroll with the music.
+  `Song.lrc` in the same folder, or use embedded lyrics. Timed lines follow the music; turn the wheel to
+  a line and press **Select** to play from it.
 - **[Last.fm](https://github.com/SchulzCode/Y2Linux/blob/main/docs/LASTFM.md)** — Scan the QR code to sign in.
   Reborn queues plays offline and submits them when you reconnect.
 
