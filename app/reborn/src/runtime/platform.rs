@@ -231,9 +231,11 @@ impl Runtime {
                         self.ui.flash(match task {
                             ReportEnable(true) => "Error reports are on".to_owned(),
                             ReportEnable(false) => "Error reports are off".to_owned(),
+                            ReportWeekly(true) => "Weekly summary is on".to_owned(),
+                            ReportWeekly(false) => "Weekly summary is off".to_owned(),
                             ReportNewId => "New install ID".to_owned(),
-                            ReportSend if sent => "Report sent".to_owned(),
-                            ReportSend if enabled == Some(true) => {
+                            ReportSend(_) if sent => "Report sent".to_owned(),
+                            ReportSend(_) if enabled == Some(true) => {
                                 "Report saved · waiting to send".to_owned()
                             }
                             ReportSave(to) => format!("Report saved to {}", to.label()),
@@ -441,6 +443,15 @@ impl Runtime {
                     p.snapshot.observed = false;
                     p.snapshot.update = Default::default();
                 } else {
+                    self.log.emit(
+                        Level::Warn,
+                        "platform",
+                        "task_failed",
+                        &error,
+                        None,
+                        json!({"task":format!("{task:?}").chars()
+                            .take_while(|c| c.is_ascii_alphanumeric()).collect::<String>()}),
+                    );
                     self.ui.flash(error.clone());
                 }
                 if p.busy == Some(task) {

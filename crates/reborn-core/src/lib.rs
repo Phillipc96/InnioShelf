@@ -835,11 +835,13 @@ pub enum PlatformTask {
     SdDisk(bool),
     /// Error reports on (true) or off; off also drops the waiting reports.
     ReportEnable(bool),
+    /// The weekly health summary on (true) or off.
+    ReportWeekly(bool),
     /// A new random install ID.
     ReportNewId,
     /// Build a report now (about ten seconds) and send it, or queue it when it
     /// cannot go out yet.
-    ReportSend,
+    ReportSend(platform::ReportTopic),
     /// Build a report now and save it to storage for the owner to send.
     ReportSave(platform::ReportDestination),
     /// Set the system clock to this instant (unix seconds), the owner's own
@@ -1715,6 +1717,8 @@ pub enum BookStart {
 pub enum Effect {
     None,
     Platform(PlatformTask),
+    /// The owner says: just now something went wrong.
+    MarkProblem,
     WifiDisconnect,
     StopPlayback,
     Radio(RadioRequest),

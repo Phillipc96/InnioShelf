@@ -2,6 +2,7 @@
 use crate::*;
 mod render;
 mod track_art;
+mod watch;
 use std::ops::ControlFlow;
 
 /// After a start the platform tells of a cable that was plugged in all along within this.
@@ -332,6 +333,7 @@ pub(crate) fn run() -> Result<(), String> {
         graphics,
         graphics_recovery: graphics_recovery::Recovery::default(),
         woke_at: None,
+        last_action: String::new(),
         power: power::status(),
         kernel_events: Arc::new(Mutex::new(Vec::new())),
         background,
@@ -554,6 +556,8 @@ pub(crate) fn run() -> Result<(), String> {
         usb_refresh,
         observation_pending,
         xrun_bundle,
+        dropouts: watch::Dropouts::default(),
+        frames: watch::Frames::default(),
         shutdown_intent,
         power_poll,
         player_publish,
@@ -674,14 +678,13 @@ impl Watchdog {
                     }
                     let failed = wl.failed();
                     if failed && !last_failed {
-                        let health = wl.health();
                         wl.emit(
                             Level::Error,
                             "diagnostics",
                             "worker_or_subsystem_failed",
                             "Health transitioned to failed",
                             None,
-                            json!({"health":health}),
+                            json!({"unwell":wl.unwell()}),
                         );
                         if let Ok(s) = watcher.try_lock() {
                             let _ = wl.diagnostic(&diagnostic_root, s.clone(), true);
@@ -843,6 +846,8 @@ pub(crate) struct MainLoop {
     usb_refresh: storage::TransferRefresh,
     observation_pending: Option<background::Request>,
     xrun_bundle: f64,
+    dropouts: watch::Dropouts,
+    frames: watch::Frames,
     shutdown_intent: Option<reborn_core::platform::ShutdownIntent>,
     power_poll: Instant,
     player_publish: Instant,
@@ -955,6 +960,7 @@ impl MainLoop {
                     }
                     (None, _) => {
                         worker.record_failure(reply.thumb);
+                        self.log.add("artwork_missing", 1.);
                         // A skin's `no_cover` picture stands in from now on (Y2Reborn #289).
                         rt.ui.mark_cover_missing(reply.thumb);
                         rt.dirty.mark_render();
@@ -1213,7 +1219,9 @@ impl MainLoop {
         // platform's live record meanwhile, like the update download.
         if matches!(
             rt.model.platform.busy,
-            Some(reborn_core::PlatformTask::ReportSend | reborn_core::PlatformTask::ReportSave(_))
+            Some(
+                reborn_core::PlatformTask::ReportSend(_) | reborn_core::PlatformTask::ReportSave(_)
+            )
         ) && !rt.model.screen_off
             && self.download_poll.elapsed() >= Duration::from_millis(200)
         {
@@ -1369,6 +1377,9 @@ impl MainLoop {
                         rt.last_activity = Instant::now();
                     }
                     let effect = rt.ui.model_action(&mut rt.model, action);
+                    if effect != Effect::None {
+                        rt.last_action = runtime::queue::effect_name(&effect);
+                    }
                     if let Err(e) = rt.effect(effect) {
                         rt.fail("ui", e)
                     }
@@ -2264,6 +2275,7 @@ impl MainLoop {
                 (self.snapshot_taken, self.snapshot_quiet) = (Instant::now(), quiet);
             }
             let xruns = self.log.metric("audio_xruns");
+            self.dropouts.look(rt, &self.log, xruns);
             if xruns - self.xrun_bundle >= 3. {
                 self.xrun_bundle = xruns;
                 let _ = self

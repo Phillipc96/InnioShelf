@@ -343,6 +343,8 @@ struct Runtime {
     graphics_recovery: graphics_recovery::Recovery,
     /// The last screen wake, until its first frame was presented or retried.
     woke_at: Option<Instant>,
+    /// The last thing the owner asked for, by its name alone: what an error followed.
+    last_action: String,
     power: Value,
     kernel_events: Arc<Mutex<Vec<String>>>,
     background: background::Gate,

@@ -277,6 +277,9 @@ impl Runtime {
             Ok(apps) => {
                 let snapshot = &mut self.model.platform.snapshot;
                 snapshot.apps = apps.or(snapshot.apps.take());
+                let fields = json!({"app": id});
+                self.log
+                    .emit(Level::Info, "apps", "app_installed", "", None, fields);
                 if !self.next_update() {
                     self.ui.flash("Installed");
                 }

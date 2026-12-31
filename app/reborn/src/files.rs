@@ -100,6 +100,17 @@ impl Runtime {
             return Ok(());
         }
         if let Err(error) = remove(path) {
+            // The errno alone: the message may name the file.
+            let fields =
+                serde_json::json!({"errno":error.raw_os_error(),"kind":error.kind().to_string()});
+            self.log.emit(
+                reborn_observability::Level::Warn,
+                "files",
+                "delete_failed",
+                "",
+                None,
+                fields,
+            );
             self.ui.flash(match error.kind() {
                 ErrorKind::ReadOnlyFilesystem => "This storage can't be written to",
                 _ => "The file could not be deleted",

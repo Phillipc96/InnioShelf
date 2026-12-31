@@ -187,13 +187,15 @@ pub enum Command {
     OpenSettings,
     /// The app drawer, from anywhere (on Home holding Back opens it too).
     OpenApps,
+    /// Writes the moment into the log, for the report sent after it.
+    MarkProblem,
     /// Not offered: the start-up escape (Back held five seconds) asks for it.
     RebornDefault,
 }
 
 impl Command {
     /// What the pickers offer, in their order.
-    pub const OFFERED: [Self; 36] = [
+    pub const OFFERED: [Self; 37] = [
         Self::Select,
         Self::Back,
         Self::Home,
@@ -229,6 +231,7 @@ impl Command {
         Self::OpenSearch,
         Self::OpenSettings,
         Self::OpenApps,
+        Self::MarkProblem,
         Self::Nothing,
     ];
 
@@ -270,6 +273,7 @@ impl Command {
             Self::OpenSearch => "Open Search",
             Self::OpenSettings => "Open Settings",
             Self::OpenApps => "App Drawer",
+            Self::MarkProblem => "Mark a Problem",
             Self::RebornDefault => "Reborn Default",
         }
     }
@@ -313,6 +317,7 @@ impl Command {
             Self::OpenSearch => "open_search",
             Self::OpenSettings => "open_settings",
             Self::OpenApps => "open_apps",
+            Self::MarkProblem => "mark_problem",
             Self::RebornDefault => "reborn_default",
         }
     }
@@ -363,6 +368,9 @@ impl Command {
             | Self::OpenSearch
             | Self::OpenSettings => "Opens that place from anywhere.",
             Self::OpenApps => "Opens your apps from anywhere.",
+            Self::MarkProblem => {
+                "Notes the time when something goes wrong. Then send a report from Error Reports."
+            }
             Self::RebornDefault => "The buttons as Reborn made them.",
         }
     }
@@ -399,6 +407,7 @@ impl Command {
                 | Self::VolumeUp
                 | Self::VolumeDown
                 | Self::SleepTimer
+                | Self::MarkProblem
         )
     }
 

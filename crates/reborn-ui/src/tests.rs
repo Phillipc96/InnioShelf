@@ -7142,6 +7142,7 @@ fn error_reports_page_switches_sends_and_names_the_last_report() {
     // On, with a queued report.
     m.platform.snapshot.reports = Some(ReportState {
         enabled: Some(true),
+        weekly: false,
         install_id: Some("da2c48ea-218a-40c6-b0fc-144cbff777de".into()),
         queued: 1,
         last: Some(ReportLast {
@@ -7190,26 +7191,38 @@ fn error_reports_page_switches_sends_and_names_the_last_report() {
         ui.model_action(&mut m, Action::Select),
         Effect::Platform(PlatformTask::ReportNewId)
     );
-    // Send Report Now: at once, no topic (every report holds everything); the
-    // page shows the progress, with nothing to press meanwhile.
+    // The weekly summary has a yes of its own.
     assert_eq!(
-        select_key(&mut ui, &mut m, "report_send"),
-        Effect::Platform(PlatformTask::ReportSend)
+        select_key(&mut ui, &mut m, "report_weekly"),
+        Effect::Platform(PlatformTask::ReportWeekly(true))
     );
+    // Send Report Now asks what went wrong; the page then shows the progress,
+    // with nothing to press meanwhile.
+    let sound = reborn_core::platform::ReportTopic::Sound;
+    assert_eq!(select_key(&mut ui, &mut m, "report_send"), Effect::None);
+    assert!(visible_text(&ui, &m).contains("Battery or Sleep"));
+    assert_eq!(
+        select_key(&mut ui, &mut m, "report_topic:sound"),
+        Effect::Platform(PlatformTask::ReportSend(sound))
+    );
+    assert!(m.navigation.filter.is_empty());
     assert_eq!(m.screen, Screen::ErrorReports);
-    m.platform.busy = Some(PlatformTask::ReportSend);
+    m.platform.busy = Some(PlatformTask::ReportSend(
+        reborn_core::platform::ReportTopic::Sound,
+    ));
     assert!(visible_text(&ui, &m).contains("Preparing report"));
     assert!(ui.rows(&m, &m.library.tracks).is_empty());
     m.platform.busy = None;
     // What became of the last report, in the uploader's words.
     for (state, text) in [
-        ("sent", "Last report (sent by you) sent."),
+        ("sent", "Last report (sent by you) sent. Code: 1A2B3C4D."),
         ("failed", "Last report (sent by you) couldn't be sent yet."),
         ("dropped", "Last report (sent by you) couldn't be sent."),
     ] {
         if let Some(r) = m.platform.snapshot.reports.as_mut() {
             r.queued = 0;
             r.last = Some(ReportLast {
+                report_id: "1a2b3c4d-0000".into(),
                 trigger: "manual".into(),
                 state: state.into(),
                 ..Default::default()
@@ -7349,7 +7362,9 @@ fn a_running_report_shows_its_steps_percent_and_what_happens() {
     });
     let drawn = |m: &AppModel| drawn_text(&ui.draw(m, &m.library.tracks, false));
     // Before the platform's first record.
-    m.platform.busy = Some(PlatformTask::ReportSend);
+    m.platform.busy = Some(PlatformTask::ReportSend(
+        reborn_core::platform::ReportTopic::Sound,
+    ));
     let text = drawn(&m);
     assert!(text.contains("Starting") && text.contains("Collect") && text.contains("Send"));
     let live = |step, percent, bytes: Option<(u64, u64)>| ReportLive {

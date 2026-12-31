@@ -310,7 +310,7 @@ fn execute(task: PlatformTask) -> Reply {
         ),
         // Passive IP/route/DNS readiness only; never pings an external host.
         NetworkCheck => call(&["status", "wifi"], 25).and_then(|v| schema(v, STATUS_SCHEMA)),
-        ReportEnable(_) | ReportNewId | ReportSend | ReportSave(..) => {
+        ReportEnable(_) | ReportWeekly(_) | ReportNewId | ReportSend(_) | ReportSave(..) => {
             return Reply::Reports(task, reports(task))
         }
         SetClock(epoch) => {
@@ -444,10 +444,12 @@ fn reports(task: PlatformTask) -> Result<ReportState, String> {
     let answer = match task {
         ReportEnable(true) => call(&["report", "enable"], 30)?,
         ReportEnable(false) => call(&["report", "disable"], 30)?,
+        ReportWeekly(true) => call(&["report", "weekly-on"], 10)?,
+        ReportWeekly(false) => call(&["report", "weekly-off"], 10)?,
         ReportNewId => call(&["report", "new-id"], 10)?,
         // Building a report reads every log (about 10 s on the Y2), then it is
         // sent at once when Wi-Fi allows (30 s timeout per queued report).
-        ReportSend => call(&["report", "send"], 240)?,
+        ReportSend(topic) => call(&["report", "send", "--topic", topic.argument()], 240)?,
         ReportSave(to) => call(&["report", "save", "--to", to.argument()], 180)?,
         _ => return Err("not_a_report_task".into()),
     };
@@ -467,7 +469,7 @@ fn reports(task: PlatformTask) -> Result<ReportState, String> {
         }
         .into());
     }
-    let status = if matches!(task, ReportSend | ReportSave(..)) {
+    let status = if matches!(task, ReportSend(_) | ReportSave(..)) {
         call(&["report", "status"], 10)?
     } else {
         answer
@@ -485,6 +487,7 @@ pub fn report_state(value: &Value) -> Option<ReportState> {
     Some(ReportState {
         enabled: value["enabled"].as_bool(),
         install_id: text(&value["install_id"]),
+        weekly: value.get("weekly") == Some(&Value::Bool(true)),
         queued: value["queued"].as_array().map_or(0, Vec::len),
         last: last.is_object().then(|| ReportLast {
             report_id: text(&last["report_id"]).unwrap_or_default(),

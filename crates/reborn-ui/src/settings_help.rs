@@ -455,6 +455,16 @@ const HELP: &[Help] = &[
         "Send a report about a problem you just had.",
         "",
     ),
+    help(
+        "report_topic:*",
+        "Say what the report is about. It holds the same logs either way.",
+        "",
+    ),
+    help(
+        "report_weekly",
+        "Once a week, send numbers on battery use and failures. No logs, no names.",
+        "",
+    ),
     help("report_save", "Save a report to a file you can share.", ""),
     help(
         "report_dest:*",

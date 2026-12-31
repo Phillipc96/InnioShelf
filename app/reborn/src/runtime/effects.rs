@@ -203,6 +203,7 @@ impl Runtime {
             Effect::SeekTo(target) => self.seek_to(target),
             Effect::AdjustVolume(delta) => self.on_adjust_volume(delta)?,
             Effect::ScanLibrary => self.on_scan_library()?,
+            Effect::MarkProblem => self.mark_problem(),
             Effect::WifiPower => self
                 .wifi
                 .as_ref()

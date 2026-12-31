@@ -119,6 +119,32 @@ enum DbCommand {
     PrepareSleep(SyncSender<Result<(), String>>),
     Shutdown(SyncSender<Result<(), String>>),
 }
+/// A database command that takes longer is written down: the list it fills is waited for.
+const SLOW_QUERY_MS: f64 = 1000.;
+
+impl DbCommand {
+    fn name(&self) -> &'static str {
+        match self {
+            DbCommand::Sources(..) => "sources",
+            DbCommand::List(..) => "list",
+            DbCommand::Catalog(..) => "catalog",
+            DbCommand::Begin(..) => "scan_begin",
+            DbCommand::Probe(..) => "scan_probe",
+            DbCommand::Batch(..) => "scan_batch",
+            DbCommand::Retain(..) => "scan_retain",
+            DbCommand::Finish(..) => "scan_finish",
+            DbCommand::Folders(..) => "folders",
+            DbCommand::SeenFolders(..) => "seen_folders",
+            DbCommand::SaveFolders(..) => "save_folders",
+            DbCommand::Test(..) => "test",
+            #[cfg(test)]
+            DbCommand::TestSql(..) => "test_sql",
+            DbCommand::Stop => "stop",
+            DbCommand::PrepareSleep(..) => "prepare_sleep",
+            DbCommand::Shutdown(..) => "shutdown",
+        }
+    }
+}
 #[derive(Clone)]
 pub struct Database {
     tx: SyncSender<DbCommand>,
@@ -997,12 +1023,13 @@ impl Database {
                 log.health_set("database", HealthState::Ok, true, "schema ready");
                 loop {
                     log.heartbeat("database", 15);
-                    let msg = match rx.recv_timeout(Duration::from_secs(1)) {
+                    let msg: DbCommand = match rx.recv_timeout(Duration::from_secs(1)) {
                         Ok(m) => m,
                         Err(RecvTimeoutError::Timeout) => continue,
                         Err(_) => break,
                     };
                     let now = Instant::now();
+                    let command = msg.name();
                     let result: Result<(), String> = match msg {
                         DbCommand::Stop => break,
                         DbCommand::PrepareSleep(reply) => {
@@ -1139,10 +1166,18 @@ impl Database {
                             r
                         }
                     };
-                    log.gauge(
-                        "database_query_latency_ms",
-                        now.elapsed().as_secs_f64() * 1000.,
-                    );
+                    let took = now.elapsed().as_secs_f64() * 1000.;
+                    log.gauge("database_query_latency_ms", took);
+                    if took > SLOW_QUERY_MS {
+                        log.emit(
+                            Level::Warn,
+                            "database",
+                            "slow_query",
+                            command,
+                            None,
+                            json!({"ms":took.round()}),
+                        );
+                    }
                     if let Err(e) = result {
                         log.health_set("database", HealthState::Failed, true, &e);
                         log.emit(

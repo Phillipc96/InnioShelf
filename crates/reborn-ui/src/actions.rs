@@ -657,6 +657,11 @@ impl Ui {
             let on = m.platform.snapshot.reports.as_ref().and_then(|r| r.enabled) == Some(true);
             return Effect::Platform(PlatformTask::ReportEnable(!on));
         }
+        if key == "report_weekly" {
+            let reports = m.platform.snapshot.reports.as_ref();
+            let on = reports.is_some_and(|r| r.weekly);
+            return Effect::Platform(PlatformTask::ReportWeekly(!on));
+        }
         if key == "whats_new" {
             return self.open_whats_new(m);
         }
@@ -683,9 +688,20 @@ impl Ui {
             return Effect::Platform(PlatformTask::ReportSave(destination));
         }
         if key == "report_send" {
-            // Every report holds everything: no topic to choose. The page shows
-            // the progress, then the result.
-            return Effect::Platform(PlatformTask::ReportSend);
+            Self::go(m, Screen::ErrorReports, "send");
+            return Effect::None;
+        }
+        if let Some(topic) = key
+            .strip_prefix("report_topic:")
+            .and_then(reborn_core::platform::ReportTopic::from_argument)
+        {
+            // Back to the Error Reports page: it shows the progress, then the result.
+            while !(m.screen == Screen::ErrorReports && m.navigation.filter.is_empty())
+                && !m.navigation.history.is_empty()
+            {
+                Self::back(m);
+            }
+            return Effect::Platform(PlatformTask::ReportSend(topic));
         }
         if let Some(index) = key
             .strip_prefix("eq_band:")

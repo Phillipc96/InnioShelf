@@ -278,6 +278,51 @@ fn native_level(level: c_int) -> Level {
         Level::Trace
     }
 }
+/// FFmpeg's messages of the file being read, by their words without the numbers: each is written once,
+/// how often it came back when the next file opens. Its notes on a format ("deprecated pixel format",
+/// "Estimating duration") were over a third of the log.
+static SAID: std::sync::Mutex<std::collections::BTreeMap<String, u32>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+const SAID_LIMIT: usize = 64;
+
+/// Whether this file's reader says it for the first time.
+fn first_time(text: &str) -> bool {
+    let words: String = text
+        .chars()
+        .map(|c| if c.is_ascii_digit() { '#' } else { c })
+        .take(160)
+        .collect();
+    let mut said = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if said.len() >= SAID_LIMIT && !said.contains_key(&words) {
+        return false;
+    }
+    let count = said.entry(words).or_insert(0);
+    *count += 1;
+    *count == 1
+}
+
+/// Another file opens: say what the last one's reader repeated.
+fn next_file() {
+    let said = std::mem::take(
+        &mut *SAID
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    let repeated: std::collections::BTreeMap<String, u32> =
+        said.into_iter().filter(|(_, count)| *count > 1).collect();
+    if let (Some(log), false) = (LOG.get(), repeated.is_empty()) {
+        log.emit(
+            Level::Info,
+            "ffmpeg",
+            "library_log_repeated",
+            "",
+            None,
+            json!({ "messages": repeated }),
+        );
+    }
+}
 extern "C" fn log_enabled(level: c_int) -> c_int {
     i32::from(
         LOG.get()
@@ -291,6 +336,9 @@ extern "C" fn log_callback(level: c_int, message: *const c_char) {
     if let Some(log) = LOG.get() {
         // SAFETY: FFmpeg bridge supplies a terminated buffer for this call.
         let text = unsafe { CStr::from_ptr(message) }.to_string_lossy();
+        if !first_time(&text) {
+            return;
+        }
         log.emit(
             native_level(level),
             "ffmpeg",
@@ -824,6 +872,7 @@ impl Decoder {
         if !(8000..=384_000).contains(&spec.rate) {
             return Err("unsupported sink rate".into());
         }
+        next_file();
         let api = cancel.0.api;
         let raw_dsp = dsp.raw();
         let mut ptr = std::ptr::null_mut();
@@ -2838,5 +2887,20 @@ mod metadata_tests {
         let cancel = Cancel::new().unwrap();
         cancel.cancel();
         assert!(MediaFile::open(&path("tone.flac"), cancel).is_err());
+    }
+}
+
+#[cfg(test)]
+mod said_tests {
+    use super::{first_time, next_file};
+
+    #[test]
+    fn a_reader_s_message_is_written_once_a_file() {
+        next_file();
+        assert!(first_time("[mjpeg @ 0x12] deprecated pixel format"));
+        assert!(!first_time("[mjpeg @ 0x99] deprecated pixel format"));
+        assert!(first_time("Header missing"));
+        next_file();
+        assert!(first_time("Header missing"));
     }
 }

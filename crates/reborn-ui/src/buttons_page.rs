@@ -580,6 +580,7 @@ impl Ui {
                 });
                 Effect::SetSleepTimer(next)
             }
+            Command::MarkProblem => Effect::MarkProblem,
             Command::Wifi => Effect::WifiPower,
             Command::Bluetooth => Effect::BluetoothPower,
             _ => Effect::None,

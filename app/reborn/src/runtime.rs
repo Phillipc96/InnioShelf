@@ -12,7 +12,7 @@ mod app_store;
 mod effects;
 mod idle;
 mod platform;
-mod queue;
+pub(crate) mod queue;
 mod radio;
 mod saver;
 pub(crate) use app_store::AppStore;

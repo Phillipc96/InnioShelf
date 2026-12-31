@@ -1751,6 +1751,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     case!("33b-error-reports", at(Screen::ErrorReports, ""), |_, m| {
         m.platform.snapshot.reports = Some(reborn_core::platform::ReportState {
             enabled: Some(true),
+            weekly: false,
             install_id: Some("da2c48ea-218a-40c6-b0fc-144cbff777de".into()),
             queued: 1,
             last: Some(reborn_core::platform::ReportLast {
@@ -1766,6 +1767,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     case!("33j-install-id", at(Screen::ErrorReports, ""), |ui, m| {
         m.platform.snapshot.reports = Some(reborn_core::platform::ReportState {
             enabled: Some(true),
+            weekly: false,
             install_id: Some("da2c48ea-218a-40c6-b0fc-144cbff777de".into()),
             upload: true,
             ..Default::default()
@@ -1837,7 +1839,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "33f-report-preparing",
         at(Screen::ErrorReports, ""),
         |_, m| {
-            m.platform.busy = Some(reborn_core::PlatformTask::ReportSend);
+            m.platform.busy = Some(reborn_core::PlatformTask::ReportSend(
+                reborn_core::platform::ReportTopic::Other,
+            ));
         }
     );
     for (name, step, percent, seconds, bytes, save) in [
@@ -1878,7 +1882,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             m.platform.busy = Some(if save {
                 reborn_core::PlatformTask::ReportSave(reborn_core::platform::ReportDestination::Sd)
             } else {
-                reborn_core::PlatformTask::ReportSend
+                reborn_core::PlatformTask::ReportSend(reborn_core::platform::ReportTopic::Other)
             });
             m.platform.report = Some(reborn_core::platform::ReportLive {
                 step,

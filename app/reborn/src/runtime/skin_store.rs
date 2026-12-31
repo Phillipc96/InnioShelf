@@ -514,6 +514,13 @@ impl Runtime {
             }
             return self.ui.flash(why);
         }
+        let event = if removing {
+            "skin_removed"
+        } else {
+            "skin_installed"
+        };
+        let fields = json!({"skin": id});
+        self.log.emit(Level::Info, "skins", event, "", None, fields);
         let there = self.ui.themes.iter().any(|t| t.id == id);
         if self.model.settings.theme == id {
             // The new version shows at once; a removed one gives Reborn's own look.

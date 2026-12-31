@@ -1654,7 +1654,7 @@ fn system_menu(ui: &Ui, m: &AppModel) -> Page {
 pub(crate) fn report_preparing(m: &AppModel) -> Option<Page> {
     matches!(
         m.platform.busy,
-        Some(PlatformTask::ReportSend | PlatformTask::ReportSave(..))
+        Some(PlatformTask::ReportSend(_) | PlatformTask::ReportSave(..))
     )
     .then(|| {
         Page::hero(
@@ -1701,6 +1701,19 @@ fn error_reports(m: &AppModel) -> Page {
         return page;
     };
     let idle = m.platform.busy.is_none();
+    if m.navigation.filter == "send" {
+        let mut page = Page::rows(
+            reborn_core::platform::ReportTopic::ALL
+                .iter()
+                .map(|t| {
+                    let key = format!("report_topic:{}", t.argument());
+                    disabled(row(t.label(), &key, ""), idle)
+                })
+                .collect(),
+        );
+        page.status = Some("What went wrong? Select it to send the report.".into());
+        return page;
+    }
     if m.navigation.filter == "save" {
         if r.destinations.is_empty() {
             return Page::hero(
@@ -1747,9 +1760,18 @@ fn error_reports(m: &AppModel) -> Page {
             idle,
         ),
         row("What Is Sent", "report_info", "").with_kind(RowKind::Chevron),
-        disabled(row("Send Report Now", "report_send", ""), on && idle),
+        disabled(
+            row("Send Report Now", "report_send", "").with_kind(RowKind::Chevron),
+            on && idle,
+        ),
         save,
     ];
+    if on {
+        rows.push(disabled(
+            row("Weekly Summary", "report_weekly", "").with_kind(RowKind::Toggle(r.weekly)),
+            idle,
+        ));
+    }
     if let Some(id) = r.short_id().filter(|_| on) {
         rows.push(disabled(
             row("Install ID", "confirm:report_new_id", id),
@@ -1764,7 +1786,7 @@ fn error_reports(m: &AppModel) -> Page {
         (Some(last), true) => {
             let what = report_trigger_label(&last.trigger);
             match last.state.as_str() {
-                "sent" => format!("Last report ({what}) sent."),
+                "sent" => format!("Last report ({what}) sent. Code: {}.", last.code()),
                 // Refused by the receiver, or still unsent after three days.
                 "dropped" => format!("Last report ({what}) couldn't be sent."),
                 "failed" => format!("Last report ({what}) couldn't be sent yet."),
@@ -1792,6 +1814,11 @@ fn report_trigger_label(trigger: &str) -> &'static str {
         "radio_failure" => "Wi-Fi or Bluetooth problem",
         "display_failure" => "display problem",
         "storage_error" => "storage problem",
+        "program_failure" => "app problem",
+        "start_failure" => "start problem",
+        "audio_dropout" => "sound dropouts",
+        "bluetooth_failure" => "Bluetooth problem",
+        "wifi_failure" => "Wi-Fi problem",
         _ => "problem",
     }
 }

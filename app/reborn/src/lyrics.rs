@@ -11,6 +11,8 @@ pub(crate) struct Controller {
     worker: Option<Worker>,
     pending: bool,
     active: Option<usize>,
+    /// Why the last song has no lyrics, as written to the log.
+    said: Option<String>,
 }
 impl Controller {
     pub(crate) fn quiesce(&mut self) -> bool {
@@ -94,6 +96,17 @@ fn keeps_screen_on(model: &AppModel, view: &reborn_ui::lyrics::View) -> bool {
 impl Runtime {
     pub(crate) fn lyrics_tick(&mut self) {
         if self.lyrics.tick(&self.model, &mut self.ui.lyrics) {
+            // Once for each song: a state stays until the next one.
+            let said = match &self.ui.lyrics.state {
+                State::Failed(why) => Some(why.clone()),
+                _ => None,
+            };
+            if said != self.lyrics.said {
+                if let Some(why) = &said {
+                    self.refused("lyrics", why);
+                }
+                self.lyrics.said = said;
+            }
             self.dirty.mark_render();
         }
         if keeps_screen_on(&self.model, &self.ui.lyrics) {
