@@ -175,6 +175,10 @@ fn only_lyrics_found_online_can_be_called_wrong() {
     assert_eq!(effect, Effect::WrongLyrics);
     assert!(model.navigation.modal.is_none());
     assert_eq!(model.screen, Screen::Lyrics);
+    // The next song's lyrics came while the menu was open: they are not the ones meant.
+    ui.action(&mut model, &[], Action::ContextMenu);
+    ui.lyrics.key.as_mut().unwrap().path = "/music/Next.mp3".into();
+    assert_eq!(ui.action(&mut model, &[], Action::Select), Effect::None);
 }
 
 #[test]

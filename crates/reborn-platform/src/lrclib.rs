@@ -17,6 +17,8 @@ use std::{
 const URL: &str = "https://lrclib.net/api/get";
 /// The answer holds the lyrics three times over, one of them with a time for every word.
 const MAX_REPLY: u64 = 2 * 1024 * 1024;
+/// Between two questions about one song.
+const REST: Duration = Duration::from_millis(200);
 /// LRCLIB's bounds for a song's length.
 const SECONDS: std::ops::RangeInclusive<u64> = 1..=3600;
 
@@ -49,18 +51,57 @@ impl Question {
             self.artist, self.title, self.album, self.seconds
         )
     }
-    fn url(&self, base: &str, album: bool) -> String {
-        let mut url = format!(
-            "{base}?artist_name={}&track_name={}&duration={}",
-            encode(&self.artist),
-            encode(&self.title),
-            self.seconds
-        );
-        if album {
-            url += &format!("&album_name={}", encode(&self.album));
+    /// The ways to ask, best first: as tagged; without the album (an edition of another name has
+    /// the same words); then the first artist and the title without its guests. The length always
+    /// has to fit within two seconds, so a looser question finds no other recording.
+    fn urls(&self, base: &str) -> Vec<String> {
+        let (artist, title) = (first_artist(&self.artist), without_guests(&self.title));
+        let mut ways = vec![(
+            self.artist.as_str(),
+            self.title.as_str(),
+            self.album.as_str(),
+        )];
+        for way in [(ways[0].0, ways[0].1, ""), (artist, title, "")] {
+            if !ways.contains(&way) {
+                ways.push(way);
+            }
         }
-        url
+        ways.into_iter()
+            .map(|(artist, title, album)| {
+                let album = match album {
+                    "" => String::new(),
+                    album => format!("&album_name={}", encode(album)),
+                };
+                format!(
+                    "{base}?artist_name={}&track_name={}&duration={}{album}",
+                    encode(artist),
+                    encode(title),
+                    self.seconds
+                )
+            })
+            .collect()
     }
+}
+
+/// `text` up to the first of `marks` (lower case) that has something before it.
+fn before<'a>(text: &'a str, marks: &[&str]) -> &'a str {
+    // ASCII only: the byte places stay those of `text`.
+    let lower = text.to_ascii_lowercase();
+    let end = marks.iter().filter_map(|m| lower.find(m)).min();
+    match end.map(|end| text[..end].trim()) {
+        Some(start) if !start.is_empty() => start,
+        _ => text,
+    }
+}
+/// "Ann; Bob" and "Ann feat. Bob" are Ann's; "Simon & Garfunkel" and "AC/DC" stay whole.
+fn first_artist(artist: &str) -> &str {
+    before(artist, &[";", " feat. ", " feat ", " ft. ", " featuring "])
+}
+fn without_guests(title: &str) -> &str {
+    before(
+        title,
+        &[" (feat", " [feat", " (ft.", " [ft.", " feat. ", " ft. "],
+    )
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,16 +161,21 @@ impl Client {
             url: URL.into(),
         }
     }
-    /// With the album, then without it: an edition of another name has the same words, and the
-    /// length still has to fit within two seconds.
+    /// One way after the other until one is known, with the short rest LRCLIB asks for between.
     pub fn ask(&self, song: &Question, cancelled: &dyn Fn() -> bool) -> Result<Answer, Error> {
-        if !song.album.is_empty() {
-            let answer = self.get(&song.url(&self.url, true), cancelled)?;
+        for (n, url) in song.urls(&self.url).iter().enumerate() {
+            if n > 0 {
+                thread::sleep(REST);
+            }
+            if cancelled() {
+                return Err(Error::Cancelled);
+            }
+            let answer = self.get(url, cancelled)?;
             if answer != Answer::Unknown {
                 return Ok(answer);
             }
         }
-        self.get(&song.url(&self.url, false), cancelled)
+        Ok(Answer::Unknown)
     }
     fn get(&self, url: &str, cancelled: &dyn Fn() -> bool) -> Result<Answer, Error> {
         let mut child = Command::new(&self.curl)

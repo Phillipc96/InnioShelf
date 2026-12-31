@@ -38,7 +38,7 @@ lines mark instrumental breaks.
 The parser accepts integer minutes, two-digit seconds from 00–59, and optional one-, two- or
 three-digit fractional seconds. UTF-8 BOM, LF/CRLF and Unicode text are supported. Metadata such
 as `[ar:]`, `[ti:]` and `[al:]` is ignored; the header uses the playing song's title. Malformed
-timestamps and untimed lines are ignored. Invalid encoding or limits produce a readable error
+timestamps and untimed lines are ignored; a file without any timestamp shows as plain text. Invalid encoding or limits produce a readable error
 without changing playback. Enhanced word timing and translation selection
 are outside this implementation. Missing glyphs use the existing font fallback.
 
@@ -67,14 +67,15 @@ own `.lrc` file or tags always come first, and your music files are never change
 - **What is sent:** the artist, title, album and length of that one song, and the name and version of
   Reborn. LRCLIB sees the internet address, as every website does.
 - **When:** only while Lyrics is open and Wi-Fi is connected; never for audiobooks, podcasts, radio or
-  songs without an artist and title.
+  songs without an artist and title. If the names as tagged are unknown, it asks once more without the
+  album, then with the first artist only and the title without “(feat. …)”.
 - **What is kept:** the answer, in `cache/lyrics` below Reborn's data folder, so it shows without Wi-Fi
   next time. A song LRCLIB doesn't know is asked about again after two weeks. **Clear Cache** removes
   all of it.
 - **Wrong words:** hold **Select** in Lyrics → **Wrong Lyrics**. They don't come back until the cache is
   cleared.
 
-LRCLIB allows about 90 questions a minute for one internet address; the player asks once or twice for a
+LRCLIB allows about 90 questions a minute for one internet address; the player asks one to three times for a
 song. When LRCLIB asks for a pause, the player keeps it (`crates/reborn-platform/src/lrclib.rs`).
 The rights to lyrics stay with their owners; Reborn hosts none.
 

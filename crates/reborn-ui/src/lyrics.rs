@@ -8,7 +8,7 @@ use crate::{
 };
 use reborn_core::{
     lyrics::{Key, Lyrics},
-    Action, AppModel, Effect, PlaybackState, Screen,
+    Action, AppModel, Effect, Modal, PlaybackState, Screen,
 };
 use std::{cell::Cell, sync::Arc};
 
@@ -103,6 +103,8 @@ pub enum State {
 pub struct View {
     pub key: Option<Key>,
     pub state: State,
+    /// The song whose menu is open: the next one can start behind it.
+    menu: Option<Key>,
     manual: Cell<Option<f32>>,
     shown: Cell<f32>,
     generation: Cell<Option<u64>>,
@@ -151,7 +153,12 @@ impl Ui {
     pub(crate) fn lyrics_menu(&mut self, model: &mut AppModel, key: &str) -> Option<Effect> {
         if key == WRONG {
             Self::close_modal(model);
-            return Some(Effect::WrongLyrics);
+            let same = self.lyrics.menu.take() == self.lyrics.key;
+            return Some(if same {
+                Effect::WrongLyrics
+            } else {
+                Effect::None
+            });
         }
         if key != "lyrics" || model.screen != Screen::NowPlaying {
             return None;
@@ -160,7 +167,15 @@ impl Ui {
         self.lyrics.follow();
         Some(Effect::None)
     }
-    /// Hold Select in Lyrics: only lyrics found online can be the wrong ones.
+    /// Hold Select in Lyrics.
+    pub(crate) fn open_lyrics_menu(&mut self, model: &mut AppModel) {
+        if !self.lyrics_rows(model).is_empty() {
+            self.lyrics.menu = self.lyrics.key.clone();
+            Self::open_modal(model, Modal::ContextMenu);
+            model.navigation.context_target = Some(0);
+        }
+    }
+    /// Only lyrics found online can be the wrong ones.
     pub(crate) fn lyrics_rows(&self, model: &AppModel) -> Vec<Item> {
         match self.lyrics.prepared(model) {
             Some(prepared) if prepared.online => vec![Item::new("Wrong Lyrics", WRONG)],

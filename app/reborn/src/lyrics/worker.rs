@@ -200,7 +200,8 @@ fn read(job: &Job, revision: &AtomicU64) -> Result<Option<lyrics::Lyrics>, Strin
     if !source.is_current() {
         return Err("Storage changed while reading lyrics".into());
     }
-    lyrics::parse(&bytes)
+    // Without times it is still the listener's own text, and comes before anything online.
+    lyrics::parse_tag(&bytes)
         .map(Some)
         .map_err(|e| e.message().into())
 }

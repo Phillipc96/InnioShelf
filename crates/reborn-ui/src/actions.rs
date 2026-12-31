@@ -281,10 +281,7 @@ impl Ui {
             return;
         }
         if m.screen == Screen::Lyrics {
-            if !self.lyrics_rows(m).is_empty() {
-                Self::open_modal(m, Modal::ContextMenu);
-                m.navigation.context_target = Some(0);
-            }
+            self.open_lyrics_menu(m);
             return;
         }
         let Some(row) = self

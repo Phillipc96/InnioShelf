@@ -111,3 +111,30 @@ fn leaving_ends_the_question_at_once() {
     assert_eq!(reply(child, &|| true), Err(Error::Cancelled));
     assert!(started.elapsed() < Duration::from_secs(5));
 }
+
+#[test]
+fn guests_are_left_out_only_as_a_last_try() {
+    let ways = |artist: &str, title: &str, album: &str| {
+        let track = Track {
+            artist: artist.into(),
+            title: title.into(),
+            album: album.into(),
+            ..song()
+        };
+        Question::of(&track).unwrap().urls("")
+    };
+    assert_eq!(
+        ways("Ann; Bob", "Home (feat. Cy)", "One"),
+        [
+            "?artist_name=Ann%3B%20Bob&track_name=Home%20%28feat.%20Cy%29&duration=62&album_name=One",
+            "?artist_name=Ann%3B%20Bob&track_name=Home%20%28feat.%20Cy%29&duration=62",
+            "?artist_name=Ann&track_name=Home&duration=62",
+        ]
+    );
+    assert_eq!(ways("AC/DC", "Home", "One").len(), 2);
+    assert_eq!(ways("Simon & Garfunkel", "Home", "").len(), 1);
+    assert_eq!(first_artist("Ann FEAT. Bob"), "Ann");
+    assert_eq!(first_artist("; Bob"), "; Bob");
+    assert_eq!(without_guests("Größe (ft. X)"), "Größe");
+    assert_eq!(without_guests("Defeat the Night"), "Defeat the Night");
+}

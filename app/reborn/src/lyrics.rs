@@ -119,11 +119,15 @@ fn keeps_screen_on(model: &AppModel, view: &reborn_ui::lyrics::View) -> bool {
 impl Runtime {
     /// Lyrics → hold Select → Wrong Lyrics.
     pub(crate) fn wrong_lyrics(&mut self) {
-        let Some(track) = self.model.current() else {
+        let key = self.lyrics.key.clone();
+        let shown = |track: &&Track| {
+            let sources = &self.model.sources;
+            key.as_ref().is_some_and(|key| key.matches(track, sources))
+        };
+        let Some(track) = self.model.current().filter(shown) else {
             return;
         };
         Online::new(self.lyrics.folder.clone()).reject(track);
-        let key = self.lyrics.key.clone();
         self.ui.lyrics.publish(key, State::Unknown);
         self.ui.flash("Lyrics removed");
         self.dirty.mark_render();
