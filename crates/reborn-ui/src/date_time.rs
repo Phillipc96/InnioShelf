@@ -65,6 +65,18 @@ fn month_name(month: u8) -> &'static str {
     MONTHS[usize::from(month.clamp(1, 12)) - 1]
 }
 
+/// "29 December 2026" for "2026-12-29", in the order of the clock's zone; empty for no date.
+pub(crate) fn day_text(m: &AppModel, date: &str) -> String {
+    let Some((year, month, day)) = clock::date_named(date) else {
+        return String::new();
+    };
+    let month = month_name(month);
+    match twelve_hour(m) {
+        true => format!("{month} {day}, {year}"),
+        false => format!("{day} {month} {year}"),
+    }
+}
+
 /// "22 Oct 2026, 14:05", or "Oct 22, 2026, 2:05 PM" with a 12-hour clock.
 fn text(t: &Local, twelve: bool) -> String {
     let (month, time) = (&month_name(t.month)[..3], clock::clock_text(t, twelve));

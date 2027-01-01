@@ -2,6 +2,7 @@
 
 mod accent;
 mod app_drawer;
+mod app_store_page;
 mod apps_page;
 pub mod art;
 mod boot;
@@ -21,6 +22,7 @@ mod fontdata;
 mod glyph_cache;
 mod skin_store;
 pub use skin_store::SHIPPED as SHIPPED_PICTURE;
+mod views_app_store;
 mod views_apps;
 mod views_places;
 mod views_store;

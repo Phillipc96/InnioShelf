@@ -131,6 +131,10 @@ impl Ui {
                     ConfirmAction::KeepButtons => Effect::None,
                 }
             }
+            Some(Modal::ContextMenu) if self.on_kind_menu(m) => {
+                self.kind_menu_action(m, &key);
+                Effect::None
+            }
             Some(Modal::ContextMenu) if self.on_drawer(m) => self.drawer_menu_action(m, &key),
             Some(Modal::ContextMenu) => self
                 .lyrics_menu(m, &key)
@@ -540,7 +544,7 @@ impl Ui {
         match k.action(action) {
             Outcome::Stay => Effect::None,
             Outcome::Edited => {
-                if k.purpose == Purpose::LibrarySearch {
+                if k.live() {
                     self.search_typed(m, tracks);
                 }
                 Effect::None
@@ -646,7 +650,7 @@ impl Ui {
                         Self::go(m, Screen::RadioStations, &title);
                         Effect::Radio(RadioRequest::Search(text))
                     }
-                    Purpose::LibrarySearch => {
+                    Purpose::LibrarySearch | Purpose::AppSearch => {
                         if text.is_empty() {
                             self.flash("Type a name to search for");
                             return Effect::None;

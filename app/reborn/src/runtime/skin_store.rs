@@ -1,5 +1,6 @@
 //! The skin store's work (docs/SKIN-STORE.md): the signed list, pictures, installing and removing,
 //! each on a thread of its own; the main loop collects the results (`poll_store`).
+use super::store_pictures::SKINS;
 use crate::*;
 use reborn_core::skin_store::{OwnSkin, StoreList, StoreRequest, StoreSkin, StoreWork};
 use reborn_store::{catalog, fetch, install, Catalog, Entry};
@@ -8,10 +9,7 @@ use std::sync::{atomic::Ordering, PoisonError};
 
 /// The list is asked for again after this long.
 const FRESH: Duration = Duration::from_secs(10 * 60);
-/// Pictures kept in the cache, newest first: the first one of every skin, and some of the others.
-const PICTURES_KEPT: usize = 160;
 const LIST: &str = "skin-store.signed";
-const PICTURE: &str = "skin-store-";
 /// The highest list number seen: an older one is refused, so nobody can hide a withdrawal.
 const SERIAL: &str = "state/skin-store.json";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -20,11 +18,6 @@ pub(super) const LIST_BROKEN: &str = "Couldn't verify the store list. Try again 
 /// One thread at a time looks into or changes the Skins folders.
 static FOLDERS: Mutex<()> = Mutex::new(());
 
-type Picture = ((String, usize), Option<(u32, u32, Vec<u8>)>);
-
-/// Wi-Fi that came back, or a server that was busy: the open page's picture is tried again.
-const RETRY: Duration = Duration::from_secs(5);
-
 #[derive(Default)]
 pub(crate) struct SkinStore {
     catalog: Option<Catalog>,
@@ -32,9 +25,6 @@ pub(crate) struct SkinStore {
     list: Option<Receiver<Result<Catalog, String>>>,
     own: Option<Receiver<(Vec<OwnSkin>, Option<Catalog>)>>,
     work: Option<Work>,
-    picture: Option<Receiver<Picture>>,
-    /// The picture that couldn't be had, and when: asked for again after a while (`RETRY`).
-    failed: Option<((String, usize), Instant)>,
     /// A picture for beside the one in the middle of Get Skins, on its way to the cache.
     beside: Option<Receiver<(String, Option<PathBuf>)>>,
     /// Those that couldn't be had; asked for again when the store is opened.
@@ -133,58 +123,6 @@ fn cached_list(root: &Path) -> Option<Catalog> {
     trusted(&bytes, root, catalog::KEYS).ok()
 }
 
-/// A picture from the cache or the store, checked against the list either way.
-/// Where a picture of the store lies once it was fetched.
-fn picture_file(cache: &Path, picture: &reborn_store::Picture) -> PathBuf {
-    let hash = picture.sha256.to_ascii_lowercase();
-    cache.join(format!("{PICTURE}{hash}.webp"))
-}
-
-fn load_picture(cache: &Path, picture: &reborn_store::Picture) -> Option<(u32, u32, Vec<u8>)> {
-    let path = keep_picture(cache, picture)?;
-    reborn_media::decode_image(&path, 480, 360).ok()
-}
-
-/// The picture's file in the cache, fetched if it is not there whole.
-fn keep_picture(cache: &Path, picture: &reborn_store::Picture) -> Option<PathBuf> {
-    let hash = picture.sha256.to_ascii_lowercase();
-    let path = picture_file(cache, picture);
-    let kept = fs::read(&path).is_ok_and(|bytes| reborn_store::sha256(&bytes) == hash);
-    if !kept {
-        let progress = fetch::Progress::default();
-        let bytes = fetch::file(
-            &fetch::SKINS,
-            &picture.path,
-            &hash,
-            catalog::PICTURE_MAX,
-            &progress,
-        )
-        .ok()?;
-        forget_old_pictures(cache);
-        replace(&path, &bytes).ok()?;
-    }
-    Some(path)
-}
-
-fn forget_old_pictures(cache: &Path) {
-    let mut kept: Vec<_> = fs::read_dir(cache)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| {
-            let name = e.file_name();
-            let name = name.to_string_lossy();
-            name.starts_with(PICTURE) && name.ends_with(".webp")
-        })
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-        .collect();
-    kept.sort();
-    let extra = kept.len().saturating_sub(PICTURES_KEPT - 1);
-    for (_, path) in kept.into_iter().take(extra) {
-        let _ = fs::remove_file(path);
-    }
-}
-
 pub(super) fn thread<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<Receiver<T>, String> {
@@ -232,6 +170,11 @@ impl SkinStore {
     /// Something is on its way: the player stays awake for it.
     pub(crate) fn busy(&self) -> bool {
         self.work.is_some()
+    }
+
+    /// A picture of the skin `id`, as the list names it.
+    pub(super) fn picture_of(&self, id: &str, index: usize) -> Option<&reborn_store::Picture> {
+        self.catalog.as_ref()?.skin(id)?.pictures.get(index)
     }
 }
 
@@ -298,7 +241,7 @@ impl Runtime {
         self.ui.store.skins = list.skins.iter().map(offered).collect();
         let cache = self.root.join("cache");
         let first = list.skins.iter().filter_map(|entry| {
-            let file = picture_file(&cache, entry.pictures.first()?);
+            let file = SKINS.file(&cache, entry.pictures.first()?);
             file.is_file().then(|| (entry.id.clone(), file))
         });
         self.ui.store.files = first.collect();
@@ -455,7 +398,7 @@ impl Runtime {
             }
         }
         self.poll_store_work();
-        self.poll_store_picture();
+        self.poll_large_picture();
         self.poll_store_neighbours();
     }
 
@@ -472,7 +415,7 @@ impl Runtime {
             }
         }
         let store = &self.skin_store;
-        let free = store.beside.is_none() && store.picture.is_none();
+        let free = store.beside.is_none() && !self.large_picture.loading();
         if !free || self.ui.store.picture.is_none() || !(self.ui.online() || self.headless) {
             return;
         }
@@ -486,7 +429,7 @@ impl Runtime {
             return;
         };
         let cache = self.root.join("cache");
-        let load = thread(move || (id, keep_picture(&cache, &picture)));
+        let load = thread(move || (id, SKINS.keep(&cache, &picture)));
         self.skin_store.beside = load.ok();
     }
 
@@ -535,76 +478,6 @@ impl Runtime {
         let fields = json!({"skin": id});
         self.log
             .emit(Level::Warn, "skins", event, why, None, fields);
-    }
-
-    /// Fetch the picture the open page shows, and let go of it after.
-    fn poll_store_picture(&mut self) {
-        // A film's picture is in the same texture.
-        let film = self.ui.video.width > 0;
-        let wanted = self.ui.store_picture(&self.model).filter(|_| !film);
-        if let Some(Ok((what, picture))) = answer(&mut self.skin_store.picture) {
-            let renderer = self
-                .graphics
-                .as_mut()
-                .filter(|_| wanted.as_ref() == Some(&what));
-            if let Some(renderer) = renderer {
-                let shown = picture.is_some_and(|(w, h, rgba)| renderer.video(&rgba, w, h).is_ok());
-                if shown {
-                    self.remember_picture(&what);
-                    self.ui.store.picture = Some(what);
-                    self.dirty.mark_render();
-                } else {
-                    self.skin_store.failed = Some((what, Instant::now()));
-                }
-            }
-        }
-        let Some(wanted) = wanted else {
-            self.skin_store.failed = None;
-            if self.ui.store.picture.take().is_some() && !film {
-                if let Some(renderer) = self.graphics.as_mut() {
-                    renderer.forget_video();
-                }
-            }
-            return;
-        };
-        let online = self.ui.online() || self.headless;
-        let failed = self.skin_store.failed.as_ref();
-        let wait =
-            failed.is_some_and(|(what, at)| *what == wanted && (!online || at.elapsed() < RETRY));
-        let there = self.ui.store.picture.as_ref() == Some(&wanted);
-        if there || wait || self.skin_store.picture.is_some() {
-            return;
-        }
-        if wanted.1 == reborn_ui::SHIPPED_PICTURE {
-            let small = self.ui.skin_pictures.get(&wanted.0);
-            let file = small.and_then(|small| reborn_platform::skin_pictures::large(small));
-            self.skin_store.picture = thread(move || {
-                let decode = |file: PathBuf| reborn_media::decode_image(&file, 480, 360).ok();
-                (wanted, file.and_then(decode))
-            })
-            .ok();
-            return;
-        }
-        let entry = self
-            .skin_store
-            .catalog
-            .as_ref()
-            .and_then(|c| c.skin(&wanted.0));
-        let Some(picture) = entry.and_then(|e| e.pictures.get(wanted.1)).cloned() else {
-            return;
-        };
-        let cache = self.root.join("cache");
-        self.skin_store.picture = thread(move || (wanted, load_picture(&cache, &picture))).ok();
-    }
-
-    /// A skin's first picture is in the cache now: its small one can be made from it.
-    fn remember_picture(&mut self, (id, index): &(String, usize)) {
-        let catalog = self.skin_store.catalog.as_ref();
-        let picture = catalog.and_then(|c| c.skin(id)?.pictures.first());
-        if let Some(picture) = picture.filter(|_| *index == 0) {
-            let file = picture_file(&self.root.join("cache"), picture);
-            self.ui.store.files.insert(id.clone(), file);
-        }
     }
 
     /// Once a start, when Internal Storage is there: finish what a power cut left, and copy a

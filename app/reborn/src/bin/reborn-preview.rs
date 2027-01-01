@@ -2,7 +2,7 @@
 //! Isolated host fixture renderer. This binary and its demonstration state are
 //! never installed by the production package. It uses the production UI and
 //! the production platform projection; only the input records are fixtures.
-use reborn_core::apps::{AppStore, Permission, StoreApp};
+use reborn_core::apps::{Category, Permission, StoreApp};
 use reborn_core::skin_store::{OwnSkin, SkinStore, StoreList, StoreSkin};
 use reborn_core::{
     platform::{BatteryState, ChargingState, LowBattery},
@@ -686,6 +686,85 @@ fn storage_player(m: &mut AppModel) {
 
 /// The runtime glyph page the CJK states drew from (tools/preview).
 /// The published skin store as the player shows it, with Classic installed and out of date.
+/// Get Apps as published, with examples of the SDK beside it: one app here, one with an update.
+fn app_store(ui: &mut Ui, m: &mut AppModel) {
+    let site = Path::new("site/apps/store");
+    let list = std::fs::read(site.join("catalog.signed")).unwrap_or_default();
+    let list = reborn_store::apps::AppCatalog::read(&list, reborn_store::apps::KEYS);
+    let app = |id: &str, name: &str, author: &str, description: &str, category| StoreApp {
+        id: id.into(),
+        name: name.into(),
+        author: author.into(),
+        description: description.into(),
+        version: "1".into(),
+        revision: 1,
+        size: 142_000,
+        category: Some(category),
+        new: id == "music-sync",
+        ..StoreApp::default()
+    };
+    let mut all: Vec<StoreApp> = list.unwrap_or_default().apps.iter().map(offered).collect();
+    all.extend([
+        app(
+            "metronome",
+            "Metronome",
+            "Y2Linux",
+            "Turn the wheel to set the tempo from 30 to 240 BPM.",
+            Category::Music,
+        ),
+        app(
+            "music-sync",
+            "Music Sync",
+            "Y2Linux",
+            "Sync playlists and starred music from your own server.",
+            Category::Music,
+        ),
+        app(
+            "news",
+            "News",
+            "Y2Linux",
+            "Headlines of an RSS feed you choose.",
+            Category::Reading,
+        ),
+    ]);
+    all.sort_by_key(|app| app.name.to_lowercase());
+    ui.wifi.status = WifiStatus::Connected("Home".into());
+    ui.app_store.list = StoreList::Ready;
+    let paths = all.iter().flat_map(|a| a.icon.iter().chain(&a.pictures));
+    ui.app_store.files = paths.map(|p| (p.clone(), site.join(p))).collect();
+    let own = |id: &str| reborn_core::apps::App {
+        id: id.into(),
+        revision: 1,
+        permissions: vec![Permission::Sound],
+        ..Default::default()
+    };
+    m.platform.snapshot.apps = Some(reborn_core::apps::Apps {
+        apps: vec![own("frike-snake"), own("pinwork")],
+        ..Default::default()
+    });
+    ui.show_app_list(m, all);
+}
+
+fn offered(entry: &reborn_store::apps::AppEntry) -> StoreApp {
+    let permissions = entry.permissions.iter();
+    StoreApp {
+        id: entry.id.clone(),
+        name: entry.name.clone(),
+        author: entry.author.clone(),
+        description: entry.description.clone(),
+        version: entry.version.clone(),
+        revision: entry.revision,
+        size: entry.size,
+        permissions: permissions.filter_map(|p| Permission::named(p)).collect(),
+        category: Category::named(&entry.category),
+        license: entry.license.clone(),
+        updated: entry.updated.clone(),
+        icon: entry.icon.as_ref().map(|p| p.path.clone()),
+        pictures: entry.pictures.iter().map(|p| p.path.clone()).collect(),
+        ..StoreApp::default()
+    }
+}
+
 fn store() -> SkinStore {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/skins/store/catalog.signed");
     // The pictures of the first screens are there, as after turning through them once.
@@ -2485,44 +2564,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             m.navigation.focus = 2;
         }
     );
-    let app_store = || {
-        let app = |id: &str, name: &str, author: &str, permissions: &[_]| StoreApp {
-            id: id.into(),
-            name: name.into(),
-            author: author.into(),
-            description: "Headlines of an RSS feed you choose.".into(),
-            version: "1".into(),
-            revision: 1,
-            size: 142_000,
-            permissions: permissions.to_vec(),
-            too_new: false,
-        };
-        AppStore {
-            list: StoreList::Ready,
-            apps: vec![
-                app("chess", "Chess", "Ann", &[]),
-                app("news", "News", "Y2Linux", &[Permission::Network]),
-                app(
-                    "radio",
-                    "World Radio",
-                    "Ben",
-                    &[Permission::Sound, Permission::Network],
-                ),
-            ],
-            ..AppStore::default()
-        }
-    };
-    for (name, filter) in [
-        ("46g-app-store", "apps:store"),
-        ("46h-app-store-app", "apps:get:radio"),
-        ("46i-app-full-access", "apps:full:/media/sd/Apps/chess"),
+    for (name, filter, focus) in [
+        ("46g-app-store", "apps:store", 3),
+        ("46g-app-store-search", "apps:store", 0),
+        ("46g-app-store-games", "apps:store:games", 2),
+        ("46h-app-store-app", "apps:get:pinwork", 0),
+        ("46h-app-store-more", "apps:more:cartridge", 0),
+        ("46h-app-store-picture", "apps:pictures:pinwork", 1),
+        ("46i-app-full-access", "apps:full:/media/sd/Apps/chess", 0),
+        ("46n-app-search-found", "apps:find:mus", 1),
+        ("46n-app-search-nothing", "apps:find:zebra", 1),
     ] {
         case!(name, at(Screen::SettingsSystem, filter), move |ui, m| {
-            ui.wifi.status = WifiStatus::Connected("Home".into());
-            ui.app_store = app_store();
-            m.platform.snapshot.apps = apps();
+            app_store(ui, m);
+            if filter.starts_with("apps:full:") {
+                m.platform.snapshot.apps = apps();
+            }
+            m.navigation.focus = focus;
         });
     }
+    case!(
+        "46g-app-store-kinds",
+        at(Screen::SettingsSystem, "apps:store"),
+        |ui, m| {
+            app_store(ui, m);
+            m.navigation.focus = 1;
+            ui.model_action(m, Action::Select);
+            m.navigation.modal_focus = 1;
+        }
+    );
+    case!(
+        "46n-app-search-keys",
+        at(Screen::SettingsSystem, "apps:find:mus"),
+        |ui, m| {
+            app_store(ui, m);
+            ui.model_action(m, Action::Back);
+        }
+    );
     case!("47-diagnostics", at(Screen::Diagnostics, ""));
     case!(
         "48-sd-removed-now-playing",
@@ -3143,8 +3221,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // 09:41 UTC.
         ui.clock_fixed = Some(1_791_798_060);
         setup(&mut ui, &mut m);
-        let store: std::collections::BTreeMap<u64, PathBuf> = (ui.store.files.values())
+        // An app's icon goes by its version too.
+        let icons = ui.app_store.apps.iter().filter_map(|app| {
+            let file = ui.app_store.files.get(app.icon.as_ref()?)?;
+            let name = format!("{} {}", file.to_string_lossy(), app.version);
+            Some((reborn_core::logo_key(&name), file.clone()))
+        });
+        let icons: Vec<_> = icons.collect();
+        let files = ui.store.files.values().chain(ui.app_store.files.values());
+        let store: std::collections::BTreeMap<u64, PathBuf> = files
             .map(|file| (reborn_core::logo_key(&file.to_string_lossy()), file.clone()))
+            .chain(icons)
             .collect();
         known.extend(store.clone());
         let resident: Vec<u64> = (keys.iter().chain(small.keys()).chain(store.keys()))
@@ -3160,6 +3247,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else if let Some((id, 0)) = ui.store_picture(&m) {
             *film.borrow_mut() = ui.store.files.get(&id).cloned();
             ui.store.picture = Some((id, 0));
+        } else if let Some((id, index)) = ui.app_picture(&m) {
+            let app = ui.app_store.app(&id);
+            let path = app.and_then(|app| app.pictures.get(index));
+            *film.borrow_mut() = path.and_then(|p| ui.app_store.files.get(p).cloned());
+            ui.app_store.picture = Some((id, index));
         }
         let tracks = std::mem::take(&mut m.library.tracks);
         ui.normalize(&mut m, &tracks);

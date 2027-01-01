@@ -52,8 +52,10 @@ def wishes(event: dict) -> dict:
         raise Problem("Please choose a licence in the form.")
     if "- [x]" not in field(body, "Before you submit").lower():
         raise Problem("Please tick the box in the form that you may share everything in the app.")
+    # A form from before there were categories has none: the maintainer chooses.
+    category = source.CATEGORIES.get(field(body, "Category"), "")
     return {"repository": repository.rstrip("/").removesuffix(".git"), "reference": reference, "folder": folder,
-            "license": license_name, "about": plain(field(body, "What does it do, and why does it need its permissions?"), 1500)}
+            "license": license_name, "category": category, "about": plain(field(body, "What does it do, and why does it need its permissions?"), 1500)}
 
 
 def read_tar(data: bytes) -> dict[str, bytes]:
@@ -188,6 +190,7 @@ def request_text(about: dict, wish: dict, report: dict, login: str, number: int,
             + "\n\n**It may:** " + (", ".join(meaning[p] + (" (**new**)" if p in new else "") for p in wanted) or "use the screen and the buttons only")
             + f"\n\n| | |\n| --- | --- |\n| Submitted by | {login} in #{number} |\n| Source | {wish['repository']} at `{commit}`"
             + (f", folder `{wish['folder']}`" if wish["folder"] else "") + f" |\n| Licence | {wish['license']} |\n"
+            f"| Category | {wish['category'] or 'none: choose one in `listing.json`'} |\n"
             f"| Size | {int(report['size']) // 1024} KB |\n\n**In the maker's words:** {wish['about'] or '(nothing)'}\n\n"
             "This pull request holds the source, no program. It builds and runs in the simulator.\n\n"
             + (f"**Hints from the app standard** (automatic, may be wrong):\n{lines}\n\n" if (lines := hint_lines(report)) else "") +
@@ -226,6 +229,9 @@ def propose(event: dict, result: Path) -> None:
     old = sorted(json.loads((folder / "manifest.json").read_text()).get("permissions", [])) if listed else None
     listed = {**(listed or {}), "submitter": login, "issue": number, "license": wish["license"],
               "repository": wish["repository"], "commit": report["commit"], "folder": wish["folder"]}
+    # The maintainer's choice stays with a new version.
+    if category := listed.get("category") or wish["category"]:
+        listed["category"] = category
     names = sorted(p.stem for p in (result / "shots").glob("*.png") if source.SHOT.fullmatch(p.stem))[:source.PICTURES]
     text = request_text(about, wish, report, login, number, old, shared.show_pictures(number, result / "shots", names))
     branch = f"app/issue-{number}"

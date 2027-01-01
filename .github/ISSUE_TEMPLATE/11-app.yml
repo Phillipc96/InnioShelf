@@ -31,6 +31,18 @@ body:
       label: Folder
       description: The folder with `manifest.json`, when it isn't the repository's top.
   - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: Where people find it in Get Apps.
+      options:
+        - Games
+        - Music & Sync
+        - News & Books
+        - Tools
+    validations:
+      required: true
+  - type: dropdown
     id: license
     attributes:
       label: Licence

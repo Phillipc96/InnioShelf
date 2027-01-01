@@ -14,6 +14,7 @@ use reborn_core::{
     AppModel,
 };
 use reborn_graphics::{Quad, Tex};
+use std::path::Path;
 
 pub(crate) fn screen(
     c: &mut Canvas,
@@ -193,29 +194,43 @@ pub(crate) fn skin_picture(c: &mut Canvas, ui: &Ui, id: &str, place: [f32; 4]) {
     }
 }
 
+/// The picture of a store in `file`, 4 to 3, as a thumbnail; false until it is there. `boxed`: it
+/// lies in the middle of its square, with an eighth free above and below (in 4096ths); Reborn's own
+/// were squeezed into theirs and get their shape back.
+pub(crate) fn small_file(
+    c: &mut Canvas,
+    ui: &Ui,
+    file: &Path,
+    [x, y, w, h]: [f32; 4],
+    boxed: bool,
+) -> bool {
+    let Some(file) = file.to_str() else {
+        return false;
+    };
+    let key = reborn_core::logo_key(file);
+    if !ui.thumb_resident(key) {
+        ui.want_icon(key, file);
+        return false;
+    }
+    let src = match boxed {
+        true => [0, 512, 4096, 3072],
+        false => [0; 4],
+    };
+    c.draw.push(Quad {
+        tex: Tex::Thumb(key),
+        src,
+        ..Quad::rect(x, y, w, h, color::TEXT)
+    });
+    true
+}
+
 /// The small picture that came with Reborn, the store's when it is on the player, or the skin's
 /// colours.
 fn small_picture(c: &mut Canvas, ui: &Ui, id: &str, place: [f32; 4]) {
-    let [x, y, w, h] = place;
     let shipped = ui.skin_pictures.get(id);
     let file = shipped.or_else(|| ui.store.files.get(id));
-    if let Some(file) = file.and_then(|file| file.to_str()) {
-        let key = reborn_core::logo_key(file);
-        if ui.thumb_resident(key) {
-            // Reborn's was squeezed into its square and gets its shape back; the store's lies in
-            // the middle of its square, with an eighth free above and below (in 4096ths).
-            let src = match shipped {
-                Some(_) => [0; 4],
-                None => [0, 512, 4096, 3072],
-            };
-            c.draw.push(Quad {
-                tex: Tex::Thumb(key),
-                src,
-                ..Quad::rect(x, y, w, h, color::TEXT)
-            });
-            return;
-        }
-        ui.want_icon(key, file);
+    if file.is_some_and(|file| small_file(c, ui, file, place, shipped.is_none())) {
+        return;
     }
     picture(c, ui, id, usize::MAX - 1, place);
 }
@@ -238,14 +253,22 @@ fn swatch(ui: &Ui, id: &str) -> (u32, u32) {
     }
 }
 
-/// A skin's picture in this place, or its colours until it is there.
-fn picture(c: &mut Canvas, ui: &Ui, id: &str, index: usize, [x, y, w, h]: [f32; 4]) {
-    let ready = ui.store.picture.as_ref();
-    if ready.is_some_and(|(skin, shown)| skin == id && *shown == index) {
+/// The large picture of a store, once it is there; whether it is.
+pub(crate) fn full_picture(c: &mut Canvas, [x, y, w, h]: [f32; 4], ready: bool) -> bool {
+    if ready {
         c.draw.push(Quad {
             tex: Tex::Video,
             ..Quad::rect(x, y, w, h, color::TEXT)
         });
+    }
+    ready
+}
+
+/// A skin's picture in this place, or its colours until it is there.
+fn picture(c: &mut Canvas, ui: &Ui, id: &str, index: usize, [x, y, w, h]: [f32; 4]) {
+    let ready = ui.store.picture.as_ref();
+    let ready = ready.is_some_and(|(skin, shown)| skin == id && *shown == index);
+    if full_picture(c, [x, y, w, h], ready) {
         return;
     }
     let (bg, tint) = swatch(ui, id);
@@ -316,6 +339,11 @@ fn about(
 /// One picture on the whole screen; the wheel turns to the next.
 fn pictures(c: &mut Canvas, ui: &Ui, page: &Page, id: &str, focus: usize) {
     picture(c, ui, id, focus, [0., 0., WIDTH, HEIGHT]);
+    picture_words(c, page, focus);
+}
+
+/// What the picture on the whole screen shows, and which one it is.
+pub(crate) fn picture_words(c: &mut Canvas, page: &Page, focus: usize) {
     let Some(row) = page.rows.get(focus) else {
         return;
     };

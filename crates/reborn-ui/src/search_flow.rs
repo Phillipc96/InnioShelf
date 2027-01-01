@@ -24,6 +24,9 @@ impl Ui {
     /// The search's text changed: the page under the keys searches it, and
     /// the field counts what it finds.
     pub(crate) fn search_typed(&mut self, m: &mut AppModel, tracks: &[Track]) {
+        if app_store_page::searching(m) {
+            return self.app_search_typed(m);
+        }
         let Some(text) = self.keyboard.as_ref().map(|k| k.text.clone()) else {
             return;
         };
@@ -45,7 +48,8 @@ impl Ui {
     /// Out of the search to the screen it was opened from, past its own
     /// levels (a section's See All is a search page too).
     pub(crate) fn leave_search(m: &mut AppModel) {
-        while m.screen == Screen::Search && m.navigation.modal.is_none() {
+        let on = |m: &AppModel| m.screen == Screen::Search || app_store_page::searching(m);
+        while on(m) && m.navigation.modal.is_none() {
             Self::back(m);
         }
     }
@@ -57,6 +61,11 @@ impl Ui {
             return;
         };
         let text = k.text.trim().to_owned();
+        if app_store_page::searching(m) {
+            m.navigation.filter = format!("{}{text}", app_store_page::FIND);
+            m.navigation.focus = 1;
+            return self.start_fold(k);
+        }
         m.navigation.filter = text;
         m.navigation.scroll = 0;
         m.navigation.focus = {

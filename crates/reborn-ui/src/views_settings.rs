@@ -193,10 +193,9 @@ fn group(
     first: usize,
     focus: usize,
     interactive: bool,
-    top: f32,
+    [top, h]: [f32; 2],
 ) -> f32 {
     let accent = ui.accent();
-    let h = 50.;
     for (i, row) in rows.iter().enumerate() {
         let y = top + 2. + i as f32 * h;
         let selected = interactive && first + i == focus && row.enabled;
@@ -316,6 +315,19 @@ pub(crate) fn group_rows(
     interactive: bool,
     y: f32,
 ) {
+    group_rows_of(c, ui, m, page, focus, interactive, [y, 50.]);
+}
+
+/// The same with rows `h` high.
+pub(crate) fn group_rows_of(
+    c: &mut Canvas,
+    ui: &Ui,
+    m: &AppModel,
+    page: &Page,
+    focus: usize,
+    interactive: bool,
+    [y, h]: [f32; 2],
+) {
     if page.rows.is_empty() {
         return;
     }
@@ -323,24 +335,25 @@ pub(crate) fn group_rows(
     // reaches an edge, then glide one row (it moved on every step back).
     // They reach down to the hint under them, or the screen's edge.
     let bottom = HEIGHT - 6. - hint_height(page);
-    let visible = (((bottom - y) / 50.).floor() as usize).max(1);
+    let visible = (((bottom - y) / h).floor() as usize).max(1);
     let start = ui.group_window(m, focus, visible, page.rows.len());
     let end = (start + visible).min(page.rows.len());
     let rows_at = c.draw.len();
-    group(c, ui, &page.rows[start..end], start, focus, interactive, y);
+    let rows = &page.rows[start..end];
+    group(c, ui, rows, start, focus, interactive, [y, h]);
     c.mark_moving(Moving::List {
         start: rows_at,
         end: c.draw.len(),
         top: y,
-        bottom: y + visible as f32 * 50. + 4.,
-        row_h: 50.,
+        bottom: y + visible as f32 * h + 4.,
+        row_h: h,
         first: start,
     });
     let count = page.rows.len();
     components::scroll_rail(
         c,
         y + 4.,
-        visible as f32 * 50. - 4.,
+        visible as f32 * h - 4.,
         start,
         count,
         visible,

@@ -17,7 +17,7 @@ number. This page is rewritten at every release. Older versions: [changelog](htt
 | Radio | Internet radio, FM on units that receive it |
 | Services | Last.fm with an offline queue, Wi-Fi Share, error reports, update notices |
 | Home | Thirteen places the owner can hide and order; Now Playing last |
-| Apps | A drawer on holding Back on Home, Get Apps, Manage ([store](APP-STORE.md)) |
+| Apps | A drawer on holding Back on Home, Get Apps with search, categories and pictures, Manage ([store](APP-STORE.md)) |
 | Looks | Reborn, Reborn Light and 14 shipped skins; more through Get Skins ([store](SKIN-STORE.md), [format](skins.md)) |
 | Settings | Nine places, each with a panel beside it ([map](ui/REBORN-SETTINGS-MAP.md)) |
 | Controls | Button layouts for menus, Now Playing and the dark screen ([design](ui/REBORN-BUTTON-MAPPER.md)); wheel speed ([measurements](ui/REBORN-WHEEL-CADENCE.md)) |

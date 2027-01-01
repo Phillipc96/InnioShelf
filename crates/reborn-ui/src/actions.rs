@@ -203,6 +203,10 @@ impl Ui {
                     self.open_library_search(m, tracks);
                     return Effect::None;
                 }
+                if app_store_page::searching(m) && m.navigation.modal.is_none() {
+                    self.open_app_search(m);
+                    return Effect::None;
+                }
                 if self.stops_at_save(m) {
                     return Effect::None;
                 }

@@ -19,7 +19,7 @@ import signing  # noqa: E402
 from app_source import Problem  # noqa: E402
 
 METRONOME = source.SDK / "metronome"
-LISTED = {"author": "Ann", "submitter": "ann", "license": "MIT", "repository": "", "commit": ""}
+LISTED = {"author": "Ann", "submitter": "ann", "license": "MIT", "category": "music", "repository": "", "commit": ""}
 FORM = """### Repository
 
 {repository}
@@ -35,6 +35,10 @@ FORM = """### Repository
 ### Licence
 
 MIT
+
+### Category
+
+{category}
 
 ### What does it do, and why does it need its permissions?
 
@@ -62,7 +66,7 @@ def about(**changes) -> bytes:
 
 
 def event(login="ann", **form) -> dict:
-    body = FORM.format(**{"repository": "https://github.com/ann/chess", "reference": "_No response_", "folder": "_No response_", **form})
+    body = FORM.format(**{"repository": "https://github.com/ann/chess", "reference": "_No response_", "folder": "_No response_", "category": "Tools", **form})
     return {"issue": {"number": 7, "body": body, "user": {"login": login}}}
 
 
@@ -135,6 +139,10 @@ int main(void) {
             self.assertEqual(store.publish(), [], "nothing changed")
             app = store.verify()["apps"][0]
             self.assertEqual((app["id"], app["permissions"], app["api"]), ("metronome", ["sound"], 2))
+            self.assertEqual(app["category"], "music")
+            self.assertRegex(app["icon"]["path"], r"metronome/1-icon-[0-9a-f]{8}\.webp")
+            self.assertEqual({len(p["sha256"]) for p in app["pictures"]}, {64})
+            self.published_before_there_were_icons(work / "store")
             with tarfile.open(work / "store" / app["package"]) as package:
                 self.assertEqual(package.getnames(), ["icon.png", "manifest.json", "metronome"])
             store.withdraw("metronome", "Too loud")
@@ -148,6 +156,16 @@ int main(void) {
             package = work / "store" / listed["apps"][0]["package"]
             package.write_bytes(package.read_bytes()[:-1] + b"x")
             self.assertRaisesRegex(ValueError, "not the signed file", store.verify)
+
+    def published_before_there_were_icons(self, folder: Path):
+        """An app of the old list gets its icon without a new revision."""
+        now = store.book()["apps"]["metronome"]
+        old = store.book()
+        del old["apps"]["metronome"]["icon"]
+        old["apps"]["metronome"]["pictures"] = [p["path"] for p in now["pictures"]]
+        (folder / "published.json").write_text(json.dumps(old))
+        self.assertEqual(store.publish(), [])
+        self.assertEqual(store.book()["apps"]["metronome"], now)
 
     def test_a_submission_from_a_repository_to_a_pull_request(self):
         with tempfile.TemporaryDirectory() as folder, OwnStore(Path(folder)) as work:
@@ -163,7 +181,7 @@ int main(void) {
                 self.assertEqual(sorted(p.name for p in (work / "result/source").iterdir()), ["icon.png", "manifest.json", "metronome.c", "screenshots.txt"])
                 done = proposed(sent, work / "result")
                 listed = json.loads((work / "apps/metronome/listing.json").read_text())
-                self.assertEqual((listed["submitter"], listed["commit"]), ("ann", commit))
+                self.assertEqual((listed["submitter"], listed["commit"], listed["category"]), ("ann", commit, "tools"))
                 text = done["body"]
                 self.assertIn("play sound", text)
                 self.assertNotIn("@everyone", text)
@@ -177,6 +195,10 @@ int main(void) {
                 (work / "result/source/assets").mkdir()
                 (work / "result/source/assets/a.bin").write_bytes(b"\x7fELF")
                 self.assertIn("no programs", proposed(sent, work / "result")["comment"])
+
+    def test_an_older_form_has_no_category(self):
+        self.assertEqual(submission.wishes(event(category="Music & Sync"))["category"], "music")
+        self.assertEqual(submission.wishes(event(category="_No response_"))["category"], "")
 
     def test_what_does_not_build_is_told(self):
         with self.assertRaisesRegex(Problem, "nothing_like_that"):

@@ -544,13 +544,13 @@ fn skinned_overlays(
     if ui.alert.is_none()
         && ui.pairing.is_none()
         && ui.keyboard.is_none()
-        && ui.on_drawer(m)
+        && (ui.on_drawer(m) || ui.on_kind_menu(m))
         && m.navigation.modal == Some(Modal::ContextMenu)
     {
         let at = c.draw.len();
         let rows = ui.modal_rows_public(m, tracks);
         let focus = m.navigation.modal_focus.min(rows.len().saturating_sub(1));
-        crate::app_drawer::draw_menu(c, ui, m, &rows, focus);
+        crate::views_apps::menu(c, ui, m, &rows, focus);
         skin::remap(c, at, &skin.palette, ui.cover_accent());
     } else if ui.alert.is_none()
         && ui.pairing.is_none()
@@ -747,8 +747,8 @@ fn modal(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track]) {
             let danger = crate::confirm_is_danger(*action);
             components::dialog(c, &title, &body, &sheet, focus, danger);
         }
-        Some(Modal::ContextMenu) if ui.on_drawer(m) => {
-            crate::app_drawer::draw_menu(c, ui, m, &rows, focus);
+        Some(Modal::ContextMenu) if ui.on_drawer(m) || ui.on_kind_menu(m) => {
+            crate::views_apps::menu(c, ui, m, &rows, focus);
         }
         Some(Modal::ContextMenu) => {
             let (song, subtitle) = context_song(ui, m, tracks);

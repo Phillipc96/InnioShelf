@@ -35,7 +35,7 @@ hints into the issue and the pull request, and none refuses an app), and `y2app 
 
 ## From a maker to a player
 
-1. **The [form](https://github.com/SchulzCode/Y2Reborn/issues/new?template=11-app.yml).** Repository, commit or tag, folder, licence, and what the app does.
+1. **The [form](https://github.com/SchulzCode/Y2Reborn/issues/new?template=11-app.yml).** Repository, commit or tag, folder, category, licence, and what the app does.
 2. **[`app.yml`](../.github/workflows/app.yml)** fetches the source, builds it and runs it in the simulator, then opens a pull
    request with the source in `community-apps/<id>/` and the pictures, or answers in the issue what to fix. After a fix the
    maker edits the issue or writes `/check`.
@@ -47,6 +47,16 @@ hints into the issue and the pull request, and none refuses an app), and `y2app 
 
 A new version goes the same way: the form again, or the same issue while it is open. Only the person who submitted an app can
 send a new version of it.
+
+### Category, icon and pictures
+
+`listing.json` holds the **category**: `games`, `music`, `reading` or `tools`. The maker chooses it in the form; the maintainer may
+change it there, and that choice stays with new versions. Submissions from before there were categories have none: add one before
+merging, or the app is found under All only. A new category needs a line in `CATEGORIES` (`tools/apps/app_source.py`), the form,
+`Category` (`crates/reborn-core/src/apps.rs`) and `site/apps/apps.js`; an older Reborn shows its apps under All.
+
+`publish` makes the small icon from `icon.png` and names it and each picture with its SHA-256 in the list. That alone is no new
+revision. A Reborn before 1.0 Beta 10.4.7 ignores these parts.
 
 ## What protects the player
 
@@ -68,6 +78,12 @@ the player shows both permissions before it installs. A hole in the Linux kernel
 
 ## On the player
 
+- **Get Apps** opens on its first app; the search and the category are over it. Updates come first, then apps that came in the last
+  30 days, then the rest by name, and what is installed last. The order stays while the page is open, so nothing moves under the wheel.
+- The category is shown once apps are in two of them. Select on it opens the list: each category with its number of apps, and Updates.
+- The search looks at name, maker, category and description, and works without Wi-Fi once the list is there.
+- An app's page shows its pictures; **See Its Screens** has them on the whole screen, **More About This App** every word and detail.
+- Icons and pictures are fetched one at a time for what the open page shows, checked against the signed list, and kept (the newest 160).
 - What an app may use stands on its page before Install. An update that wants more says "New in this version".
 - The list is asked for when Get Apps opens, and when Apps opens with an app from the store on the player, at most every ten
   minutes. Nothing is fetched in the background. The last list is kept, so an app that was taken back stays closed offline.

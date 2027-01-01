@@ -4,7 +4,8 @@
 //! one opens its menu. A page of `Screen::SettingsSystem` like the other app pages (`views_apps`),
 //! drawn by Reborn in every skin's colours.
 use crate::{
-    apps_page::{APPS, DRAWER, INSTALLED, OFFERED, STORE},
+    app_store_page::STORE,
+    apps_page::{APPS, DRAWER, INSTALLED, OFFERED},
     canvas::{Canvas, Icon, Moving},
     components, light, motion,
     pages::{row, Page},

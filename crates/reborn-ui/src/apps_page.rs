@@ -1,10 +1,10 @@
-//! The drawer's pages (`app_drawer`): Manage, the store (docs/APP-STORE.md) and each app's page,
-//! drawn by `views_apps` in every skin. Pages of `Screen::SettingsSystem` with a filter, so a saved session reads in
+//! The drawer's pages (`app_drawer`): Manage and each app's page, and the way to the store's
+//! (`app_store_page`), drawn by `views_apps` in every skin. Pages of `Screen::SettingsSystem` with a filter, so a saved session reads in
 //! older versions.
+use crate::app_store_page::{self as store, GET, STORE};
 use crate::pages::{row, Page};
 use crate::{components, Item, RowKind, Ui};
-use reborn_core::apps::{asks_for_more, may, App, AppRequest, Apps, Permission, StoreApp};
-use reborn_core::skin_store::StoreList;
+use reborn_core::apps::{asks_for_more, may, App, AppRequest, Apps, Permission};
 use reborn_core::{AppModel, Effect, Screen};
 
 /// Manage (until Beta 10 the list of all apps); an installed app's page adds ":id:<id>", one on a storage ":from:<folder>",
@@ -17,9 +17,6 @@ pub(crate) const OFFERED: &str = "apps:from:";
 const REMOVE: &str = "apps:remove:";
 const FULL: &str = "apps:full:";
 const UPDATE_ALL: &str = "app_update_all";
-/// The store's list, and with its id an app in it.
-pub(crate) const STORE: &str = "apps:store";
-pub(crate) const GET: &str = "apps:get:";
 /// Which home starts with the player, and the folders in Apps that can't be used.
 const START: &str = "apps:start";
 const REJECTED: &str = "apps:rejected";
@@ -34,11 +31,8 @@ pub(crate) fn on(m: &AppModel) -> bool {
 }
 
 pub(crate) fn title(m: &AppModel, filter: &str) -> String {
-    if filter == STORE {
-        return "Get Apps".into();
-    }
-    if filter.starts_with(GET) {
-        return "App".into();
+    if let Some(title) = store::title(filter) {
+        return title.into();
     }
     match filter {
         START => return "Start Screen".into(),
@@ -49,7 +43,7 @@ pub(crate) fn title(m: &AppModel, filter: &str) -> String {
     of(m, filter).map_or_else(|| "Manage Apps".into(), |app| app.name.clone())
 }
 
-fn apps(m: &AppModel) -> Option<&Apps> {
+pub(crate) fn apps(m: &AppModel) -> Option<&Apps> {
     m.platform.snapshot.apps.as_ref()
 }
 
@@ -70,10 +64,8 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
     if filter == DRAWER {
         return crate::app_drawer::page(ui, m);
     }
-    let mut page = if filter == STORE {
-        store(ui, m)
-    } else if let Some(id) = filter.strip_prefix(GET) {
-        offer(ui, m, id)
+    let mut page = if store::is_page(filter) {
+        store::page(ui, m)
     } else if filter == START {
         start_screen(m)
     } else if filter == REJECTED {
@@ -102,8 +94,31 @@ pub(crate) fn page(ui: &Ui, m: &AppModel) -> Page {
     page
 }
 
-fn chevron(label: &str, key: &str, note: impl Into<String>) -> Item {
+pub(crate) fn chevron(label: &str, key: &str, note: impl Into<String>) -> Item {
     row(label, key, note).with_kind(RowKind::Chevron)
+}
+
+/// Update All, or the download on its way; not enabled when nothing waits.
+pub(crate) fn update_row(ui: &Ui, apps: &Apps) -> Item {
+    let store = &ui.app_store;
+    if let Some(work) = &store.work {
+        let left = store.waiting + 1;
+        let note = match store.waiting {
+            0 => store
+                .app(&work.id)
+                .map_or_else(String::new, |app| app.name.clone()),
+            _ => components::count(left, "app left", "apps left"),
+        };
+        return row("Cancel", "app_cancel", note);
+    }
+    let ready = store.updates(apps);
+    let ready = ready.filter(|(own, offer)| !asks_for_more(own, offer));
+    let mut update = row("Update All", UPDATE_ALL, "Up to date");
+    match ready.count() {
+        0 => update.enabled = false,
+        n => update.secondary = components::count(n, "update", "updates"),
+    }
+    update
 }
 
 /// What belongs to no single app: all updates, the start screen, folders that can't be used.
@@ -111,29 +126,12 @@ fn manage(ui: &Ui, m: &AppModel) -> Page {
     let empty = Apps::default();
     let apps = apps(m).unwrap_or(&empty);
     let store = &ui.app_store;
-    let (more, ready): (Vec<_>, Vec<_>) = store
-        .updates(apps)
-        .partition(|(own, offer)| asks_for_more(own, offer));
-    let mut update = row("Update All", UPDATE_ALL, "");
-    if let Some(work) = &store.work {
-        let left = store.waiting + 1;
-        update = row(
-            "Cancel",
-            "app_cancel",
-            components::count(left, "app left", "apps left"),
-        );
-        if store.waiting == 0 {
-            let name = store.app(&work.id).map_or("", |app| &app.name);
-            update.secondary = name.to_owned();
-        }
-    } else if ready.is_empty() {
-        update.enabled = false;
-        update.secondary = "Up to date".into();
-    } else {
-        update.secondary = components::count(ready.len(), "update", "updates");
-    }
+    let more = store.updates(apps);
+    let more = more.filter(|(own, offer)| asks_for_more(own, offer));
+    let more: Vec<_> = more.map(|(own, _)| own).collect();
+    let update = update_row(ui, apps);
     let mut rows = vec![update];
-    rows.extend(more.into_iter().map(|(own, _)| {
+    rows.extend(more.into_iter().map(|own| {
         let key = format!("{GET}{}", own.id);
         chevron(
             &format!("Update {}", own.name),
@@ -197,7 +195,7 @@ fn rejected(m: &AppModel) -> Page {
 }
 
 /// "What it does. · by Ann · Version 2".
-fn description(about: &str, author: &str, version: &str) -> String {
+pub(crate) fn description(about: &str, author: &str, version: &str) -> String {
     let author = (!author.is_empty()).then(|| format!("by {author}"));
     let about = (!about.is_empty()).then(|| about.to_owned());
     let parts = [about, author, Some(format!("Version {version}"))];
@@ -261,109 +259,23 @@ fn full_access(app: &App) -> Page {
     )])
 }
 
-fn connect(why: &str) -> Item {
-    chevron("Connect to Wi-Fi", "wifi", why)
-}
-
-/// The store's list.
-fn store(ui: &Ui, m: &AppModel) -> Page {
-    let store = &ui.app_store;
-    if store.apps.is_empty() {
-        return match &store.list {
-            _ if !ui.online() => Page::hero(
-                "Connect to Wi-Fi",
-                "Connect to Wi-Fi to download apps, or copy an app's folder into Apps from a \
-                     computer.",
-            )
-            .with_rows(vec![chevron("Wi-Fi", "wifi", "")]),
-            StoreList::Failed(why) => Page::hero("Apps unavailable", why.as_str())
-                .with_rows(vec![row("Try Again", "app_store", "")]),
-            StoreList::Ready => Page::hero("No Apps Yet", "The store has no apps yet."),
-            StoreList::None | StoreList::Loading => {
-                Page::hero("Loading apps…", "This takes a moment.")
-            }
-        };
-    }
-    let own = |app: &StoreApp| apps(m).and_then(|a| a.installed(&app.id));
-    let rows = store.apps.iter().map(|app| {
-        let working = store.work.as_ref().is_some_and(|w| w.id == app.id);
-        let note = match own(app) {
-            _ if working => "Downloading…".to_owned(),
-            Some(own) if store.update(own).is_some() => "Update available".to_owned(),
-            Some(_) => "On this player".to_owned(),
-            None if app.author.is_empty() => String::new(),
-            None => format!("by {}", app.author),
-        };
-        chevron(&app.name, &format!("{GET}{}", app.id), note)
-    });
-    let offline = (!ui.online()).then(|| connect("New apps need it"));
-    let mut page = Page::rows(offline.into_iter().chain(rows).collect());
-    page.status = match &store.list {
-        StoreList::Failed(why) => Some(why.clone()),
-        _ => None,
-    };
-    page
-}
-
-/// An app of the store: what it may use stands here before there is anything to press.
-fn offer(ui: &Ui, m: &AppModel, id: &str) -> Page {
-    let Some(app) = ui.app_store.app(id) else {
-        return Page::hero(
-            "App no longer available",
-            "This app has been removed from the store.",
-        );
-    };
-    let own = apps(m).and_then(|a| a.installed(id));
-    let size = crate::skin_store::size(app.size);
-    let get = |label| {
-        let mut item = row(label, &format!("app_get:{id}"), size);
-        item.enabled = !app.too_new && ui.app_store.work.is_none();
-        item
-    };
-    let working = ui.app_store.work.as_ref().filter(|w| w.id == id);
-    let item = match own {
-        _ if working.is_some() => {
-            let part = working.map_or(0, |w| w.bytes * 100 / w.size.max(1));
-            row("Cancel", "app_cancel", format!("{} %", part.min(100)))
-        }
-        Some(own) if own.revision >= app.revision => row("Open", &format!("app_open:{id}"), ""),
-        _ if !app.too_new && !ui.online() => connect("To download it"),
-        Some(own) if own.revision == 0 => get("Replace with This One"),
-        Some(_) => get("Update"),
-        None => get("Install"),
-    };
-    let body = description(&app.description, &app.author, &app.version);
-    let mut page = Page::hero(&app.name, body).with_rows(vec![item]);
-    let new: Vec<Permission> = own.map_or_else(Vec::new, |own| {
-        let more = app.permissions.iter();
-        more.filter(|p| !own.permissions.contains(p))
-            .copied()
-            .collect()
-    });
-    page.status = Some(if app.too_new {
-        "Update Y2Linux in Settings › System › Software Update.".into()
-    } else if new.is_empty() {
-        may(&app.permissions)
-    } else {
-        format!("New in this version: {}", may(&new))
-    });
-    page
-}
-
 impl Ui {
-    /// A page of the store is open.
-    pub fn on_app_store_page(&self, m: &AppModel) -> bool {
-        let filter = m.navigation.filter.as_str();
-        m.screen == Screen::SettingsSystem && (filter == STORE || filter.starts_with(GET))
-    }
-
     /// A row of these pages was chosen; `None`: the key is another page's.
     pub(crate) fn select_app(&mut self, m: &mut AppModel, key: &str) -> Option<Effect> {
         if Self::select_drawer(m, key) {
             return Some(Effect::None);
         }
+        if self.select_in_store(m, key) {
+            return Some(Effect::None);
+        }
         if is_page(key) {
+            if key == STORE {
+                self.open_store_page(m);
+            }
             Self::go(m, Screen::SettingsSystem, key);
+            if key == STORE {
+                m.navigation.focus = self.store_lead();
+            }
             // An app of the store may have an update, or was taken back.
             let from_store = apps(m).is_some_and(|a| a.apps.iter().any(|app| app.revision > 0));
             let ask = key == STORE || (matches!(key, APPS | DRAWER) && from_store);
@@ -482,83 +394,6 @@ mod tests {
         m.navigation.filter = APPS.into();
         m.platform.apps_busy = true;
         assert!(page(&Ui::default(), &m).rows.iter().all(|r| !r.enabled));
-    }
-
-    fn with_store(ui: &mut Ui, m: &mut AppModel) {
-        ui.wifi.status = crate::WifiStatus::Connected("Home".into());
-        ui.app_store.list = StoreList::Ready;
-        ui.app_store.apps = vec![StoreApp {
-            id: "chess".into(),
-            name: "Chess".into(),
-            author: "Ann".into(),
-            version: "2".into(),
-            revision: 2,
-            size: 300_000,
-            permissions: vec![Permission::Sound, Permission::Network],
-            ..StoreApp::default()
-        }];
-        m.screen = Screen::Home;
-    }
-
-    fn own(m: &mut AppModel, revision: u32, permissions: Vec<Permission>) {
-        m.platform.snapshot.apps.as_mut().unwrap().apps.push(App {
-            id: "chess".into(),
-            name: "Chess".into(),
-            revision,
-            permissions,
-            removable: true,
-            ..App::default()
-        });
-    }
-
-    fn at(ui: &Ui, m: &mut AppModel, filter: &str) -> Page {
-        m.screen = Screen::SettingsSystem;
-        m.navigation.filter = filter.into();
-        page(ui, m)
-    }
-
-    #[test]
-    fn the_store_shows_what_an_app_may_use_before_it_is_installed() {
-        let (mut ui, mut m) = (Ui::default(), model());
-        with_store(&mut ui, &mut m);
-        ui.open_drawer(&mut m, None);
-        assert_eq!(
-            select(&mut ui, &mut m, STORE),
-            Effect::Apps(AppRequest::Store)
-        );
-        select(&mut ui, &mut m, "apps:get:chess");
-        let shown = page(&ui, &m);
-        assert_eq!(
-            shown.status.as_deref(),
-            Some("Can play sound and use the internet.")
-        );
-        assert_eq!(
-            select(&mut ui, &mut m, "app_get:chess"),
-            Effect::Apps(AppRequest::Get("chess".into()))
-        );
-        assert_eq!(
-            m.navigation.filter, "apps:get:chess",
-            "it shows the progress"
-        );
-    }
-
-    #[test]
-    fn an_update_says_what_is_new_and_an_app_taken_back_does_not_open() {
-        let (mut ui, mut m) = (Ui::default(), model());
-        with_store(&mut ui, &mut m);
-        own(&mut m, 1, vec![Permission::Sound]);
-        let shown = at(&ui, &mut m, "apps:get:chess");
-        assert_eq!(shown.rows[0].label, "Update");
-        assert_eq!(
-            shown.status.as_deref(),
-            Some("New in this version: Can use the internet.")
-        );
-        ui.app_store.withdrawn = vec![("chess".into(), 1, "It crashed players".into())];
-        let shown = at(&ui, &mut m, "apps:id:chess");
-        assert!(!shown.rows[0].enabled && shown.rows[1].label == "Update");
-        assert!(shown.status.unwrap().contains("It crashed players"));
-        ui.app_store.apps[0].too_new = true;
-        assert!(!at(&ui, &mut m, "apps:get:chess").rows[0].enabled);
     }
 
     #[test]

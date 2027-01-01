@@ -304,6 +304,7 @@ pub(crate) fn run() -> Result<(), String> {
         platform_refresh_pending: false,
         apps_reply: Some(crate::runtime::list_apps()),
         skin_store: Default::default(),
+        large_picture: Default::default(),
         app_store: Default::default(),
         skin_on_trial: false,
         platform_observed: false,

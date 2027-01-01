@@ -345,6 +345,9 @@ impl Ui {
         if let Some(rows) = artists.and_then(|key| list_actions::artist_rows(tracks, key)) {
             return rows;
         }
+        if self.on_kind_menu(m) {
+            return self.kind_menu(m);
+        }
         if self.on_drawer(m) {
             return self.drawer_menu(m);
         }
