@@ -4773,6 +4773,30 @@ fn cover_flow_puts_an_icon_on_a_card_without_a_picture() {
 }
 
 #[test]
+fn a_card_without_a_picture_is_as_round_as_a_cover() {
+    let mut ui = radios();
+    ui.motion_fixed = true;
+    let m = app(Screen::Albums);
+    let quads = ui.draw(&m, &m.library.tracks, false);
+    let middle = quads.iter().position(|q| q.focus_target);
+    // Nine pieces, the middle one first, then the corners, which leave no square edge.
+    let pieces: Vec<_> = quads[middle.unwrap()..][..9]
+        .iter()
+        .map(|q| (q.tex == reborn_graphics::Tex::Mask, q.warp.unwrap().corners))
+        .collect();
+    assert_eq!(pieces.iter().filter(|(mask, _)| *mask).count(), 4);
+    let points = |of: &dyn Fn(&bool) -> bool| -> Vec<[f32; 2]> {
+        let of = pieces.iter().filter(|(mask, _)| of(mask));
+        of.flat_map(|(_, c)| *c).collect()
+    };
+    let card = crate::flow::cover_corners(0.);
+    for corner in card {
+        assert!(points(&|mask| *mask).contains(&corner), "{corner:?}");
+        assert!(!points(&|mask| !*mask).contains(&corner), "{corner:?}");
+    }
+}
+
+#[test]
 fn cover_flow_shows_where_you_are_in_its_title() {
     // Y2Reborn #70: "n of m" under the album took the room bigger text needed.
     let ui = radios();

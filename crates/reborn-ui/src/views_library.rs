@@ -348,10 +348,8 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
                 Icon::Shuffle
             };
             c.icon(icon, 39., y + 26., 24., accent);
-        } else if row.key.starts_with(crate::shelves::PAGE)
-            && art_track.is_none_or(|(_, t)| ui.cover_missing(components::art_key(t)))
-        {
-            // A folder, or a show without a cover.
+        } else if row.key.starts_with(crate::shelves::PAGE) && art_track.is_none() {
+            // A folder.
             c.icon(Icon::Folder, 39., y + 26., 24., 0x6EA0FFFF);
         } else if artists {
             // Artists are round.

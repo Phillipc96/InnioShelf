@@ -251,6 +251,26 @@ fn a_playing_film_has_no_album_artist_or_lyrics() {
 }
 
 #[test]
+fn a_show_without_a_cover_has_the_podcast_sign_and_a_folder_its_own() {
+    use crate::maskdata as mask;
+    let drawn = |ui: &Ui, m: &AppModel, sprite: [u16; 4]| {
+        let quads = ui.draw(m, &m.library.tracks, false);
+        quads.iter().filter(|q| q.src == sprite).count()
+    };
+    let mut ui = Ui::default();
+    let mut m = model(Screen::Audiobooks, "podcasts");
+    choose(&mut ui, &mut m, "Shows");
+    for t in &m.library.tracks {
+        ui.mark_cover_missing(crate::components::art_key(t));
+    }
+    assert_eq!(drawn(&ui, &m, mask::PODCAST_32), 1);
+    assert_eq!(drawn(&ui, &m, mask::FOLDER), 0);
+    let mut m = model(Screen::Videos, "");
+    choose(&mut ui, &mut m, "Folders");
+    assert!(drawn(&ui, &m, mask::FOLDER) >= 1);
+}
+
+#[test]
 fn a_show_lists_what_was_begun_then_the_newest() {
     let mut ui = Ui::default();
     let mut m = model(Screen::Audiobooks, "podcasts");

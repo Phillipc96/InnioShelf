@@ -430,9 +430,14 @@ fn ribbon(c: &mut Canvas, corners: [[f32; 2]; 4], colors: [u32; 4]) {
 
 // ------------------------------------------------------------------- covers
 
+/// The corner radius of a cover, `size` wide.
+pub fn cover_radius(size: f32) -> f32 {
+    (size * 0.11).max(4.)
+}
+
 /// Where the cover of a track comes from for the current frame.
 pub fn cover(c: &mut Canvas, ui: &Ui, track: Option<(usize, &Track)>, x: f32, y: f32, size: f32) {
-    cover_rounded(c, ui, track, x, y, size, (size * 0.11).max(4.));
+    cover_rounded(c, ui, track, x, y, size, cover_radius(size));
 }
 
 pub fn cover_rounded(

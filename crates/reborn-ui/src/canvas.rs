@@ -210,6 +210,13 @@ enum Corner {
     BottomRight = 3,
 }
 
+/// The table radius nearest to `r` and its quarter sprites: top left, top right, bottom left,
+/// bottom right.
+pub(crate) fn corner_sprites(r: f32) -> (f32, &'static [[u16; 4]; 4]) {
+    let slot = radius_slot(r);
+    (f32::from(mask::CORNER_RADII[slot]), &mask::CORNERS[slot])
+}
+
 fn radius_slot(r: f32) -> usize {
     let r = r.round().max(1.);
     mask::CORNER_RADII
