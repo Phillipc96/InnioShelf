@@ -461,6 +461,11 @@ pub fn cover_rounded(
         });
     } else {
         placeholder_of(c, x, y, size, radius, key, Some(t));
+        if size < SIGN_FROM && ui.cover_missing(key) {
+            // A list's small tile: its sign only once there is no cover, or every row flickered
+            // through one while its cover loads.
+            sign(c, x, y, size, 0.5, media_icon(t));
+        }
         ui.want_thumb(key, index);
     }
 }
@@ -503,7 +508,34 @@ pub fn placeholder(c: &mut Canvas, x: f32, y: f32, size: f32, radius: f32, key: 
 /// A placeholder's icon: its share of the tile and how strongly it shows.
 pub const PLACEHOLDER_ICON: (f32, f32) = (0.34, 0.35);
 
-/// The placeholder for `track`'s cover: a book for an audiobook, a note for everything else.
+/// A tile from this size on shows its sign while the cover loads too.
+const SIGN_FROM: f32 = 40.;
+
+/// The sign of what `track` is, where it has no cover.
+pub fn media_icon(track: &Track) -> Icon {
+    if track.podcast {
+        Icon::Podcast
+    } else if track.book {
+        Icon::Book
+    } else if track.is_video() {
+        Icon::Film
+    } else {
+        Icon::Note
+    }
+}
+
+/// `icon` in the middle of a tile, over `share` of it.
+fn sign(c: &mut Canvas, x: f32, y: f32, size: f32, share: f32, icon: Icon) {
+    c.icon(
+        icon,
+        x + size / 2.,
+        y + size / 2.,
+        (size * share).round(),
+        fade(color::TEXT, PLACEHOLDER_ICON.1),
+    );
+}
+
+/// The placeholder for `track`'s cover, with its sign (`media_icon`); a note for no song.
 pub fn placeholder_of(
     c: &mut Canvas,
     x: f32,
@@ -514,18 +546,9 @@ pub fn placeholder_of(
     track: Option<&Track>,
 ) {
     c.rrect(x, y, size, size, radius, placeholder_color(key));
-    if size >= 40. {
-        c.icon(
-            if track.is_some_and(|t| t.book) {
-                Icon::Book
-            } else {
-                Icon::Note
-            },
-            x + size / 2.,
-            y + size / 2.,
-            (size * PLACEHOLDER_ICON.0).round(),
-            fade(color::TEXT, PLACEHOLDER_ICON.1),
-        );
+    if size >= SIGN_FROM {
+        let icon = track.map_or(Icon::Note, media_icon);
+        sign(c, x, y, size, PLACEHOLDER_ICON.0, icon);
     }
 }
 

@@ -39,7 +39,8 @@ The connection is unencrypted. [How Wi-Fi Share works](https://github.com/Schulz
 </p>
 
 - Browse by artist, album, song or genre, or open **Folders** to see how you organised your files.
-  Cover Flow and the album grid use embedded art or images such as `cover.jpg` and `folder.jpg`.
+  Music, audiobooks, podcasts and videos show the picture inside the file, one beside it with the
+  file's name (`Film.jpg`), or the folder's `cover.jpg` or `folder.jpg`; videos without one show a frame.
 - **Search** updates as you type. Choose **See All** to expand the results for artists, albums, songs,
   playlists, podcasts or videos.
 - Choose **Play Next** to hear a selection after the current song, or **Add to Queue** to put it at the end.

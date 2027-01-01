@@ -47,14 +47,13 @@ fn warp(tex: Tex, src: [u16; 4], corners: [[f32; 2]; 4], colors: [u32; 4]) -> Qu
     }
 }
 
-/// The icon on a card without a picture: a book for an audiobook, a note for an album, and Play
-/// All's or Shuffle All's own.
-fn card_icon(screen: Screen, key: &str) -> Icon {
+/// The icon on a card without a picture: what it is (`components::media_icon`), and Play All's or
+/// Shuffle All's own.
+fn card_icon(track: Option<&Track>, key: &str) -> Icon {
     match play_options::header_choice(key) {
         Some(play_options::Choice::Play) => Icon::Play,
         Some(_) => Icon::Shuffle,
-        None if screen == Screen::Audiobooks => Icon::Book,
-        None => Icon::Note,
+        None => track.map_or(Icon::Note, components::media_icon),
     }
 }
 
@@ -172,7 +171,7 @@ pub fn albums(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interacti
         if tex == Tex::Solid {
             let shown = components::PLACEHOLDER_ICON.1 * level * fade;
             let color = alpha(color::TEXT, (255. * shown).round() as u8);
-            let icon = card_icon(m.screen, &row.key);
+            let icon = card_icon(art.map(|(_, t)| t), &row.key);
             let landing = landing.filter(|_| index == focus);
             c.draw.push(icon_on_card(icon, d, landing, color));
         }

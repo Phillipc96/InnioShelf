@@ -4708,6 +4708,39 @@ fn albums_use_cover_flow_by_default_and_the_grid_by_setting() {
 }
 
 #[test]
+fn a_missing_cover_shows_what_the_item_is() {
+    // Y2Reborn #414: a podcast or a film without a picture showed a book or a note.
+    use crate::{canvas::Canvas, maskdata as mask};
+    let mut ui = radios();
+    let kind = |book, podcast, codec: &str| Track {
+        path: "/m/1".into(),
+        book,
+        podcast,
+        codec: codec.into(),
+        ..Default::default()
+    };
+    for (track, large, small) in [
+        (kind(false, false, "mp3"), mask::NOTE_48, mask::NOTE),
+        (kind(true, false, "mp3"), mask::BOOK_48, mask::BOOK),
+        (kind(true, true, "mp3"), mask::PODCAST_48, mask::PODCAST_32),
+        (kind(false, false, "h264/aac"), mask::FILM_48, mask::FILM_32),
+    ] {
+        let signs = |ui: &Ui, size| -> Vec<[u16; 4]> {
+            let mut c = Canvas::new();
+            crate::components::cover(&mut c, ui, Some((0, &track)), 10., 10., size);
+            let icons = c.draw.iter().map(|q| q.src);
+            icons.filter(|src| [large, small].contains(src)).collect()
+        };
+        assert_eq!(signs(&ui, 140.), [large]);
+        // A list's row: calm while the cover loads, the sign once there is none.
+        ui.cover_found(art_key(&track));
+        assert!(signs(&ui, 38.).is_empty());
+        ui.mark_cover_missing(art_key(&track));
+        assert_eq!(signs(&ui, 38.), [small]);
+    }
+}
+
+#[test]
 fn cover_flow_puts_an_icon_on_a_card_without_a_picture() {
     use crate::maskdata as mask;
     let mut ui = radios();

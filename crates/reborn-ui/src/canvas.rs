@@ -69,6 +69,10 @@ pub enum Icon {
     Sliders,
     /// An audiobook without a cover (Y2Reborn #162).
     Book,
+    /// A podcast episode without a cover (Y2Reborn #414).
+    Podcast,
+    /// A film without a picture.
+    Film,
 }
 
 impl Icon {
@@ -130,6 +134,8 @@ impl Icon {
             Self::Palette => mask::PALETTE,
             Self::Sliders => mask::SLIDERS,
             Self::Book => mask::BOOK,
+            Self::Podcast => mask::PODCAST_32,
+            Self::Film => mask::FILM_32,
         }
     }
 
@@ -149,6 +155,13 @@ impl Icon {
                 mask::NOTE_80,
             ],
             Self::Book => &[mask::BOOK_36, mask::BOOK_40, mask::BOOK_48, mask::BOOK_64],
+            Self::Podcast => &[
+                mask::PODCAST_36,
+                mask::PODCAST_40,
+                mask::PODCAST_48,
+                mask::PODCAST_64,
+            ],
+            Self::Film => &[mask::FILM_36, mask::FILM_40, mask::FILM_48, mask::FILM_64],
             Self::HeartOn => &[mask::HEART_ON_48],
             Self::Bolt => &[mask::BOLT_40],
             Self::Warning => &[mask::WARNING_36],
