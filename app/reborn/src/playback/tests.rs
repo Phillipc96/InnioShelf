@@ -253,9 +253,9 @@ fn pinned_file_probe_preserves_fixture_metadata_and_pcm_without_extension() {
         tested += 1;
     }
     // 36 music fixtures, the five cover-3s ones (9.3.17), the five audiobook specimens (book-*:
-    // three, and two series-tagged ones for Y2Linux #144) and the three films (film-h264,
-    // film-hevc, film-h264-offset).
-    assert_eq!(tested, 49);
+    // three, and two series-tagged ones for Y2Linux #144) and the four films (film-h264,
+    // film-hevc, film-h264-offset, film-pieces).
+    assert_eq!(tested, 50);
     let pinned = reborn_platform::storage::pin_track(&track(), &root).unwrap();
     assert!(external_artwork(pinned.path(), ART_SIZE as u32).is_err());
     for name in [
