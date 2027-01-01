@@ -1,5 +1,5 @@
 {
- "serial": 1798834688,
+ "serial": 1798835004,
  "skins": {
   "big-type": {
    "revision": 1,
@@ -3222,6 +3222,112 @@
    "swatch": [
     "#F1F3F6",
     "#165FAE"
+   ]
+  },
+  "leopardaurora-frosted": {
+   "revision": 1,
+   "source": "7bf208cca43eea1c1eb16661ca31302791e925ed60f34ffdccca4312f1e6c11b",
+   "recipe": 1,
+   "added": "2027-01-01",
+   "updated": "2027-01-01",
+   "package": "leopardaurora-frosted/1-skin-c5d4d3ef.tar.gz",
+   "sha256": "c5d4d3ef566f81e110b1b252a918739da1ead616abb8ebfc83ab21a0a046ea08",
+   "size": 258928,
+   "unpacked": 365278,
+   "zip": "leopardaurora-frosted/1-skin-aecfd334.zip",
+   "pictures": [
+    {
+     "path": "leopardaurora-frosted/1-now-playing-20468946.webp",
+     "sha256": "204689460b070354bc3621a3426116ca3f1200fe00189e4bd6ce29b50b674b23",
+     "label": "Now Playing"
+    },
+    {
+     "path": "leopardaurora-frosted/1-home-518717bc.webp",
+     "sha256": "518717bce0bfaf7bd44083c416b421889be77e36a321b770d7099db62a9463af",
+     "label": "Home"
+    },
+    {
+     "path": "leopardaurora-frosted/1-songs-8cf99c0e.webp",
+     "sha256": "8cf99c0ecab53bb8364aeff108bfd1bd7fb6a4590aeed33bed9be46d9a5defda",
+     "label": "Songs"
+    },
+    {
+     "path": "leopardaurora-frosted/1-cover-flow-4dbeb8dc.webp",
+     "sha256": "4dbeb8dc672a2c14fad634ad0d76d30b7fcad4d876c838d9197cf1d420205517",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "leopardaurora-frosted/1-settings-563134db.webp",
+     "sha256": "563134db714b44ab24bafcf56b7d09a2a63749205513b71fc06e900916085558",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "LeopardAurora Frosted",
+   "author": "Frostie6ix and Codex",
+   "description": "A light, glassy interpretation of Mac OS X Snow Leopard with frosted windows, Aqua controls, windowed Cover Flow and an AI-generated recreation of the Aurora wallpaper.",
+   "version": "1.2",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "light"
+   ],
+   "swatch": [
+    "#F2F6FE",
+    "#0056AB"
+   ]
+  },
+  "leopardaurora-smoked": {
+   "revision": 1,
+   "source": "0e484a0260d0e7147c0b426eae883dc83ec45d818d5c9071207ca7579352b9da",
+   "recipe": 1,
+   "added": "2027-01-01",
+   "updated": "2027-01-01",
+   "package": "leopardaurora-smoked/1-skin-c23f6ed0.tar.gz",
+   "sha256": "c23f6ed042c07cded79f6affaba7af62becd2f343afcb54405d1e73c56299ad5",
+   "size": 271620,
+   "unpacked": 378062,
+   "zip": "leopardaurora-smoked/1-skin-ea027824.zip",
+   "pictures": [
+    {
+     "path": "leopardaurora-smoked/1-now-playing-50a61fcd.webp",
+     "sha256": "50a61fcd11e4b8a8e2ddeb727ed787243f4a824fbb1c32312b37b6523cc17baa",
+     "label": "Now Playing"
+    },
+    {
+     "path": "leopardaurora-smoked/1-home-fa4e85d4.webp",
+     "sha256": "fa4e85d4672cf160c5e4445a5affbe76089013fe0496dded7bce281a1e78b152",
+     "label": "Home"
+    },
+    {
+     "path": "leopardaurora-smoked/1-songs-fad63490.webp",
+     "sha256": "fad6349004cfbd12a96899d126bbb0b3a7aea857880741a1e95660a87cb88ab0",
+     "label": "Songs"
+    },
+    {
+     "path": "leopardaurora-smoked/1-cover-flow-a78f11c1.webp",
+     "sha256": "a78f11c17ec8d68698abc8f77cf5662541e210058343b2252603e6ec2b0c852f",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "leopardaurora-smoked/1-settings-2c560b14.webp",
+     "sha256": "2c560b1436ef5b87fffc1aa6027ec4e750e7a1e0cd2d6764ebdb382166598540",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "LeopardAurora Smoked",
+   "author": "Frostie6ix and Codex",
+   "description": "A dark, glassy interpretation of Mac OS X Snow Leopard with smoked windows, Aqua controls, windowed Cover Flow and an AI-generated recreation of the Aurora wallpaper.",
+   "version": "1.2",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#141C2B",
+    "#78C9FF"
    ]
   }
  },
