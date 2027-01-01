@@ -403,6 +403,7 @@ pub(crate) fn run() -> Result<(), String> {
         bt_idle_off: false,
         bt_restoring: None,
         awake_published: None,
+        timeout_published: None,
     };
     rt.model.library.shelf = books::load_shelf(&root.join("state/books.json"));
     rt.shelf_written = rt.model.library.shelf.clone();
@@ -2200,6 +2201,7 @@ impl MainLoop {
             rt.loud_listening_tick(self.periodic.elapsed());
             self.periodic = Instant::now();
             rt.automatic_sleep_tick();
+            rt.screen_timeout_tick();
             let quiet = rt.dark_and_quiet();
             if rt.background.update(
                 &rt.model.settings.music_directory,

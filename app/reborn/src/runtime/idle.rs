@@ -275,6 +275,25 @@ impl Runtime {
         }
     }
 
+    /// Apps go dark after the same time as Reborn; written only on a change.
+    pub(crate) fn screen_timeout_tick(&mut self) {
+        let seconds = self.model.effective_screen_timeout();
+        if self.timeout_published == Some(seconds) {
+            return;
+        }
+        self.timeout_published = Some(seconds);
+        if let Err(error) = power::publish_screen_timeout(seconds) {
+            self.log.emit(
+                Level::Warn,
+                "power",
+                "screen_timeout_not_shared",
+                "Apps don't know the screen timeout",
+                None,
+                json!({"error":error.to_string()}),
+            );
+        }
+    }
+
     pub(crate) fn wifi_idle_restore(&mut self) {
         if !self.wifi_idle_off {
             return;

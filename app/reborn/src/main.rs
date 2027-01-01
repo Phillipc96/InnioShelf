@@ -450,6 +450,8 @@ struct Runtime {
     bt_restoring: Option<Instant>,
     /// The reason and output last written to `/run/y2/awake.json`.
     awake_published: Option<(reborn_platform::power::AwakeReason, &'static str)>,
+    /// The screen timeout last left for the apps.
+    timeout_published: Option<u32>,
 }
 
 fn sleep_control_allowed(command: &Command) -> bool {
