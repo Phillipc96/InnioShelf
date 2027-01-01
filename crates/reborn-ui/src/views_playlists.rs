@@ -124,6 +124,9 @@ fn home(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
         }
         c.text_mid(72., y + 36., 330., &detail, Face::R11, color::MUTED);
         c.icon(Icon::Chevron, WIDTH - 36., y + ROW_H / 2., 16., color::DIM);
+        if playlist.is_some_and(|p| ui.facts(tracks, p).from_apps) {
+            components::cloud(c, WIDTH - 50., y + ROW_H / 2.);
+        }
     }
     c.mark_moving(Moving::List {
         start: rows_start,
@@ -228,9 +231,7 @@ fn page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
         } else {
             color::TEXT
         };
-        let tail = song.map_or(0., |(_, t)| {
-            text::width(Face::R11, &components::time(t.duration_ms)) + 16.
-        });
+        let tail = song.map_or(0., |(_, t)| components::song_end_width(t) + 16.);
         c.text_mid(72., y + 18., 340. - tail, &row.label, face, tint);
         c.text_mid(
             72.,
@@ -241,13 +242,7 @@ fn page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
             if lifted { accent } else { color::MUTED },
         );
         if let Some((_, t)) = song {
-            c.text_mid_right(
-                WIDTH - 40.,
-                y + 26.,
-                &components::time(t.duration_ms),
-                Face::R11,
-                color::DIM,
-            );
+            components::song_end(c, t, WIDTH - 40., y + 26., false);
         }
     }
     components::header_list_motion(c, rows_at, first, count - lead, accent);

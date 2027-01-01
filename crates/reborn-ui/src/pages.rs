@@ -2054,6 +2054,11 @@ fn track_info(m: &AppModel, tracks: &[Track]) -> Page {
     if !location.is_empty() {
         page = page.fact("Location", location);
     }
+    if let Some(id) = t.app() {
+        // Its songs stay when the app is removed.
+        let app = crate::apps_page::apps(m).and_then(|apps| apps.installed(id));
+        page = page.fact("Synced By", app.map_or("An app", |app| &app.name));
+    }
     page
 }
 

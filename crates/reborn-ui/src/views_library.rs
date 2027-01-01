@@ -383,9 +383,7 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
         let tail_w = if mark.is_some() {
             34.
         } else {
-            song.map_or(0., |t| {
-                text::width(Face::R11, &components::time(t.duration_ms)) + 16.
-            })
+            song.map_or(0., |t| components::song_end_width(t) + 16.)
         };
         c.text_mid(
             70.,
@@ -409,13 +407,7 @@ fn song_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactiv
         if let Some(on) = mark {
             components::select_mark(c, WIDTH - 50., y + 26., on, accent);
         } else if let Some(t) = song {
-            c.text_mid_right(
-                WIDTH - 40.,
-                y + 26.,
-                &components::time(t.duration_ms),
-                Face::R11,
-                if selected { color::TEXT } else { color::DIM },
-            );
+            components::song_end(c, t, WIDTH - 40., y + 26., selected);
         }
     }
     c.mark_moving(Moving::List {
@@ -523,7 +515,8 @@ fn albums_grid(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
         // Only an album has a year and length line, as in Cover Flow: a
         // genre's All Songs and Shuffle All counted the whole library there.
         if row.key.starts_with("album:") {
-            let detail = ui.album_detail(m, tracks, &row.key);
+            let total = ui.album_total(tracks, &row.key);
+            let detail = album_line(total);
             c.text_center(
                 240.,
                 338. + Face::R11.mid_offset(),
@@ -531,27 +524,25 @@ fn albums_grid(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
                 Face::R11,
                 color::DIM,
             );
+            if total.is_from_apps() {
+                let left = 240. - text::width(Face::R11, &detail) / 2.;
+                components::cloud(c, left - 4., 338.);
+            }
         }
     }
     letter_bubble(c, ui, m, tracks, focus);
 }
 
-/// "9 songs · 38 min" for the album with filter `key`; an album shorter than
-/// a minute shows its length as "0:42" rather than "0 min".
-pub(crate) fn album_detail(m: &AppModel, tracks: &[Track], key: &str) -> String {
-    let _ = m;
-    let total = tracks.iter().filter(|t| crate::track_matches(t, key)).fold(
-        crate::AlbumTotal::default(),
-        |a, t| crate::AlbumTotal {
-            songs: a.songs + 1,
-            ms: a.ms + t.duration_ms,
-            year: crate::earliest_year(a.year, t.year),
-        },
-    );
-    album_line(total)
+/// The album with filter `key`, counted from the songs themselves.
+pub(crate) fn album_total(tracks: &[Track], key: &str) -> crate::AlbumTotal {
+    let mut total = crate::AlbumTotal::default();
+    for t in tracks.iter().filter(|t| crate::track_matches(t, key)) {
+        total.count(t);
+    }
+    total
 }
 
-/// "2019 · 12 songs · 48 min" (a short album in seconds; no year when unknown, Y2Reborn #66).
+/// "2019 · 12 songs · 48 min" (an album shorter than a minute shows "0:42", not "0 min"; no year when unknown, Y2Reborn #66).
 pub(crate) fn album_line(total: crate::AlbumTotal) -> String {
     let length = if total.ms < 60_000 {
         components::time(total.ms)
@@ -641,20 +632,12 @@ fn album_page(
         let playing = song.is_some_and(|t| is_current(m, t));
         let face = if selected { Face::S15 } else { Face::R15 };
         let tint = if playing { accent } else { color::TEXT };
-        let tail = song.map_or(0., |t| {
-            text::width(Face::R11, &components::time(t.duration_ms)) + 20.
-        });
+        let tail = song.map_or(0., |t| components::song_end_width(t) + 20.);
         c.text_mid(58., y + 26., 360. - tail, &row.label, face, tint);
         if let Some(on) = ui.selection_mark(m, &row.key) {
             components::select_mark(c, WIDTH - 40., y + 26., on, accent);
         } else if let Some(t) = song {
-            c.text_mid_right(
-                WIDTH - 28.,
-                y + 26.,
-                &components::time(t.duration_ms),
-                Face::R11,
-                if selected { color::TEXT } else { color::DIM },
-            );
+            components::song_end(c, t, WIDTH - 28., y + 26., selected);
         }
     }
     components::header_list_motion(c, rows_at, first, count.saturating_sub(lead), accent);
@@ -930,13 +913,7 @@ fn folder_list(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interact
                     Face::R15,
                     if playing { accent } else { color::TEXT },
                 );
-                c.text_mid_right(
-                    WIDTH - 36.,
-                    y + 25.,
-                    &components::time(t.duration_ms),
-                    Face::R11,
-                    color::DIM,
-                );
+                components::song_end(c, t, WIDTH - 36., y + 25., false);
             }
             None => {
                 // The folder's Shuffle row (9.3.30) is no folder.

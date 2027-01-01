@@ -204,6 +204,7 @@ impl Scene<'_> {
             Flag::ShuffleAll => {
                 row.is_some_and(|r| header_row(r.item) == Some(HeaderRow::ShuffleAll))
             }
+            Flag::Synced => row.is_some_and(|r| self.ui.is_from_apps(self.tracks, r.item)),
         }
     }
 
@@ -594,6 +595,12 @@ impl Scene<'_> {
                 None => (vec![], 0, None, 0),
             },
         }
+    }
+
+    /// How big the cloud is that follows a row's label in a skin that doesn't place it itself.
+    fn cloud_after_label(&self, row: Option<&Row>, line: f32, room: f32) -> Option<f32> {
+        let synced = !self.skin.places_cloud && self.flag(Flag::Synced, row);
+        (synced && room > 60.).then(|| (line * 0.8).clamp(10., 18.).round())
     }
 
     /// The song a list row stands for.
@@ -1168,6 +1175,9 @@ fn scrollbar(
     shape(c, thumb, sc.w / 2., 0., s.paint(sc.thumb));
 }
 
+/// Between a row's label and its cloud.
+const CLOUD_GAP: f32 = 6.;
+
 fn element(c: &mut Canvas, s: &Scene, el: &El, ox: f32, oy: f32, row: Option<&Row>) {
     match el {
         El::Rect {
@@ -1237,9 +1247,25 @@ fn element(c: &mut Canvas, s: &Scene, el: &El, ox: f32, oy: f32, row: Option<&Ro
                 }
             }
             let color = flow_glide(c, text, &mut b, s.paint(*paint));
+            let labels = text.contains(&Seg::Var(Var::Label));
+            let cloud = if labels && *lines <= 1 {
+                s.cloud_after_label(row, w.line(), b.w)
+            } else {
+                None
+            };
+            if let Some(size) = cloud {
+                b.w -= size + CLOUD_GAP;
+            }
+            let end = |c: &mut Canvas, x: f32| {
+                let Some(size) = cloud else { return x };
+                let middle = x + CLOUD_GAP + size / 2.;
+                icon_at(c, s, Icon::Cloud, middle, b.y + b.h / 2., size, *paint);
+                x + CLOUD_GAP + size
+            };
             if *scroll && marquee(c, &w, &value, b, color) {
+                let end = end(c, b.x + b.w);
                 if row.is_some() && only(Var::Label) {
-                    s.label_end.set(Some(b.x + b.w));
+                    s.label_end.set(Some(end));
                 }
                 return;
             }
@@ -1263,8 +1289,9 @@ fn element(c: &mut Canvas, s: &Scene, el: &El, ox: f32, oy: f32, row: Option<&Ro
                     Align::Center => b.x + (b.w - width) / 2.,
                     Align::Right => b.x + b.w - width,
                 };
+                let end = end(c, x + width);
                 if row.is_some() && only(Var::Label) {
-                    s.label_end.set(Some(x + width));
+                    s.label_end.set(Some(end));
                 }
                 w.draw(c, x.round(), cy + w.mid(), l, color);
             }
