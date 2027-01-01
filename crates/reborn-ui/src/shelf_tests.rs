@@ -251,6 +251,46 @@ fn a_playing_film_has_no_album_artist_or_lyrics() {
 }
 
 #[test]
+fn a_film_pauses_when_back_or_home_leaves_it() {
+    use reborn_core::PlaybackState::{Buffering, Paused, Playing};
+    let leave = |track: usize, playback, action| {
+        let mut ui = Ui::default();
+        let mut m = model(Screen::Videos, "all");
+        let track = m.library.tracks[track].clone();
+        m.replace_queue(vec![track], 0).unwrap();
+        Ui::go(&mut m, Screen::NowPlaying, "");
+        m.playback = playback;
+        let effect = ui.model_action(&mut m, action);
+        assert_ne!(m.screen, Screen::NowPlaying);
+        effect
+    };
+    for action in [Action::Back, Action::Home] {
+        assert_eq!(leave(0, Playing, action), Effect::TogglePlayback);
+        assert_eq!(leave(0, Buffering, action), Effect::TogglePlayback);
+        assert_eq!(leave(0, Paused, action), Effect::None, "it stays paused");
+        assert_eq!(leave(5, Playing, action), Effect::None, "a podcast goes on");
+    }
+}
+
+#[test]
+fn a_films_menu_and_up_next_leave_it_running() {
+    let mut ui = Ui::default();
+    let mut m = model(Screen::NowPlaying, "");
+    m.replace_queue(vec![m.library.tracks[0].clone()], 0)
+        .unwrap();
+    m.playback = reborn_core::PlaybackState::Playing;
+    for close in [Action::Back, Action::Home] {
+        assert_eq!(menu(&mut ui, &mut m)[0], "Up Next");
+        assert_eq!(ui.model_action(&mut m, close), Effect::None);
+        assert_eq!(m.screen, Screen::NowPlaying, "only the menu closed");
+    }
+    assert_eq!(choose_in_menu(&mut ui, &mut m, "Up Next"), Effect::None);
+    assert_eq!(m.screen, Screen::Queue);
+    assert_eq!(ui.model_action(&mut m, Action::Back), Effect::None);
+    assert_eq!(m.screen, Screen::NowPlaying);
+}
+
+#[test]
 fn a_show_without_a_cover_has_the_podcast_sign_and_a_folder_its_own() {
     use crate::maskdata as mask;
     let drawn = |ui: &Ui, m: &AppModel, sprite: [u16; 4]| {
