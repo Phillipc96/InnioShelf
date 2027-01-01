@@ -23,3 +23,7 @@ metadata with `python3 tools/build/metadata_fixtures.py`; these fixture writers
 are not production parsers. `tools/build/jpeg_fixture.c` uses direct host FFmpeg
 libraries to generate the 4000×4000 JPEG. Generated metadata/images are CC0;
 the underlying original media keeps the provenance above.
+
+`covers/`: one-colour pictures at the size limits of `bound_artwork` (media.c), made with Pillow
+(`Image.new("L", (5000, 5000), 90).save(…, quality=40, progressive=True, optimize=True)`, likewise
+`scan-6000.jpg` and `progressive-6000.jpg`; `whole-4000.png` from mode `P`). CC0.

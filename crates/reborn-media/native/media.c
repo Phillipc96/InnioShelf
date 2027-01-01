@@ -1244,8 +1244,20 @@ static const char *alias(RbMedia *m, const char *key, const char *other) {
   const char *value = tag(m, key);
   return *value ? value : tag(m, other);
 }
-static int image_codec(enum AVCodecID id) {
-  return id == AV_CODEC_ID_MJPEG || id == AV_CODEC_ID_PNG || id == AV_CODEC_ID_WEBP;
+/* The largest picture file read, inside a song or beside it. */
+#define ART_MAX_BYTES (32 * 1024 * 1024)
+
+/* A picture's codec as its first bytes say. Neither a tag's label nor a file's extension is
+ * believed: taggers write JPEGs labelled PNG (Y2Reborn #414), browsers save WebP as .jpg, and a
+ * descriptor-pinned sidecar has no extension at all. */
+static enum AVCodecID image_codec(const uint8_t *b, size_t n) {
+  if (n >= 3 && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff)
+    return AV_CODEC_ID_MJPEG;
+  if (n >= 8 && !memcmp(b, "\211PNG\r\n\032\n", 8))
+    return AV_CODEC_ID_PNG;
+  if (n >= 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4))
+    return AV_CODEC_ID_WEBP;
+  return AV_CODEC_ID_NONE;
 }
 static void extract_metadata(RbMedia *m, RbMetadata *meta) {
   AVStream *st = m->f->streams[m->stream];
@@ -1326,8 +1338,9 @@ static void extract_metadata(RbMedia *m, RbMetadata *meta) {
   meta->album_peak = peak_tag(m, "REPLAYGAIN_ALBUM_PEAK", "replaygain_album_peak");
   for (unsigned i = 0; i < m->f->nb_streams; i++) {
     AVStream *s = m->f->streams[i];
-    if ((s->disposition & AV_DISPOSITION_ATTACHED_PIC) && image_codec(s->codecpar->codec_id) &&
-        s->attached_pic.size > 0 && s->attached_pic.size <= 16 * 1024 * 1024)
+    if ((s->disposition & AV_DISPOSITION_ATTACHED_PIC) && s->attached_pic.size > 0 &&
+        s->attached_pic.size <= ART_MAX_BYTES &&
+        image_codec(s->attached_pic.data, (size_t)s->attached_pic.size))
       meta->artwork = 1;
   }
   meta->open_us = m->open_us;
@@ -1608,18 +1621,29 @@ int rb_media_seek(RbMedia *m, int64_t ms) {
   return 0;
 }
 
-/* Ask FFmpeg to read JPEG parameters without allocating a decoded picture.
- * Use its supported reduced IDCT only while both edges still cover the output.
+/* How large a picture may be, in pixels, by what decoding it holds in memory. A JPEG in one scan
+ * is decoded at down to 1/8 of its size and needs little; a progressive one keeps all of its
+ * coefficients until the last scan (up to 6 bytes a pixel, ~150 MB at this limit); any other is
+ * decoded whole (4 bytes a pixel, 8 for a 16-bit PNG, ~130 MB at this limit). */
+#define ART_SCAN_PIXELS (64 * 1024 * 1024)
+#define ART_PROGRESSIVE_PIXELS (24 * 1024 * 1024)
+#define ART_WHOLE_PIXELS (16 * 1024 * 1024)
+
+/* Set `ctx` up for a picture that is shown `side` x `side`: its size limit and, for a JPEG, the
+ * reduced size it is decoded at. Ask FFmpeg to read JPEG parameters without allocating a decoded
+ * picture, and use its supported reduced IDCT only while both edges still cover the output.
  * Small covers and decoders without lowres retain their original resolution. */
-static int artwork_lowres(const AVCodec *codec, const AVPacket *packet, int side) {
+static void bound_artwork(AVCodecContext *ctx, const AVCodec *codec, const AVPacket *packet,
+                          int side) {
+  ctx->thread_count = 1;
+  ctx->max_pixels = ART_WHOLE_PIXELS;
   if (codec->id != AV_CODEC_ID_MJPEG || !codec->max_lowres)
-    return 0;
+    return;
   AVCodecContext *probe = avcodec_alloc_context3(codec);
   AVFrame *frame = av_frame_alloc();
-  int lowres = 0;
   if (!probe || !frame)
     goto done;
-  probe->max_pixels = 16 * 1024 * 1024;
+  probe->max_pixels = ART_SCAN_PIXELS;
   probe->thread_count = 1;
   probe->skip_frame = AVDISCARD_ALL;
   if (avcodec_open2(probe, codec, NULL) < 0 ||
@@ -1633,14 +1657,15 @@ static int artwork_lowres(const AVCodec *codec, const AVPacket *packet, int side
       probe->profile != AV_PROFILE_MJPEG_HUFFMAN_EXTENDED_SEQUENTIAL_DCT &&
       probe->profile != AV_PROFILE_MJPEG_HUFFMAN_PROGRESSIVE_DCT)
     goto done;
-  while (lowres < codec->max_lowres &&
-         (probe->width >> (lowres + 1)) >= side &&
-         (probe->height >> (lowres + 1)) >= side)
-    lowres++;
+  while (ctx->lowres < codec->max_lowres &&
+         (probe->width >> (ctx->lowres + 1)) >= side &&
+         (probe->height >> (ctx->lowres + 1)) >= side)
+    ctx->lowres++;
+  ctx->max_pixels = probe->profile == AV_PROFILE_MJPEG_HUFFMAN_PROGRESSIVE_DCT
+      ? ART_PROGRESSIVE_PIXELS : ART_SCAN_PIXELS;
 done:
   av_frame_free(&frame);
   avcodec_free_context(&probe);
-  return lowres;
 }
 
 /* A scaler for artwork: Lanczos when shrinking (sharp, no aliasing), bicubic
@@ -1653,10 +1678,11 @@ static struct SwsContext *art_scaler(const AVFrame *frame, int w, int h) {
       SWS_FULL_CHR_H_INT | SWS_FULL_CHR_H_INP, NULL, NULL, NULL);
 }
 
-static int decode_art(enum AVCodecID id, AVCodecParameters *params,
-                       AVPacket *packet, uint8_t *out, int side) {
-  if (!image_codec(id) || !packet || packet->size <= 0 || packet->size > 16 * 1024 * 1024)
+static int decode_art(AVPacket *packet, uint8_t *out, int side) {
+  if (!packet || packet->size <= 0 || packet->size > ART_MAX_BYTES)
     return AVERROR_INVALIDDATA;
+  enum AVCodecID id = image_codec(packet->data, (size_t)packet->size);
+  if (id == AV_CODEC_ID_NONE) return AVERROR_INVALIDDATA;
   const AVCodec *codec = avcodec_find_decoder(id);
   if (!codec) return AVERROR_DECODER_NOT_FOUND;
   AVCodecContext *ctx = avcodec_alloc_context3(codec);
@@ -1664,13 +1690,8 @@ static int decode_art(enum AVCodecID id, AVCodecParameters *params,
   if (!ctx || !frame) {
     avcodec_free_context(&ctx); av_frame_free(&frame); return AVERROR(ENOMEM);
   }
-  int r = params ? avcodec_parameters_to_context(ctx, params) : 0;
-  /* PNG/WebP have no reduced-resolution decoder. Bound their full decode to
-   * 4 MP (~16 MiB RGBA); JPEG additionally decodes at 1/8 native resolution. */
-  ctx->max_pixels = id == AV_CODEC_ID_MJPEG ? 16 * 1024 * 1024 : 4 * 1024 * 1024;
-  ctx->thread_count = 1;
-  if (id == AV_CODEC_ID_MJPEG) ctx->lowres = artwork_lowres(codec, packet, side);
-  if (r >= 0) r = avcodec_open2(ctx, codec, NULL);
+  bound_artwork(ctx, codec, packet, side);
+  int r = avcodec_open2(ctx, codec, NULL);
   if (r >= 0) r = avcodec_send_packet(ctx, packet);
   if (r >= 0) r = avcodec_receive_frame(ctx, frame);
   if (r >= 0 && (frame->width < 1 || frame->height < 1)) r = AVERROR_INVALIDDATA;
@@ -1733,7 +1754,7 @@ int rb_media_art(RbMedia *m, uint8_t *out, int side) {
   for (unsigned i = 0; i < m->f->nb_streams; i++) {
     AVStream *s = m->f->streams[i];
     if (!(s->disposition & AV_DISPOSITION_ATTACHED_PIC)) continue;
-    int r = decode_art(s->codecpar->codec_id, s->codecpar, &s->attached_pic, out, side);
+    int r = decode_art(&s->attached_pic, out, side);
     if (r >= 0) return r;
     error = r; /* A corrupt first cover must not hide a later valid cover. */
 
@@ -1741,38 +1762,11 @@ int rb_media_art(RbMedia *m, uint8_t *out, int side) {
   return error;
 }
 
-static enum AVCodecID image_codec_for_path(const char *path) {
-  const char *dot = strrchr(path, '.');
-  if (!dot)
-    return AV_CODEC_ID_NONE;
-  if (!strcasecmp(dot, ".jpg") || !strcasecmp(dot, ".jpeg"))
-    return AV_CODEC_ID_MJPEG;
-  if (!strcasecmp(dot, ".png"))
-    return AV_CODEC_ID_PNG;
-  if (!strcasecmp(dot, ".webp"))
-    return AV_CODEC_ID_WEBP;
-  return AV_CODEC_ID_NONE;
-}
-
-/* Descriptor-pinned sidecars have no filename extension. Keep this fallback
- * bounded to the same three image codecs supported by named local files. */
-static enum AVCodecID image_codec_for_header(const uint8_t *b, size_t n) {
-  if (n >= 3 && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff)
-    return AV_CODEC_ID_MJPEG;
-  if (n >= 8 && !memcmp(b, "\211PNG\r\n\032\n", 8))
-    return AV_CODEC_ID_PNG;
-  if (n >= 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4))
-    return AV_CODEC_ID_WEBP;
-  return AV_CODEC_ID_NONE;
-}
-
 /* External cover images use the same FFmpeg image decoders and libswscale as
  * attached artwork. They are read as bounded local files without enabling an
  * image demuxer or any network protocol in the production build. */
-/* Read a bounded local image file into a packet and pick its decoder by
- * extension, else by signature. */
+/* Read a bounded local image file into a packet and pick its decoder by its first bytes. */
 static int read_image_file(const char *path, AVPacket **out, enum AVCodecID *codec_id) {
-  enum AVCodecID id = image_codec_for_path(path);
   int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
   if (fd < 0)
     return AVERROR(errno);
@@ -1782,7 +1776,7 @@ static int read_image_file(const char *path, AVPacket **out, enum AVCodecID *cod
     close(fd);
     return error;
   }
-  if (!S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > 16 * 1024 * 1024) {
+  if (!S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > ART_MAX_BYTES) {
     close(fd);
     return AVERROR(EINVAL);
   }
@@ -1793,19 +1787,13 @@ static int read_image_file(const char *path, AVPacket **out, enum AVCodecID *cod
     close(fd);
     return error;
   }
-  if (id == AV_CODEC_ID_NONE) {
-    uint8_t header[12];
-    size_t n = fread(header, 1, sizeof(header), file);
-    if (n != (size_t)(length < 12 ? length : 12)) {
-      fclose(file);
-      return AVERROR(EIO);
-    }
-    id = image_codec_for_header(header, n);
-    if (fseek(file, 0, SEEK_SET) != 0) {
-      fclose(file);
-      return AVERROR(EIO);
-    }
+  uint8_t header[12];
+  size_t n = fread(header, 1, sizeof(header), file);
+  if (n != (size_t)(length < 12 ? length : 12) || fseek(file, 0, SEEK_SET) != 0) {
+    fclose(file);
+    return AVERROR(EIO);
   }
+  enum AVCodecID id = image_codec(header, n);
   if (id == AV_CODEC_ID_NONE || !avcodec_find_decoder(id)) {
     fclose(file);
     return AVERROR_DECODER_NOT_FOUND;
@@ -1869,7 +1857,7 @@ int rb_media_art_file(const char *path, uint8_t *out, int side) {
   AVPacket *packet = NULL;
   enum AVCodecID id;
   int r = read_image_file(path, &packet, &id);
-  if (r >= 0) r = decode_art(id, NULL, packet, out, side);
+  if (r >= 0) r = decode_art(packet, out, side);
   av_packet_free(&packet);
   return r;
 }
@@ -1891,9 +1879,7 @@ int rb_media_logo_file(const char *path, uint8_t *out, int side) {
   AVFrame *frame = av_frame_alloc();
   if (!ctx || !frame) r = AVERROR(ENOMEM);
   if (r >= 0) {
-    ctx->max_pixels = id == AV_CODEC_ID_MJPEG ? 16 * 1024 * 1024 : 4 * 1024 * 1024;
-    ctx->thread_count = 1;
-    if (id == AV_CODEC_ID_MJPEG) ctx->lowres = artwork_lowres(codec, packet, side);
+    bound_artwork(ctx, codec, packet, side);
     r = avcodec_open2(ctx, codec, NULL);
   }
   if (r >= 0) r = avcodec_send_packet(ctx, packet);

@@ -281,20 +281,24 @@ fn native_level(level: c_int) -> Level {
 /// FFmpeg's messages of the file being read, by their words without the numbers: each is written once,
 /// how often it came back when the next file opens. Its notes on a format ("deprecated pixel format",
 /// "Estimating duration") were over a third of the log.
-static SAID: std::sync::Mutex<std::collections::BTreeMap<String, u32>> =
-    std::sync::Mutex::new(std::collections::BTreeMap::new());
+static SAID: std::sync::Mutex<Said> = std::sync::Mutex::new(Said::new());
+type Said = std::collections::BTreeMap<String, u32>;
 const SAID_LIMIT: usize = 64;
 
 /// Whether this file's reader says it for the first time.
 fn first_time(text: &str) -> bool {
+    let mut said = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    first_of(&mut said, text)
+}
+
+fn first_of(said: &mut Said, text: &str) -> bool {
     let words: String = text
         .chars()
         .map(|c| if c.is_ascii_digit() { '#' } else { c })
         .take(160)
         .collect();
-    let mut said = SAID
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if said.len() >= SAID_LIMIT && !said.contains_key(&words) {
         return false;
     }
@@ -2509,6 +2513,38 @@ mod metadata_tests {
         }
     }
     #[test]
+    fn a_pictures_bytes_say_what_it_is_not_its_label() {
+        // Y2Reborn #414: a JPEG labelled as another kind was given to the wrong decoder.
+        let root = std::env::temp_dir().join(format!("reborn-label-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut song = std::fs::read(path("artwork-jpeg.flac")).unwrap();
+        let label = b"image/jpeg";
+        let at = song.windows(label.len()).position(|w| w == label).unwrap();
+        song[at..at + label.len()].copy_from_slice(b"image/webp");
+        std::fs::write(root.join("song.flac"), song).unwrap();
+        let mut media = MediaFile::open(&root.join("song.flac"), Cancel::new().unwrap()).unwrap();
+        assert!(media.metadata.artwork);
+        let right = MediaFile::open(&path("artwork-jpeg.flac"), Cancel::new().unwrap())
+            .unwrap()
+            .artwork(160);
+        assert_eq!(media.artwork(160).unwrap(), right.unwrap());
+        // Beside the song: a WebP saved as .jpg.
+        std::fs::copy(path("artwork-external.webp"), root.join("cover.jpg")).unwrap();
+        assert_eq!(
+            external_artwork(&root.join("cover.jpg"), 160).unwrap(),
+            external_artwork(&path("artwork-external.webp"), 160).unwrap()
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn large_covers_are_shown_up_to_what_their_decoding_holds_in_memory() {
+        for name in ["scan-6000.jpg", "progressive-5000.jpg", "whole-4000.png"] {
+            let cover = external_artwork(&path(&format!("covers/{name}")), 128);
+            assert_eq!(cover.map(|c| c.len()), Ok(128 * 128 * 4), "{name}");
+        }
+        assert!(external_artwork(&path("covers/progressive-6000.jpg"), 128).is_err());
+    }
+    #[test]
     fn sidecar_case_and_corrupt_cover_fallback_are_consistent() {
         let root = std::env::temp_dir().join(format!("reborn-sidecar-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -2828,15 +2864,21 @@ mod metadata_tests {
 
 #[cfg(test)]
 mod said_tests {
-    use super::{first_time, next_file};
+    use super::{first_of, Said};
 
     #[test]
     fn a_reader_s_message_is_written_once_a_file() {
-        next_file();
-        assert!(first_time("[mjpeg @ 0x12] deprecated pixel format"));
-        assert!(!first_time("[mjpeg @ 0x99] deprecated pixel format"));
-        assert!(first_time("Header missing"));
-        next_file();
-        assert!(first_time("Header missing"));
+        let mut said = Said::new();
+        assert!(first_of(
+            &mut said,
+            "[mjpeg @ 0x12] deprecated pixel format"
+        ));
+        assert!(!first_of(
+            &mut said,
+            "[mjpeg @ 0x99] deprecated pixel format"
+        ));
+        assert!(first_of(&mut said, "Header missing"));
+        // `next_file` starts an empty one.
+        assert!(first_of(&mut Said::new(), "Header missing"));
     }
 }
