@@ -389,12 +389,15 @@ fn permission(of: y2p_contract::programs::Permission) -> Permission {
         Platform::Files => Permission::Files,
         Platform::Vibration => Permission::Vibration,
         Platform::Music => Permission::Music,
+        Platform::Listening => Permission::Listening,
         Platform::FullAccess => Permission::FullAccess,
     }
 }
 
 /// The newest program interface this player has.
 pub const APP_INTERFACE: u32 = y2p_contract::programs::API;
+/// Where an app with the permission finds the copy of the listening history.
+pub const LISTENING: &str = y2p_contract::programs::LISTENING;
 
 /// Why a folder in `Apps` can't be used, short enough for its row.
 fn unusable(reason: &str) -> &'static str {
@@ -402,7 +405,9 @@ fn unusable(reason: &str) -> &'static str {
         "needs_newer_player" => "Needs an update",
         "no_program_file" => "Program missing",
         "part_of_the_system" => "Name is taken",
-        "manifest_permissions" | "manifest_home_needs_full_access" => "Permissions are wrong",
+        "manifest_permissions"
+        | "manifest_home_needs_full_access"
+        | "manifest_listening_and_network" => "Permissions are wrong",
         _ => "Damaged",
     }
 }

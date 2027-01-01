@@ -13,7 +13,7 @@ fn world(label: &str) -> (PathBuf, Vec<Track>, Handle) {
     fs::create_dir_all(root.join("state")).unwrap();
     let (_, tracks) = reborn_library::benchmark::database(&root, 1000).unwrap();
     fs::rename(root.join("library.sqlite"), root.join("library.db")).unwrap();
-    let handle = Handle::spawn(root.clone()).unwrap();
+    let handle = Handle::spawn(root.clone(), root.join("share")).unwrap();
     (root, tracks, handle)
 }
 fn context() -> Context {
@@ -147,6 +147,34 @@ fn plays_become_lists_and_mixes_and_a_cleared_history_forgets_them() {
     });
     assert!(rests);
     assert!(root.join("state/listening.db").exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_copy_for_an_app_has_the_last_song_and_goes_when_reborn_is_back() {
+    let (root, tracks, handle) = world("share");
+    let copy = root.join("share");
+    hear(&handle, &tracks[3], 0, 0);
+    handle.send(Job::Share(Shared {
+        zone: 3600,
+        recording: true,
+    }));
+    handle.settle(Duration::from_secs(20));
+    let said = fs::read_to_string(&copy).unwrap();
+    let count = |kind: &str| said.lines().filter(|l| l.starts_with(kind)).count();
+    assert_eq!((count("song\t"), count("play\t")), (1000, 1));
+    assert!(said.ends_with("end\n"));
+    drop(handle);
+
+    let again = Handle::spawn(root.clone(), root.join("share")).unwrap();
+    again.settle(Duration::from_secs(20));
+    assert!(!copy.exists());
+    // Without a library there is no copy, and the end is not held up.
+    fs::remove_file(root.join("library.db")).unwrap();
+    again.send(Job::Share(Shared::default()));
+    again.settle(Duration::from_secs(20));
+    assert!(matches!(again.replies.recv(), Ok(Reply::Failed(_))));
+    assert!(!copy.exists());
     let _ = fs::remove_dir_all(root);
 }
 

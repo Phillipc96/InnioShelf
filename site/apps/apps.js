@@ -10,7 +10,7 @@ const CATEGORIES = [['games', 'Games'], ['music', 'Music & Sync'], ['reading', '
 const categoryOf = (app) => (CATEGORIES.find(([key]) => key === app.category) || ['', ''])[1];
 const MEANING = {
   sound: 'play sound', network: 'use the internet', files: 'read your files', vibration: 'vibrate',
-  music: 'add music in its own folder',
+  music: 'add music in its own folder', listening: 'see your songs and what you played',
 };
 
 export function parse(text) {

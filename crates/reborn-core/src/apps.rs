@@ -13,6 +13,8 @@ pub enum Permission {
     Files,
     Vibration,
     Music,
+    /// A copy of the songs and what was played.
+    Listening,
     FullAccess,
 }
 
@@ -25,6 +27,7 @@ impl Permission {
             "files" => Self::Files,
             "vibration" => Self::Vibration,
             "music" => Self::Music,
+            "listening" => Self::Listening,
             "full_access" => Self::FullAccess,
             _ => return None,
         })
@@ -36,6 +39,7 @@ impl Permission {
             Self::Files => "read your files",
             Self::Vibration => "vibrate",
             Self::Music => "add music in its own folder",
+            Self::Listening => "see your songs and what you played",
             Self::FullAccess => "change everything on the player",
         }
     }
@@ -353,6 +357,14 @@ mod tests {
         assert_eq!(ids(&store.arranged()), order, "it stays until arranged");
         store.order.remove(0);
         assert_eq!(ids(&store.arranged())[3], "pinwork", "at the end");
+    }
+
+    #[test]
+    fn what_an_app_may_do_is_said_in_words() {
+        let named = ["files", "listening"].map(|name| Permission::named(name).unwrap());
+        let words = "Can read your files and see your songs and what you played.";
+        assert_eq!(may(&named), words);
+        assert_eq!(Permission::named("new"), None);
     }
 
     #[test]

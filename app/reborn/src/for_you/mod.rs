@@ -15,9 +15,9 @@ use reborn_core::{
     AppModel, AudioOutput, Effect, PlaybackState, PlaylistRequest, QueueEntryId, QueueOrigin,
     RepeatMode, Screen, ShuffleMode, Track,
 };
-use reborn_library::history::{Clock, Outside};
+use reborn_library::history::{share::Shared, Clock, Outside};
 use reborn_observability::Level;
-use reborn_platform::scrobble as disk;
+use reborn_platform::{client, scrobble as disk};
 use serde_json::json;
 use std::{
     path::{Component, Path, PathBuf},
@@ -31,6 +31,10 @@ const CAUSE_FOR: Duration = Duration::from_secs(20);
 const LEAST_HEARD_MS: u64 = 1_000;
 /// Begun further in than this, a song goes on where it was left.
 const RESUMED_AT_MS: u64 = 5_000;
+/// How long the end of Reborn waits for the history to be on disk, and for an app's copy of it:
+/// the platform gives 5 s for everything when an app opens.
+const SETTLED_WITHIN: Duration = Duration::from_millis(1500);
+const SHARED_WITHIN: Duration = Duration::from_millis(3000);
 /// Keep Playing and mixes look at this many songs before.
 const SEEDS: usize = 5;
 /// Songs marked at once at most: a whole album added to a playlist, not a library.
@@ -89,6 +93,14 @@ struct Current {
     origin_name: String,
     flags: u16,
 }
+impl Current {
+    /// A song that goes on after a start is only a file until the library is read.
+    fn learn(&mut self, entry: u64, track: &Track) {
+        if self.song.is_none() && self.entry == entry && learns_from(track) {
+            self.song = Some(Song::of(track));
+        }
+    }
+}
 
 pub(crate) struct Listener {
     worker: Option<Handle>,
@@ -102,11 +114,15 @@ pub(crate) struct Listener {
     online: bool,
     /// The play (`Tracker::play_number`) Keep Playing already asked songs for.
     kept_after: Option<u64>,
+    /// The app that opens may see what was played.
+    pub shares: bool,
 }
 impl Listener {
     pub fn new(root: &Path, headless: bool) -> Self {
         Self {
-            worker: (!headless).then(|| Handle::spawn(root.into())).flatten(),
+            worker: (!headless)
+                .then(|| Handle::spawn(root.into(), client::LISTENING.into()))
+                .flatten(),
             cause: None,
             current: None,
             pressed: Instant::now(),
@@ -114,6 +130,7 @@ impl Listener {
             showing: false,
             online: false,
             kept_after: None,
+            shares: false,
         }
     }
     fn send(&self, job: Job) {
@@ -217,6 +234,12 @@ impl Runtime {
         if begun {
             self.play_began(&span, cause);
             self.listener.cause = None;
+        } else if let (Some(current), Some(entry), Some(track)) = (
+            self.listener.current.as_mut(),
+            self.model.current_entry_id(),
+            self.model.current(),
+        ) {
+            current.learn(entry.0, track);
         }
     }
 
@@ -318,17 +341,27 @@ impl Runtime {
         });
     }
 
-    /// The player goes off: the song playing is written down as far as it was heard.
+    /// Reborn ends: the song playing is written down as far as it was heard, and an app that may
+    /// see the history gets its copy, this song included.
     pub(crate) fn listening_stop(&mut self) {
+        let clock = Clock {
+            unix: self.trusted_unix(),
+            mono_ms: disk::boottime_ms(),
+        };
         if let Some(span) = self.scrobbles.span() {
-            let clock = Clock {
-                unix: self.trusted_unix(),
-                mono_ms: disk::boottime_ms(),
-            };
             self.play_ended(&span, None, clock);
         }
+        let mut within = SETTLED_WITHIN;
+        if self.listener.shares {
+            let now = clock.unix.unwrap_or_else(unix_now);
+            self.listener.send(Job::Share(Shared {
+                zone: i32::from(self.zone_min(now)) * 60,
+                recording: self.model.settings.learn,
+            }));
+            within = SHARED_WITHIN;
+        }
         if let Some(worker) = &self.listener.worker {
-            worker.settle(Duration::from_millis(1500));
+            worker.settle(within);
         }
     }
 

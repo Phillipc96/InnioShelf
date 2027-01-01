@@ -40,7 +40,7 @@
   <ul class="ticks">
     <li>Make it work for every owner. Server addresses, accounts and keys are entered on the player, never written in the code.</li>
     <li>Add a feature Reborn doesn’t already offer. The store doesn’t accept music players.</li>
-    <li>Set <code>role</code> to <code>app</code> in <code>manifest.json</code>. Use <code>"api": 2</code> for compatibility with older players. Apps requesting <code>music</code> require <code>"api": 3</code> and Beta 10.1 or later. Write a one-sentence <code>description</code>.</li>
+    <li>Set <code>role</code> to <code>app</code> in <code>manifest.json</code>. Use <code>"api": 2</code> for compatibility with older players. Apps requesting <code>music</code> require <code>"api": 3</code> and Beta 10.1 or later. Apps requesting <code>listening</code> require <code>"api": 5</code> and can’t request <code>network</code>. Write a one-sentence <code>description</code>.</li>
     <li>For a custom icon, include a square <code>icon.png</code> between 80 and 512 pixels wide, up to 256 KB. We recommend 160×160.</li>
     <li>Add at least one <code>shot</code> to <code>screenshots.txt</code>. The simulator follows these <a href="https://github.com/SchulzCode/Y2Linux/blob/main/docs/developer/APP-GUIDE.md#9-pictures-without-a-window">instructions</a> to capture store screenshots.</li>
     <li>Include dependencies as source code. The store builds with <code>y2app build</code>, ignores Makefiles and rejects prebuilt programs. Avoid loading system libraries such as FFmpeg, which can change between releases.</li>

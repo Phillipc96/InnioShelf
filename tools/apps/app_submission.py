@@ -201,6 +201,8 @@ def request_text(about: dict, wish: dict, report: dict, login: str, number: int,
             "- [ ] Each permission is needed; with `network`: where it connects to, and what it sends there\n"
             + ("- [ ] It syncs with anybody's server or account, asks where to save, and asks before it deletes "
                "(Y2Linux `docs/developer/SYNC-APPS.md`)\n" if "music" in wanted else "") +
+            ("- [ ] It had `listening` before and asks for `network` now: nothing of what was played is kept or sent\n"
+             if "network" in new and "listening" in old else "") +
             "- [ ] No code that is hard to read on purpose, and no copied logos, pictures or music\n\n"
             "Merging accepts the app. `tools/apps/apps.py publish` builds it from this source, signs it and puts it into the "
             f"store. Something has to change first? Write it in #{number}: the maker reads it there.\n\nCloses #{number}\n")

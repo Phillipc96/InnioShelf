@@ -1,6 +1,6 @@
 //! Apps: the platform installs, opens and removes them; each request runs on its own thread.
 use crate::*;
-use reborn_core::apps::{AppRequest, Apps};
+use reborn_core::apps::{AppRequest, Apps, Permission};
 use std::sync::mpsc::{sync_channel, Receiver};
 
 /// The last frame of an app's opening page reaches the panel within this.
@@ -42,6 +42,7 @@ impl Runtime {
             return Err("Try again in a moment.".into());
         }
         let opens = matches!(request, AppRequest::Open(_));
+        self.listener.shares = self.sees_history(&request);
         if let AppRequest::Open(id) = &request {
             self.ui.start_launch(&self.model, id);
             self.dirty.mark_render();
@@ -63,6 +64,16 @@ impl Runtime {
         self.apps_reply = Some(rx);
         self.model.platform.apps_busy = true;
         Ok(())
+    }
+
+    /// Whether `request` opens an app that may see what was played.
+    fn sees_history(&self, request: &AppRequest) -> bool {
+        let AppRequest::Open(id) = request else {
+            return false;
+        };
+        let apps = self.model.platform.snapshot.apps.as_ref();
+        apps.and_then(|apps| apps.installed(id))
+            .is_some_and(|app| app.permissions.contains(&Permission::Listening))
     }
 
     /// The owner left an app with Back held: its tile among the others, without a frame of Home.
@@ -123,6 +134,7 @@ impl Runtime {
                 | AppRequest::Cancel => {}
             },
             Err(why) => {
+                self.listener.shares = false;
                 self.ui.end_launch(true);
                 self.ui.flash(why)
             }
