@@ -1,6 +1,6 @@
 # Current Reborn state
 
-**1.0 Beta 10.4.5**, 31 December 2026 (`baseline-372`, Y2Reborn `52df1b66`). Reborn ships with Y2Linux under one version
+**1.0 Beta 10.4.6**, 1 January 2027 (`baseline-375`, Y2Reborn `57fa5c53`). Reborn ships with Y2Linux under one version
 number. This page is rewritten at every release. Older versions: [changelog](https://github.com/SchulzCode/Y2Linux/blob/main/docs/CHANGELOG.md). The system underneath:
 [current platform state](https://github.com/SchulzCode/Y2Linux/blob/main/docs/CURRENT_PLATFORM_STATE.md).
 
@@ -9,6 +9,7 @@ number. This page is rewritten at every release. Older versions: [changelog](htt
 | Area | State |
 | --- | --- |
 | Library | Music from Internal Storage and the SD card, quick scan at every start, up to 120,000 songs. Artists, albums, songs, genres, folders, search, playlists, Favorites, Recently Added, Recently Played, Most Played |
+| Covers | One rule for music, audiobooks, podcasts and videos in every place: the folder's picture, one named like the file, the one inside, the folder above a part, another song of the album |
 | Playback | FLAC, ALAC, MP3, AAC, Opus, Vorbis, WAV, AIFF, APE, WavPack through FFmpeg 9.0.3. Gapless, crossfade, Up Next, sleep timer. Lyrics from files, tags and, when turned on, LRCLIB; play from a line ([how](lyrics.md)) |
 | Sound | Equalizer and headphone profile for each output, ReplayGain, balance, three headphone levels, safe-volume warning. Output is 16-bit at 44.1 kHz |
 | Shelves | Videos, audiobooks and podcasts from storage, each with a start page, folders and places ([how](ui/REBORN-UNIFIED-BROWSING-PLAN.md)) |
