@@ -93,6 +93,14 @@ struct Current {
     origin_name: String,
     flags: u16,
 }
+impl Current {
+    /// A song that goes on after a start is only a file until the library is read.
+    fn learn(&mut self, entry: u64, track: &Track) {
+        if self.song.is_none() && self.entry == entry && learns_from(track) {
+            self.song = Some(Song::of(track));
+        }
+    }
+}
 
 pub(crate) struct Listener {
     worker: Option<Handle>,
@@ -226,6 +234,12 @@ impl Runtime {
         if begun {
             self.play_began(&span, cause);
             self.listener.cause = None;
+        } else if let (Some(current), Some(entry), Some(track)) = (
+            self.listener.current.as_mut(),
+            self.model.current_entry_id(),
+            self.model.current(),
+        ) {
+            current.learn(entry.0, track);
         }
     }
 

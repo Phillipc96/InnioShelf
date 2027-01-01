@@ -58,3 +58,30 @@ fn a_playlists_entry_is_found_as_a_file() {
     assert_eq!(file("./c.mp3"), Path::new("/data/music/Playlists/c.mp3"));
     assert_eq!(file("/sd/x.flac"), Path::new("/sd/x.flac"));
 }
+
+#[test]
+fn a_song_that_goes_on_after_a_start_is_learned_once_the_library_is_read() {
+    let mut current = Current {
+        number: 1,
+        entry: 7,
+        song: None,
+        began: Began::Resumed,
+        origin: Origin::Unknown,
+        origin_name: String::new(),
+        flags: 0,
+    };
+    let file = Track {
+        online: true,
+        ..Track::default()
+    };
+    let read = Track {
+        title: "Song".into(),
+        duration_ms: 200_000,
+        ..file.clone()
+    };
+    current.learn(7, &file);
+    current.learn(8, &read);
+    assert!(current.song.is_none());
+    current.learn(7, &read);
+    assert_eq!(current.song.unwrap().title, "Song");
+}

@@ -133,6 +133,14 @@ struct Current {
     start_ms: u64,
 }
 impl Current {
+    /// After a start the queue knows only its files: the song's tags and length come with the library.
+    fn learn(&mut self, track: &Track) {
+        if self.duration_ms == 0 && track.duration_ms > 0 {
+            self.play = play_of(track);
+            self.counts = crate::play_stats::counts(track);
+            self.duration_ms = track.duration_ms;
+        }
+    }
     fn span(&self, number: u64) -> Span {
         Span {
             number,
@@ -209,6 +217,7 @@ impl Tracker {
             return None;
         }
         let c = self.current.as_mut()?;
+        c.learn(track);
         let elapsed = now_mono_ms.saturating_sub(c.last_mono_ms);
         if playing && position_ms > c.last_position_ms {
             let step = position_ms - c.last_position_ms;
@@ -493,6 +502,26 @@ mod tests {
         assert!(log_header("Y2Reborn 1.0").starts_with("#AUDIOSCROBBLER/1.1\n#TZ/UTC\n"));
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(serde_json::from_str::<Scrobble>(&json).unwrap(), s);
+    }
+
+    #[test]
+    fn a_song_resumed_before_the_library_is_read_still_counts() {
+        let mut known = track(200_000);
+        known.online = true;
+        let unread = Track {
+            id: known.id,
+            online: true,
+            ..Default::default()
+        };
+        let mut tr = Tracker::default();
+        let mut clock = 10_000;
+        assert!(run(&mut tr, 1, &unread, &mut clock, 40_000, 40_000).is_empty());
+        let got = run(&mut tr, 1, &known, &mut clock, 41_000, 150_000);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].play.as_ref().unwrap().title, "Song");
+        let span = tr.span().unwrap();
+        assert_eq!((span.number, span.duration_ms), (1, 200_000));
+        assert!(span.heard_ms >= 100_000);
     }
 
     #[test]
