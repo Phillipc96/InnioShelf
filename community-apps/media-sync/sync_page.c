@@ -19,8 +19,8 @@
 typedef struct {
     const server *s;
     bool good, stopped;              /* stopped: the owner did it */
-    int new, failed;
-    char text[300];                  /* "12 new", or what went wrong */
+    came new;
+    char text[300];                  /* "12 songs", or what went wrong */
 } outcome;
 typedef struct {
     app *a;
@@ -40,7 +40,7 @@ static bool goes_on(progress *at) {
     return !at->stopped;
 }
 
-/* ---- While the songs come ---- */
+/* ---- While it loads ---- */
 
 /* `part` of 1000 is done. Nothing until it can be told. */
 static void time_left(const progress *at, int part, char *text, size_t size) {
@@ -59,7 +59,7 @@ static void turn_line(y2_program *p, int y, const server *s, int part, const cha
     y2_bar(p, 216, y + 10, 130, 6, part);
     y2_write(p, 356, y + 4, 92, said, Y2_R13, Y2_MUTED, Y2_RIGHT);
 }
-static bool show(void *with, const wanted *w, int done, int missing, int part) {
+static bool show(void *with, const wanted *w, int done, int missing, int all) {
     progress *at = with;
     y2_program *p = at->a->p;
     const server *s = *at->turn;
@@ -67,12 +67,11 @@ static bool show(void *with, const wanted *w, int done, int missing, int part) {
     if (!goes_on(at)) return false;
     if (!y2_lit(p) || (y2_ms() - at->drawn < 500 && !cover_came())) return true;
     at->drawn = y2_ms();
-    /* The bar is the whole sync: a song that the server converts has no known size. */
-    int all = missing ? (int)(((int64_t)done * 100 + (part > 0 ? part : 0)) * 10 / missing) : 0, y = at->left > 1 ? 54 : 82;
+    int y = at->left > 1 ? 54 : 82;
     snprintf(count, sizeof(count), "%d of %d", done < missing ? done + 1 : missing, missing);
     time_left(at, all, left, sizeof(left));
     y2_page(p, "Syncing", false);
-    draw_cover(p, cover_get(p, s->kind, &s->at, w->cover ? w->cover : "", COVER), 24, y, COVER, 12, Y2_ICON_SONG);
+    draw_cover(p, cover_get(p, s->kind, &s->at, w->cover ? w->cover : "", COVER, COVER), 24, y, COVER, COVER, 12, w->video ? Y2_ICON_VIDEO : Y2_ICON_SONG);
     y2_write(p, 180, y + 6, 276, s->name, Y2_R13, Y2_MUTED, Y2_LEFT);
     y2_write(p, 180, y + 26, 276, w->title, Y2_S20, Y2_TEXT, Y2_LEFT);
     y2_write(p, 180, y + 56, 276, w->artist ? w->artist : "", Y2_R13, Y2_MUTED, Y2_LEFT);
@@ -101,12 +100,14 @@ static const char *gather(progress *at, sync_job *job) {
     entry one;
     char text[160], playlist[320];
     for (int i = 0; i < GROUPS; i++) all += chosen_count(s, (group)i);
-    for (const char *line = s->chosen; next_chosen(&line, &g, &one); done++) {
+    /* Music first, whatever was chosen first: it is there sooner. */
+    for (int turn = PLAYLISTS; turn < GROUPS; turn++) for (const char *line = s->chosen; next_chosen(&line, &g, &one);) {
+        if (g != (group)turn) continue;
         snprintf(text, sizeof(text), "%s: Reading %d of %d", s->name, done + 1, all);
-        y2_working(at->a->p, text, done * 100 / all);
+        y2_working(at->a->p, text, done++ * 100 / all);
         bool favorites = !strcmp(one.id, FAVORITES);
         snprintf(playlist, sizeof(playlist), "%s%s", favorites ? s->name : one.name, favorites ? " Favorites" : "");
-        const char *problem = sync_want(job, g, one.id, g == PLAYLISTS ? playlist : NULL);
+        const char *problem = sync_want(job, g, &one, g == PLAYLISTS ? playlist : NULL);
         if (problem) return problem;
         if (!goes_on(at)) return "";
     }
@@ -115,10 +116,13 @@ static const char *gather(progress *at, sync_job *job) {
 /* What is there and nobody wants: ask, then remove. False to stop here. */
 static bool clear_old(app *a, const server *s, sync_job *job) {
     char title[60], text[300], size[24];
+    int songs = job->old_songs, videos = job->old_videos, count = songs || videos ? songs + videos : job->old_count;
+    const char *what = songs && videos ? "File" : songs ? "Song" : videos ? "Video" : "File";
     if (!job->old_count) return true;
     y2_size_text(job->old_size, size, sizeof(size));
-    snprintf(title, sizeof(title), "Remove %d File%s?", job->old_count, plural(job->old_count));
-    snprintf(text, sizeof(text), "%s from %s %s on the player, but not chosen any more.", size, s->name, job->old_count == 1 ? "is" : "are");
+    snprintf(title, sizeof(title), "Remove %d %s%s?", count, what, plural(count));
+    snprintf(text, sizeof(text), "%s from %s %s on the player, but %snot chosen any more.", size, s->name, count == 1 ? "is" : "are",
+             videos && job->watched ? "watched, or " : "");
     int answer = y2_question(a->p, title, text, "Keep", "Remove");
     if (!answered(a, answer)) return false;
     if (!answer) return true;
@@ -129,13 +133,13 @@ static bool room_for_all(app *a, const sync_job *job) {
     y2_storage there;
     char text[200], need[24], free[24];
     if (job->files > FILES_MAX) {
-        say(a, "Too Many Songs", "The player can keep about 15,000 synced songs on each storage. Choose fewer.");
+        say(a, "Too Many Files", "The player can keep about 15,000 synced songs on each storage. Choose less.");
         return false;
     }
     if (!storage_of(a, &there) || there.free >= job->missing_size) return true;
     y2_size_text(job->missing_size, need, sizeof(need)); y2_size_text(there.free, free, sizeof(free));
-    snprintf(text, sizeof(text), "These songs need %s. %s has %s free.", need, there.name, free);
-    return answered(a, y2_question(a->p, "Not Enough Space", text, "Cancel", "Sync What Fits")) && !a->end;
+    snprintf(text, sizeof(text), "This needs about %s. %s has %s free.", need, there.name, free);
+    return says_yes(a, "Not Enough Space", text, "Cancel", "Sync What Fits");
 }
 
 /* ---- One server ---- */
@@ -144,22 +148,23 @@ static bool same_folder(const wanted *a, const wanted *b) {
     size_t length = (size_t)(strrchr(a->path, '/') - a->path);
     return !strncmp(a->path, b->path, length + 1) && !strchr(b->path + length + 1, '/');
 }
-/* Covers of its first albums for the start page. By folder: some servers have a cover of its own for every song. */
+/* Covers of its first albums, shows and movies for the start page. By folder: some servers have a cover of its own for every song. */
 static void keep_art(progress *at, server *s, const sync_job *job) {
     const char *ids[ART];
     const wanted *from[ART];
     int count = 0;
     for (int i = 0; i < job->count && count < ART; i++) {
         const wanted *w = job->all[i];
-        bool new = w->song && w->there && w->cover && *w->cover;
-        for (int k = 0; k < count; k++) new = new && !same_folder(from[k], w);
+        bool new = (w->is == A_SONG || w->is == A_VIDEO) && w->there && *w->cover;
+        /* All movies are in one folder. */
+        for (int k = 0; k < count; k++) new = new && ((w->is == A_VIDEO && !*w->artist) || !same_folder(from[k], w));
         if (new) { from[count] = w; ids[count++] = w->cover; }
     }
     for (int64_t until = y2_ms() + 4000; count && goes_on(at);) {
         bool waits = false;
         for (int i = 0; i < count; i++) {
-            cover_get(at->a->p, s->kind, &s->at, ids[i], ART_SIDE);
-            waits = waits || cover_waits(&s->at, ids[i], ART_SIDE);
+            cover_get(at->a->p, s->kind, &s->at, ids[i], ART_SIDE, ART_SIDE);
+            waits = waits || cover_waits(&s->at, ids[i], ART_SIDE, ART_SIDE);
         }
         if (!waits || y2_ms() > until) break;
         y2_event e = y2_wait(at->a->p, 50);
@@ -168,14 +173,13 @@ static void keep_art(progress *at, server *s, const sync_job *job) {
     for (int i = 0; i < ART; i++) { free(s->art[i]); s->art[i] = NULL; }
     for (int i = 0; i < count; i++) {
         size_t size = ART_SIDE * ART_SIDE * sizeof(uint32_t);
-        const uint32_t *pixels = cover_get(at->a->p, s->kind, &s->at, ids[i], ART_SIDE);
+        const uint32_t *pixels = cover_get(at->a->p, s->kind, &s->at, ids[i], ART_SIDE, ART_SIDE);
         if (pixels && (s->art[i] = malloc(size))) memcpy(s->art[i], pixels, size);
     }
 }
-static void note_sync(progress *at, server *s, sync_job *job, int loaded) {
-    int there = 0;
-    for (int i = 0; i < job->count; i++) there += job->all[i]->song && job->all[i]->there;
-    s->songs = there;
+static void note_sync(progress *at, server *s, sync_job *job, bool loaded) {
+    s->songs = sync_there(job, A_SONG);
+    s->videos = sync_there(job, A_VIDEO);
     s->synced = time(NULL);
     int64_t size = sync_size(job);
     if (size >= 0) s->bytes = size;
@@ -185,10 +189,11 @@ static void note_sync(progress *at, server *s, sync_job *job, int loaded) {
 }
 static void sync_server(progress *at, server *s, outcome *o) {
     static const int kbits[] = QUALITY_KBITS;
-    char index[40];
+    static const video_quality videos[] = VIDEO_KBITS;
+    char index[40], new[60];
     app *a = at->a;
     sync_job job = {.p = a->p, .kind = s->kind, .from = &s->at, .storage = a->storage, .folder = s->folder, .index = file_of(s, "index", index),
-                    .quality = kbits[a->quality], .show = show, .with = at};
+                    .quality = kbits[a->quality], .videos = videos[a->video_quality], .show = show, .with = at};
     y2_working(a->p, "Connecting…", -1);
     const char *problem = s->kind->answers(a->p, &s->at) ? gather(at, &job) : NO_ANSWER;
     if (!problem) problem = sync_compare(&job);
@@ -196,16 +201,18 @@ static void sync_server(progress *at, server *s, outcome *o) {
     *o = (outcome){.s = s};
     if (!problem) {
         at->began = y2_ms();
-        problem = sync_load(&job, &o->new, &o->failed);
-        note_sync(at, s, &job, o->new);
+        problem = sync_load(&job, &o->new);
+        note_sync(at, s, &job, o->new.songs || o->new.videos);
     }
-    o->good = !problem && !o->failed;
+    o->good = !problem && !o->new.failed;
+    things(new, sizeof(new), o->new.songs, o->new.videos);
     o->stopped = problem && !*problem;
     if (problem && *problem) snprintf(o->text, sizeof(o->text), "%s", problem);
-    else if (problem) snprintf(o->text, sizeof(o->text), "Stopped. %d new song%s came.", o->new, plural(o->new));
-    else if (o->failed > 1) snprintf(o->text, sizeof(o->text), "%d songs didn't come, such as %s.", o->failed, job.failed);
-    else if (o->failed) snprintf(o->text, sizeof(o->text), "%s: %s", job.failed, job.why_failed);
-    else snprintf(o->text, sizeof(o->text), "%d new, %d in total", o->new, s->songs);
+    else if (problem) snprintf(o->text, sizeof(o->text), "Stopped. New: %s", new);
+    else if (o->new.failed > 1) snprintf(o->text, sizeof(o->text), "%d didn't come, such as %s.", o->new.failed, job.failed);
+    else if (o->new.failed) snprintf(o->text, sizeof(o->text), "%s: %s", job.failed, job.why_failed);
+    else if (o->new.songs || o->new.videos) snprintf(o->text, sizeof(o->text), "New: %s", new);
+    else snprintf(o->text, sizeof(o->text), "Nothing new");
     sync_free(&job);
 }
 
@@ -213,19 +220,24 @@ static void sync_server(progress *at, server *s, outcome *o) {
 
 enum { CARDS = 2 };
 static void draw_result(y2_program *p, const outcome *all, int count, int at, const char *again) {
-    char title[80], text[80];
-    int new = 0, total = 0, failed = 0, bad = 0;
+    char title[80], text[120], on[60];
+    came c = {0};
+    int songs = 0, videos = 0, bad = 0;
     bool stopped = all[count - 1].stopped;
     for (int i = 0; i < count; i++) {
-        new += all[i].new; failed += all[i].failed; bad += !all[i].good;
-        total += all[i].s->songs > 0 ? all[i].s->songs : 0;
+        c.songs += all[i].new.songs; c.videos += all[i].new.videos; c.failed += all[i].new.failed; bad += !all[i].good;
+        songs += all[i].s->songs > 0 ? all[i].s->songs : 0;
+        videos += all[i].s->videos;
     }
+    int new = c.songs + c.videos;
     if (stopped) snprintf(title, sizeof(title), "Sync Stopped");
-    else if (failed && new) snprintf(title, sizeof(title), "%d of %d Songs Came", new, new + failed);
+    else if (c.failed && new) snprintf(title, sizeof(title), "%d of %d Came", new, new + c.failed);
     else if (bad) snprintf(title, sizeof(title), "Sync Not Complete");
-    else if (new) snprintf(title, sizeof(title), "%d New Song%s", new, plural(new));
+    else if (c.songs && c.videos) snprintf(title, sizeof(title), "%d New Song%s, %d Video%s", c.songs, plural(c.songs), c.videos, plural(c.videos));
+    else if (new) snprintf(title, sizeof(title), "%d New %s%s", new, c.songs ? "Song" : "Video", plural(new));
     else snprintf(title, sizeof(title), "Everything Is Up to Date");
-    snprintf(text, sizeof(text), "%d song%s on the player", total, plural(total));
+    things(on, sizeof(on), songs, videos);
+    snprintf(text, sizeof(text), "%s on the player", on);
     y2_page(p, "", false);
     int shown = count < CARDS ? count : CARDS, cards = bad || count > 1 ? shown : 0, y = cards ? 28 + (CARDS - cards) * 24 : 72;
     y2_disc(p, 240, (float)y + 30, 30, bad ? Y2_TILE_GREY : Y2_BLUE);
@@ -262,19 +274,30 @@ static bool result_page(app *a, const outcome *all, int count) {
     }
 }
 
+#define LOW 20                       /* percent */
+/* A long sync on a battery that is almost empty ends in the middle. */
+static bool battery_lasts(app *a) {
+    bool charging;
+    char text[100];
+    int full = y2_battery(a->p, &charging);
+    if (full < 0 || full >= LOW || charging) return true;
+    snprintf(text, sizeof(text), "%d%% left. Connect the charger for a long sync.", full);
+    return says_yes(a, "Low Battery", text, "Cancel", "Sync Anyway");
+}
 void sync_page(app *a, server *only) {
     server *turn[SERVERS];
     outcome all[SERVERS];
     int count = 0;
     for (int i = 0; i < a->count; i++) {
         server *s = a->all[i];
-        if ((!only || s == only) && s->kind && (*s->chosen || s->songs > 0)) turn[count++] = s;
+        if ((!only || s == only) && s->kind && (*s->chosen || s->songs > 0 || s->videos)) turn[count++] = s;
     }
-    if (!count) { say(a, "Nothing Chosen Yet", "Open a server and choose playlists, artists or albums."); return; }
+    if (!count) { say(a, "Nothing Chosen Yet", "Open a server and choose what to bring to the player."); return; }
     if (!*a->storage) {
-        if (!answered(a, y2_choose_storage(a->p, "Save Music To", a->storage))) return;
+        if (!answered(a, y2_choose_storage(a->p, "Save To", a->storage))) return;
         save_settings(a);
     }
+    if (!battery_lasts(a)) return;
     do {
         int done = 0;
         y2_keep_awake(a->p, true);       /* the screen may go dark meanwhile */

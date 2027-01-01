@@ -16,13 +16,16 @@ typedef struct {
 
 typedef struct { char name[100], url[300], other_url[300]; } nearby;    /* `other_url`: to try when `url` doesn't answer */
 
-typedef enum { PLAYLISTS, ARTISTS, ALBUMS } group;
-#define GROUPS 3
+typedef enum { PLAYLISTS, ARTISTS, ALBUMS, MOVIES, SHOWS } group;
+#define GROUPS 5
 #define FAVORITES "*favorites*"      /* among the playlists of every service: all the user has marked */
 typedef struct {
     char id[128], name[200];
-    char about[120];                 /* "12 songs", an album's artist, or "" */
+    char about[120];                 /* "12 songs", an album's artist, "2019 · 1 h 42 min", or "" */
+    char more[60];                   /* of a show: "18 episodes, 13 unwatched", or "" */
     char cover[128];                 /* what `cover` takes, or "" */
+    int64_t ms;                      /* of a movie: how long it plays; 0: not known */
+    int next;                        /* of a chosen show: only so many unwatched episodes; 0: all */
 } entry;
 
 /* A song as the server tells of it. The texts are good until `take` returns. Unknown: "" or 0. */
@@ -36,6 +39,24 @@ typedef struct {
     bool in_playlist;                /* false: it only comes along, such as the songs of a favorite album */
 } song;
 typedef void (*take_song)(void *with, const song *);
+
+/* A movie or an episode as the server tells of it; the same rules. What the player can show is decided in sync.c, not here. */
+typedef struct {
+    const char *id, *title;
+    const char *show;                /* "" for a movie */
+    int year, season, episode;
+    const char *kind;                /* of the file: "mp4", "mkv", ... */
+    const char *picture, *sound;     /* how they are coded: "h264", "aac", ... */
+    bool simple;                     /* the picture has 8 bits and is not interlaced */
+    int width, height, kbits;        /* all of the file, a second */
+    int64_t size, ms;
+    int sound_track;                 /* the one this user hears; -1: not known */
+    bool other_sound;                /* it isn't the one the file begins with */
+    int subtitles;                   /* those this user sees, when they are text; -1: none */
+    const char *cover;
+    bool seen;                       /* this user watched it */
+} video;
+typedef void (*take_video)(void *with, const video *);
 
 typedef enum { WAITING, APPROVED, REFUSED } approval;
 
@@ -73,18 +94,27 @@ typedef struct {
      * address was refused; NULL when there is no other. */
     char *(*song)(const account *, const char *id, int mp3, bool other_way);
     char *(*cover)(const account *, const char *id, int side);          /* about `side` pixels wide */
+
+    /* For a service with movies and shows; else all three are NULL. `videos` hands over one movie, or every episode of a show
+     * in their order. */
+    const char *(*videos)(y2_program *, const account *, group, const char *id, take_video, void *with);
+    /* `kbits` is 0 for the original, or what picture and sound together may take a second: an MP4 with H.264 and AAC, not
+     * larger than the screen. */
+    char *(*video)(const account *, const char *id, int sound_track, int kbits, bool other_way);
+    char *(*subtitles)(const account *, const char *id, int which);     /* as an .srt */
 } service;
 
 extern const char GONE[], NO_ANSWER[], NO_MEMORY[], SIGN_IN_AGAIN[];
 extern const service *const services[];                 /* the last one is NULL */
 const service *service_named(const char *id);
+bool has_group(const service *, group);
 
 /* For the services' files. */
 typedef struct { entry *all; int count, room; } entries;
 bool entries_add(entries *, const entry *);           /* false: no memory */
 /* `text` holds `part`, whatever its capital letters. */
 bool has_text(const char *text, const char *part);
-/* An `entry` of what the server says; it may leave out the last two. */
+/* An `entry` of what the server says; `about` and `cover` may be "". */
 entry an_entry(const char *id, const char *name, const char *about, const char *cover);
 /* "12 songs", or "" when the server doesn't say. */
 void count_text(char *text, size_t size, int64_t count, const char *what);

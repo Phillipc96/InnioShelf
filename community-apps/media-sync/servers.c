@@ -19,8 +19,8 @@ char *file_of(const server *s, const char *what, char name[40]) {
 }
 
 void save_settings(const app *a) {
-    char text[40];
-    y2_save(a->p, "settings", text, (size_t)snprintf(text, sizeof(text), "%s %d", *a->storage ? a->storage : "-", a->quality));
+    char text[60];
+    y2_save(a->p, "settings", text, (size_t)snprintf(text, sizeof(text), "%s %d %d", *a->storage ? a->storage : "-", a->quality, a->video_quality));
 }
 void save_servers(const app *a) {
     char *text = NULL;
@@ -44,7 +44,7 @@ void save_sync(const app *a, const server *s) {
     static uint32_t pixels[ART][ART_SIDE * ART_SIDE];        /* one of zeros is none */
     memset(pixels, 0, sizeof(pixels));
     for (int i = 0; i < ART; i++) if (s->art[i]) memcpy(pixels[i], s->art[i], sizeof(pixels[i]));
-    y2_save(a->p, file_of(s, "last", name), text, (size_t)snprintf(text, sizeof(text), "%lld %lld", (long long)s->synced, (long long)s->bytes));
+    y2_save(a->p, file_of(s, "last", name), text, (size_t)snprintf(text, sizeof(text), "%lld %lld %d", (long long)s->synced, (long long)s->bytes, s->videos));
     y2_save(a->p, file_of(s, "art", name), pixels, sizeof(pixels));
 }
 static bool empty(const char *data, size_t size) {
@@ -54,7 +54,7 @@ static bool empty(const char *data, size_t size) {
 static void load_sync(const app *a, server *s) {
     char name[40], *text = y2_load(a->p, file_of(s, "last", name), NULL);
     long long when = 0, bytes = 0;
-    if (text && sscanf(text, "%lld %lld", &when, &bytes) == 2) { s->synced = when; s->bytes = bytes; }
+    if (text && sscanf(text, "%lld %lld %d", &when, &bytes, &s->videos) >= 2) { s->synced = when; s->bytes = bytes; }
     free(text);
     size_t size = 0, one = ART_SIDE * ART_SIDE * sizeof(uint32_t);
     text = y2_load(a->p, file_of(s, "art", name), &size);
@@ -90,7 +90,7 @@ static bool take_line(app *a, char *line) {
 }
 bool load_all(app *a) {
     char *text = y2_load(a->p, "settings", NULL);
-    if (text) sscanf(text, "%11s %d", a->storage, &a->quality);
+    if (text) sscanf(text, "%11s %d %d", a->storage, &a->quality, &a->video_quality);
     free(text);
     if (strcmp(a->storage, "sd") && strcmp(a->storage, "internal")) *a->storage = 0;
     text = y2_load(a->p, "servers", NULL);

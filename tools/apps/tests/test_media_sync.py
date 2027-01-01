@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -24,6 +25,19 @@ ROOT = Path(__file__).resolve().parents[3]
 SDK = ROOT.parent / 'Y2Linux/sdk'
 APP = ROOT / 'community-apps/media-sync'
 FRAME = b'\xff\xfb\x90\x00' + bytes(413)        # an MP3 frame: 128 kbit/s, 26 ms
+
+
+def box(name, *parts):
+    data = b''.join(parts)
+    return struct.pack('>I4s', 8 + len(data), name.encode()) + data
+
+
+def converted_video(seconds):
+    """An MP4 in pieces of 5 seconds, as FFmpeg writes one while it converts."""
+    track = box('trak', box('tkhd', bytes(12), struct.pack('>I', 1)), box('mdia', box('mdhd', bytes(12), struct.pack('>II', 1000, 0))))
+    pieces = [box('moof', box('traf', box('tfhd', bytes(4), struct.pack('>I', 1)), box('tfdt', b'\1\0\0\0', struct.pack('>Q', at * 1000))))
+              + box('mdat', bytes(9000)) for at in range(0, seconds, 5)]
+    return box('ftyp', b'isom') + box('moov', track) + b''.join(pieces) + box('mfra', bytes(8))
 
 
 def module(name, path):
@@ -146,6 +160,49 @@ class Subsonic(Server):
 class Jellyfin(Server):
     type, approved, codes = 'jellyfin', False, True
 
+    def __init__(self, folder):
+        super().__init__(folder)
+        # A small movie; a large one with a sound the player doesn't know; a special and five episodes.
+        self.films = [self.film('small', 'Small: One', subtitles=True), self.film('large', 'Large', picture='hevc', sound='dts', kbits=9000)]
+        self.episodes = [self.film(f'e{n}', f'Part {n}', Type='Episode', SeriesName='Line', ParentIndexNumber=int(n > 0), IndexNumber=n or 1)
+                         for n in range(6)]
+
+    def film(self, key, name, picture='h264', sound='aac', kbits=1200, subtitles=False, **more):
+        streams = [{'Type': 'Video', 'Index': 0, 'Codec': picture, 'BitDepth': 8, 'IsInterlaced': False, 'Width': 640, 'Height': 360},
+                   {'Type': 'Audio', 'Index': 1, 'Codec': sound}] + [{'Type': 'Subtitle', 'Index': 2, 'IsTextSubtitleStream': True}] * subtitles
+        source = {'Id': key, 'Container': 'mov,mp4', 'Size': 50_000, 'Bitrate': kbits * 1000, 'MediaStreams': streams, 'DefaultAudioStreamIndex': 1,
+                  **({'DefaultSubtitleStreamIndex': 2} if subtitles else {})}
+        return {'Type': 'Movie', 'Id': key, 'Name': name, 'ProductionYear': 2020, 'RunTimeTicks': 60 * 10_000_000, 'ImageTags': {'Primary': 'x'},
+                'UserData': {'Played': False}, 'MediaSources': [source], **more}
+
+    def video(self, request, parts, query):
+        """What belongs to movies and shows; None when it is for music."""
+        say = lambda items: request.give(json.dumps(items).encode())
+        everything = {one['Id']: one for one in self.films + self.episodes}
+        found = {'Movie': self.films, 'Series': [{'Id': 'line', 'Name': 'Line', 'RecursiveItemCount': 6, 'UserData': {'UnplayedItemCount': 5}}]
+                 }.get(query.get('includeItemTypes'))
+        if parts == ['Items', 'line']:
+            return say({}) or True
+        if parts == ['Shows', 'line', 'Episodes']:
+            found = self.episodes
+        elif 'ids' in query:
+            found = [one for one in self.films if one['Id'] == query['ids']]
+        if found is not None:
+            return say({'Items': found, 'TotalRecordCount': len(found)}) or True
+        if len(parts) < 3 or parts[1] not in everything:
+            return None
+        if parts[-1] == 'Stream.srt':
+            request.give(b'1\n00:00:01,000 --> 00:00:02,000\nHello\n', 'application/x-subrip')
+        elif parts[-1] == 'stream.mp4':
+            request.give(converted_video(30 if self.short else 60), 'video/mp4', length=False)
+        elif parts[-1] == 'Primary':
+            request.give(b'\xff\xd8 a picture', 'image/jpeg')
+        elif parts[-1] == 'Download' and self.refuse_download:
+            request.give(b'{}', status=403)
+        else:
+            request.give((parts[1].encode() * 50_000)[:50_000], 'video/mp4')
+        return True
+
     def account(self):
         return ['me', 'token1', 'member1', 'd']
 
@@ -174,8 +231,10 @@ class Jellyfin(Server):
             return self.signed_in(request) if json.loads(body) == {'Secret': 'a+b'} else say({}, 401)
         if 'Token="token1"' not in who or 'Client="Media Sync"' not in who:
             return say({}, 401)
-        library = self.library()
-        songs, parts = [self.song(song) for song in library.songs.values()], path.strip('/').split('/')
+        library, parts = self.library(), path.strip('/').split('/')
+        if self.video(request, parts, query):
+            return None
+        songs = [self.song(song) for song in library.songs.values()]
         albums = [{'Type': 'MusicAlbum', 'Id': key, 'Name': one['name'], 'by': one['song'][0]['artist'],
                    'AlbumArtist': one['song'][0]['artist'], 'ImageTags': {'Primary': 'x'} if 'coverArt' in one['song'][0] else {}} for key, one in library.albums.items()]
         artists = [{'Id': name, 'Name': name} for name in sorted({one['by'] for one in albums})]
@@ -275,8 +334,8 @@ class MediaSyncTest(unittest.TestCase):
         first = self.servers and len(self.servers) == 1 and '\t-1\t' in (self.data / 'servers').read_text()
         self.run_app(('back; wait 150; ' if first else '') + f'select; wait 1500; {more}end', **options)
 
-    def there(self, storage='sd'):
-        own = self.files / storage / 'App Music/media-sync'
+    def there(self, storage='sd', shelf='App Music'):
+        own = self.files / storage / shelf / 'media-sync'
         return {path.relative_to(own).as_posix(): path.read_bytes() for path in own.rglob('*') if path.is_file()}
 
     def each_service(self):
@@ -417,7 +476,8 @@ class MediaSyncTest(unittest.TestCase):
             self.add(type_, 'Home', [(2, example.an_id(music / 'Ann/First'), 'First')])
             shutil.copy(APP / 'icon.png', music / 'Ann/First/cover.jpg')       # a picture that can be read
             self.sync()
-            when, size = map(int, (self.data / 'last-0').read_text().split())
+            when, size, videos = map(int, (self.data / 'last-0').read_text().split())
+            self.assertEqual(videos, 0)
             self.assertLess(abs(time.time() - when), 30)
             self.assertEqual(size, sum(map(len, self.there().values())))
             art = (self.data / 'art-0').read_bytes()
@@ -439,10 +499,103 @@ class MediaSyncTest(unittest.TestCase):
             self.add(type_, 'Home', [self.road()])
             self.add('subsonic', 'Work', [self.road('Work')])
             self.sync()
-            self.run_app('wheel 1; select; wait 200; wheel 5; wait 300; select; wait 200; wheel 2; wait 200; select; wait 900; end')
+            last = 7 if type_ == 'jellyfin' else 5
+            self.run_app(f'wheel 1; select; wait 200; wheel {last}; wait 300; select; wait 200; wheel 2; wait 200; select; wait 900; end')
             self.assertEqual({name.split('/')[0] for name in self.there()}, {'Work'})
             self.assertEqual((self.data / 'servers').read_text().count('\n'), 1)
             self.assertEqual((self.data / 'chosen-0').read_text(), '')
+
+    def videos(self):
+        return self.there(shelf='App Videos')
+
+    MOVIES = {f'Home/Movies/{name}' for name in ('Small- One (2020).mp4', 'Small- One (2020).srt', 'Small- One (2020).jpg', 'Large (2020).mp4', 'Large (2020).jpg')}
+
+    def part(self, *numbers):
+        return {f'Home/Shows/Line/Line S01E{n:02d} Part {n}.{kind}' for n in numbers for kind in ('mp4', 'jpg')}
+
+    def test_movies(self):
+        """One comes as it is with its subtitles, one is made to fit, and nothing comes twice."""
+        self.music('Home')
+        server = self.add('jellyfin', 'Home', [(3, 'small', 'Small: One'), (3, 'large', 'Large'), (3, 'gone', 'Gone')])
+        self.sync()
+        there = self.videos()
+        self.assertEqual(set(there), self.MOVIES)
+        self.assertEqual(there['Home/Movies/Small- One (2020).mp4'], (b'small' * 50_000)[:50_000])
+        self.assertEqual(there['Home/Movies/Large (2020).mp4'], converted_video(60))
+        self.assertEqual((self.data / 'last-0').read_text().split()[1:], [str(sum(map(len, there.values()))), '2'])
+        self.assertEqual(self.there(), {})
+        server.asked.clear()
+        self.sync()
+        self.assertEqual([path for path in server.asked if path.startswith('/Videos') or 'Download' in path], [])
+
+    def test_a_converted_video_comes_whole_or_not_at_all(self):
+        self.music('Home')
+        server = self.add('jellyfin', 'Home', [(3, 'large', 'Large')])
+        server.short = True
+        self.sync()
+        self.assertNotIn('Home/Movies/Large (2020).mp4', self.videos())
+        server.short = False
+        self.sync()
+        self.assertIn('Home/Movies/Large (2020).mp4', self.videos())
+
+    def test_who_may_not_download_gets_the_video_as_a_stream(self):
+        self.music('Home')
+        self.add('jellyfin', 'Home', [(3, 'small', 'Small: One')]).refuse_download = True
+        self.sync()
+        self.assertIn('Home/Movies/Small- One (2020).mp4', self.videos())
+
+    def test_the_next_episodes_of_a_show(self):
+        self.music('Home')
+        server = self.add('jellyfin', 'Home')
+        (self.data / 'chosen-0').write_text('4\tline\tLine\t2\n')
+        server.episodes[2]['UserData']['Played'] = True      # part 2, and not part 1: they go on after it
+        self.sync()
+        self.assertEqual(set(self.videos()), self.part(3, 4))
+        server.episodes[3]['UserData']['Played'] = True
+        self.sync('select; wait 900; ')                      # Keep
+        self.assertEqual(set(self.videos()), self.part(3, 4, 5))
+        for status in (500, 404):
+            server.status = status
+            self.sync('wheel 1; wait 100; select; wait 300; ')
+            self.assertEqual(set(self.videos()), self.part(3, 4, 5), status)
+        server.status = None
+        self.sync('wheel 1; wait 100; select; wait 900; ')   # Remove
+        self.assertEqual(set(self.videos()), self.part(4, 5))
+        (self.data / 'chosen-0').write_text('4\tline\tLine\n')
+        self.sync()
+        self.assertEqual(set(self.videos()), self.part(1, 2, 3, 4, 5) | {f'Home/Shows/Line/Line S00E01 Part 0.{kind}' for kind in ('mp4', 'jpg')})
+
+    def test_choosing_movies_and_shows_on_the_player(self):
+        self.music('Home')
+        self.add('jellyfin', 'Home')
+        # From Playlists: three down is Movies, four is Shows.
+        self.run_app('wheel 3; wait 150; select; wait 500; select; wait 150; back; wait 200; wheel 1; wait 150; select; wait 500; select; wait 200; wheel 1; wait 150; '
+                     'select; wait 200; end')
+        self.assertEqual((self.data / 'chosen-0').read_text(), '3\tsmall\tSmall: One\n4\tline\tLine\t5\n')
+        self.run_app('wheel 4; wait 150; select; wait 500; select; wait 200; wheel 3; wait 150; select; wait 200; end')
+        self.assertEqual((self.data / 'chosen-0').read_text(), '3\tsmall\tSmall: One\n')
+
+    def test_cancel_means_cancel(self):
+        """Not enough space, and a battery that is almost empty."""
+        music = self.music('Home')
+        self.add('jellyfin', 'Home', [(2, example.an_id(music / 'Ann/First'), 'First')])
+        (music / 'Ann/First/02 Two.mp3').write_bytes(bytes(4 << 20))
+        self.sync('select; wait 900; ', card='full')
+        self.assertEqual(self.there(), {})
+        self.sync('wheel 1; wait 100; select; wait 1500; ', card='full')
+        self.assertIn('Home/Ann/First/01 One.flac', self.there())
+        shutil.rmtree(self.files / 'sd/App Music')
+        self.sync('select; wait 900; ', battery='7')
+        self.assertEqual(self.there(), {})
+        self.sync(battery='7+')
+        self.assertEqual(len(self.there()), 3)
+
+    def test_a_server_goes_with_its_videos(self):
+        self.music('Home')
+        self.add('jellyfin', 'Home', [(3, 'small', 'Small: One')])
+        self.sync()
+        self.run_app('wheel 1; select; wait 200; wheel 7; wait 300; select; wait 200; wheel 2; wait 200; select; wait 900; end')
+        self.assertEqual(self.videos(), {})
 
     def first_start(self, server, kind_row, form, after=''):
         """Add a server through the form on the phone."""

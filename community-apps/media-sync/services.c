@@ -21,6 +21,7 @@ const service *service_named(const char *id) {
         if (!strcmp((*one)->id, id)) return *one;
     return NULL;
 }
+bool has_group(const service *s, group g) { return g < MOVIES || s->videos; }
 
 entry an_entry(const char *id, const char *name, const char *about, const char *cover) {
     entry one = {0};
