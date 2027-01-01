@@ -35,10 +35,10 @@ pub const SCHEMA_VERSION: i64 = 1;
 /// (Y2Linux #144), re-read for books only (`books_only_reread`). Every older row re-reads
 /// its tags once, in the background at the scanner's usual speed.
 const METADATA_REVISION: i64 = 7;
-/// Which files a walk takes (1: films too). A quick scan trusts a volume's folder records only
+/// Which files a walk takes (1: films too; 2: long films in pieces, refused before, again). A quick scan trusts a volume's folder records only
 /// when they were written under the same rules: `VOLUME_REVISION` is kept with them, so the
 /// first scan after this changes walks every folder once and finds the files left out before.
-const WALK_REVISION: i64 = 1;
+const WALK_REVISION: i64 = 2;
 const VOLUME_REVISION: i64 = METADATA_REVISION | WALK_REVISION << 16;
 pub const MAX_LIBRARY_TRACKS: usize = 250_000;
 pub const CATALOG_PAGE_SIZE: usize = 512;
@@ -4045,6 +4045,14 @@ mod quick_scan_tests {
         assert_eq!(first.unread_files.len(), 1);
         assert_eq!(again.unread_files, first.unread_files);
         // And the record carries over to the scan after.
+        assert_eq!(lib.scan(ScanMode::Quick, Some(7)).folders_skipped, 4);
+        // An update that reads more files looks into every folder once, also for the unread one.
+        lib.db
+            .execute_test_sql("UPDATE scan_volumes SET revision=revision-65536".into())
+            .unwrap();
+        let updated = lib.scan(ScanMode::Quick, Some(7));
+        assert_eq!((updated.quick, updated.folders_skipped), (false, 0));
+        assert_eq!((updated.reused, updated.unreadable), (3, 1));
         assert_eq!(lib.scan(ScanMode::Quick, Some(7)).folders_skipped, 4);
         lib.db.stop();
     }
