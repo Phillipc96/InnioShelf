@@ -51,8 +51,9 @@ impl History {
         let Shared { zone, recording } = about;
         let said = |e: io::Error| e.to_string();
         writeln!(out, "y2-listening\t1\t{zone}\t{}", u8::from(recording)).map_err(said)?;
-        let places = self.share_songs(tracks, &mut out)?;
-        self.share_plays(&places, &mut out)?;
+        let plays = self.played()?;
+        let places = self.share_songs(tracks, &plays, &mut out)?;
+        write_plays(&mut out, &plays, &places).map_err(said)?;
         out.write_all(b"end\n").map_err(said)?;
         out.flush().map_err(said)
     }
@@ -62,6 +63,7 @@ impl History {
     fn share_songs(
         &self,
         tracks: &[Track],
+        plays: &[Played],
         out: &mut impl Write,
     ) -> Result<HashMap<i64, usize>, String> {
         let mut count = 0;
@@ -77,7 +79,7 @@ impl History {
             count += 1;
         }
         let (mut places, mut moved) = (HashMap::new(), Vec::new());
-        let played = self.played()?;
+        let played: HashSet<i64> = plays.iter().map(|p| p.song).collect();
         for (id, song) in self.songs()? {
             if !played.contains(&id) {
                 continue;
@@ -110,46 +112,55 @@ impl History {
         Ok(places)
     }
 
-    /// The songs that were played on this player.
-    fn played(&self) -> Result<HashSet<i64>, String> {
-        let mut query = self
-            .c
-            .prepare("SELECT DISTINCT song FROM plays WHERE began<>?1")
-            .map_err(err)?;
-        let songs = query
-            .query_map([Began::Imported.code()], |r| r.get(0))
-            .map_err(err)?;
-        songs.collect::<Result<_, _>>().map_err(err)
-    }
-
-    /// Oldest first; those without a time come before the others.
-    fn share_plays(
-        &self,
-        places: &HashMap<i64, usize>,
-        out: &mut impl Write,
-    ) -> Result<(), String> {
+    /// What was played on this player, oldest first; those without a time come before the others.
+    /// Read in the order of the file and sorted here: by way of the index every play of a
+    /// long history would be a jump in the file.
+    fn played(&self) -> Result<Vec<Played>, String> {
         let mut query = self
             .c
             .prepare(
-                "SELECT song,at,zone_min,heard_ms,ended FROM plays WHERE began<>?1 ORDER BY at,id",
+                "SELECT song,at,zone_min,heard_ms,ended FROM plays WHERE began<>?1 ORDER BY id",
             )
             .map_err(err)?;
-        let mut rows = query.query([Began::Imported.code()]).map_err(err)?;
-        while let Some(row) = rows.next().map_err(err)? {
-            let line = (|| {
-                let (song, at, zone): (i64, i64, i32) = (row.get(0)?, row.get(1)?, row.get(2)?);
-                let (heard, ended): (i64, u8) = (row.get(3)?, row.get(4)?);
-                Ok((song, at, zone * 60, heard / 1000, Ended::from_code(ended)))
-            })();
-            let (song, at, zone, heard, ended) = line.map_err(err)?;
-            if let Some(place) = places.get(&song) {
-                let end = end_for_apps(ended);
-                writeln!(out, "play\t{place}\t{}\t{zone}\t{heard}\t{end}", at.max(0))
-                    .map_err(|e| e.to_string())?;
-            }
-        }
-        Ok(())
+        let plays = query
+            .query_map([Began::Imported.code()], |r| {
+                Ok(Played {
+                    song: r.get(0)?,
+                    at: r.get::<_, i64>(1)?.max(0),
+                    zone_min: r.get(2)?,
+                    heard_ms: r.get(3)?,
+                    ended: Ended::from_code(r.get(4)?),
+                })
+            })
+            .map_err(err)?;
+        let mut plays: Vec<Played> = plays.collect::<Result<_, _>>().map_err(err)?;
+        plays.sort_by_key(|p| p.at);
+        Ok(plays)
     }
+}
+
+/// A play as the copy needs it: there may be 300,000.
+struct Played {
+    song: i64,
+    at: i64,
+    zone_min: i16,
+    heard_ms: u32,
+    ended: Ended,
+}
+
+fn write_plays(
+    out: &mut impl Write,
+    plays: &[Played],
+    places: &HashMap<i64, usize>,
+) -> io::Result<()> {
+    for play in plays {
+        if let Some(place) = places.get(&play.song) {
+            let (at, heard) = (play.at, play.heard_ms / 1000);
+            let (zone, end) = (i32::from(play.zone_min) * 60, end_for_apps(play.ended));
+            writeln!(out, "play\t{place}\t{at}\t{zone}\t{heard}\t{end}")?;
+        }
+    }
+    Ok(())
 }
 
 /// No copy is left for an app, nor a part of one.
