@@ -1,7 +1,7 @@
-y2reborn-apps/1 apps-2026-a e10e720b374f467643a207d94699b3bcb0878d0fa4b790f07ae86905d7d7e3f33767fbd0096edcc2591d4be565eca1f36220c668fff3da45312541a23266890a
+y2reborn-apps/1 apps-2026-a bba012e83a43f2ab43fdcbe89d78c1f542247381c6218d222971e719119ff7819c87c650f97c4d795b7f2c24a5d66206d130969ddb86c4cf843a465475d9f00e
 {
  "schema": 1,
- "serial": 1798807834,
+ "serial": 1798816500,
  "apps": [
   {
    "id": "cartridge",
@@ -79,6 +79,44 @@ y2reborn-apps/1 apps-2026-a e10e720b374f467643a207d94699b3bcb0878d0fa4b790f07ae8
     "sha256": "bfb62e4dab6778b6a1cdb0b79f65b02645f87c15c2854f11ec34b7bb84512065"
    },
    "category": "games"
+  },
+  {
+   "id": "media-sync",
+   "revision": 1,
+   "added": "2027-01-01",
+   "updated": "2027-01-01",
+   "package": "media-sync/1-app-8149c078.tar.gz",
+   "sha256": "8149c07820573d39c929bc8904335d2913b251bcca7f1d41dc3f6ccf30811b4f",
+   "size": 104494,
+   "unpacked": 375773,
+   "zip": "media-sync/1-app-2ebceea3.zip",
+   "pictures": [
+    {
+     "path": "media-sync/1-1-servers-8ed294ca.webp",
+     "sha256": "8ed294ca5c0a8030dd5ec45db02e8a1bfe77424f80f79d4b868199dc5d6f3b9c"
+    },
+    {
+     "path": "media-sync/1-2-address-4e58479a.webp",
+     "sha256": "4e58479a3e432115ab637d73fb72f4e1fa6f4ed0abc80ae243b2ef4981a5bd5d"
+    }
+   ],
+   "icon": {
+    "path": "media-sync/1-icon-2003dd9b.webp",
+    "sha256": "2003dd9b7075281970c7c978609e2dc86415d3db089e4434e0a5ef0a212ce241"
+   },
+   "name": "Media Sync",
+   "author": "SchulzCode",
+   "description": "Brings music from your own servers, such as Jellyfin or Navidrome, onto the player.",
+   "version": "1",
+   "category": "music",
+   "license": "MIT",
+   "api": 3,
+   "permissions": [
+    "music",
+    "network"
+   ],
+   "repository": "https://github.com/SchulzCode/Y2Reborn",
+   "commit": ""
   },
   {
    "id": "pinwork",
