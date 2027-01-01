@@ -1,5 +1,5 @@
 {
- "serial": 1798742851,
+ "serial": 1798800459,
  "skins": {
   "big-type": {
    "revision": 1,
@@ -3063,6 +3063,112 @@
    "swatch": [
     "#000000",
     "#6EA0FF"
+   ]
+  },
+  "coverglow": {
+   "revision": 1,
+   "source": "067e597ddd927cc23ffeece57229e77641f13a55a851aff95afe11564abce500",
+   "recipe": 1,
+   "added": "2027-01-01",
+   "updated": "2027-01-01",
+   "package": "coverglow/1-skin-b8d4f0cc.tar.gz",
+   "sha256": "b8d4f0cc9aecf7c0b75c5f157299b9e6e1809aaf39485993d2683f5ee977e2fa",
+   "size": 8756,
+   "unpacked": 55650,
+   "zip": "coverglow/1-skin-d6cc3d94.zip",
+   "pictures": [
+    {
+     "path": "coverglow/1-now-playing-edb2757b.webp",
+     "sha256": "edb2757b6e9ad685b11b58206c8a617eee2abc14d5e9772a5c5c187bc638e46c",
+     "label": "Now Playing"
+    },
+    {
+     "path": "coverglow/1-home-7a337265.webp",
+     "sha256": "7a337265bf1eca19564881eca0825f4ac44ee0ef7c9b604885b4e8151e793855",
+     "label": "Home"
+    },
+    {
+     "path": "coverglow/1-songs-4e528cd6.webp",
+     "sha256": "4e528cd620bb05b630aa59a315a0ed15b7a8c67f9f0af697bdc286a7cf88f51e",
+     "label": "Songs"
+    },
+    {
+     "path": "coverglow/1-cover-flow-c67e80b3.webp",
+     "sha256": "c67e80b3c84675e871fda48eac5d11bcccf6bc344beb84784430d3d9957a37b1",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "coverglow/1-settings-decfefa2.webp",
+     "sha256": "decfefa2d0dd7e36ae22d3a203386e7b5f2026321d3386386fb88a394df1684c",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "CoverGlow",
+   "author": "Frostie6ix and Codex",
+   "description": "Album-color glow, three live meters, and a frosted Now Playing menu with live option values.",
+   "version": "1.5",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "dark"
+   ],
+   "swatch": [
+    "#06070A",
+    "#6EA0FF"
+   ]
+  },
+  "frutigerflavor": {
+   "revision": 1,
+   "source": "3dc5067188aaef491333e33abf14c35a3e73d8dc6f0f32458c0cadbc4f95a764",
+   "recipe": 1,
+   "added": "2027-01-01",
+   "updated": "2027-01-01",
+   "package": "frutigerflavor/1-skin-8381aec8.tar.gz",
+   "sha256": "8381aec8999b9fc3c907771ed1f4e101fceb13a44c1344515535120e034eb05c",
+   "size": 218004,
+   "unpacked": 258146,
+   "zip": "frutigerflavor/1-skin-668cab49.zip",
+   "pictures": [
+    {
+     "path": "frutigerflavor/1-now-playing-329f9ab4.webp",
+     "sha256": "329f9ab455ed62b32703fe325103d62148375f587d78b0405adf364e52500b15",
+     "label": "Now Playing"
+    },
+    {
+     "path": "frutigerflavor/1-home-198140a2.webp",
+     "sha256": "198140a20cc2314677a13cfe7c9c2dfdaf34a5ca2ba564f5774ca81d25ace319",
+     "label": "Home"
+    },
+    {
+     "path": "frutigerflavor/1-songs-bb98ad1e.webp",
+     "sha256": "bb98ad1eb81a516b80716553fca2947cec3bd8744eb0667e78bfdb4ca83d8b81",
+     "label": "Songs"
+    },
+    {
+     "path": "frutigerflavor/1-cover-flow-33af269c.webp",
+     "sha256": "33af269c5c886b6005ce5c5bf0a5acd0bde6e33c574d8f2662814b53e1ff3ba4",
+     "label": "Cover Flow"
+    },
+    {
+     "path": "frutigerflavor/1-settings-fa4ecec8.webp",
+     "sha256": "fa4ecec89a106563516bd5ae304c1d31d23deac145e5d49f99503aeb9a476b80",
+     "label": "Settings"
+    }
+   ],
+   "warnings": [],
+   "name": "FrutigerFlavor",
+   "author": "Frostie6ix and Codex",
+   "description": "A sunny aqua skin with a reflecting pond, glossy controls, and live three-band meters.",
+   "version": "1.0",
+   "license": "CC-BY-4.0",
+   "needs": "",
+   "tags": [
+    "light"
+   ],
+   "swatch": [
+    "#E0F2F9",
+    "#09659B"
    ]
   }
  },
