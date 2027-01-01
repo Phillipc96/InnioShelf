@@ -1,7 +1,7 @@
-y2reborn-apps/1 apps-2026-a bba012e83a43f2ab43fdcbe89d78c1f542247381c6218d222971e719119ff7819c87c650f97c4d795b7f2c24a5d66206d130969ddb86c4cf843a465475d9f00e
+y2reborn-apps/1 apps-2026-a 8a4769b1b15c4dfc8f6bacb1791d4528d42c0bbce0a2edc31ee76777de8cb3d4acde973eb3ffc398e409d1cf8b64d08c1ed40d7ce65d54c2eefb6b6bca638807
 {
  "schema": 1,
- "serial": 1798816500,
+ "serial": 1798824282,
  "apps": [
   {
    "id": "cartridge",
@@ -82,38 +82,43 @@ y2reborn-apps/1 apps-2026-a bba012e83a43f2ab43fdcbe89d78c1f542247381c6218d222971
   },
   {
    "id": "media-sync",
-   "revision": 1,
+   "revision": 2,
    "added": "2027-01-01",
    "updated": "2027-01-01",
-   "package": "media-sync/1-app-8149c078.tar.gz",
-   "sha256": "8149c07820573d39c929bc8904335d2913b251bcca7f1d41dc3f6ccf30811b4f",
-   "size": 104494,
-   "unpacked": 375773,
-   "zip": "media-sync/1-app-2ebceea3.zip",
+   "package": "media-sync/2-app-f78b5f2b.tar.gz",
+   "sha256": "f78b5f2b07a10065c1d357e36aec04c636c86c7c2909222b3184f0054b2faf0b",
+   "size": 264680,
+   "unpacked": 625012,
+   "zip": "media-sync/2-app-6202d367.zip",
    "pictures": [
     {
-     "path": "media-sync/1-1-servers-8ed294ca.webp",
-     "sha256": "8ed294ca5c0a8030dd5ec45db02e8a1bfe77424f80f79d4b868199dc5d6f3b9c"
+     "path": "media-sync/2-1-servers-1960f799.webp",
+     "sha256": "1960f799567009080547a1a15eee80d7a10a38052b1740acb9cdabaf376813cb"
     },
     {
-     "path": "media-sync/1-2-address-4e58479a.webp",
-     "sha256": "4e58479a3e432115ab637d73fb72f4e1fa6f4ed0abc80ae243b2ef4981a5bd5d"
+     "path": "media-sync/2-2-phone-1bacb03a.webp",
+     "sha256": "1bacb03a8c9add93875c2673650917740f84c263bbbafeac499cd56d984901b2"
+    },
+    {
+     "path": "media-sync/2-3-address-3fd298a4.webp",
+     "sha256": "3fd298a4d693a19fbdf3eab497ee841dd804b84d8f55d339c8ea56f78e1e313e"
     }
    ],
    "icon": {
-    "path": "media-sync/1-icon-2003dd9b.webp",
+    "path": "media-sync/2-icon-2003dd9b.webp",
     "sha256": "2003dd9b7075281970c7c978609e2dc86415d3db089e4434e0a5ef0a212ce241"
    },
    "name": "Media Sync",
    "author": "SchulzCode",
-   "description": "Brings music from your own servers, such as Jellyfin or Navidrome, onto the player.",
-   "version": "1",
+   "description": "Brings music, movies and shows from your own servers, such as Jellyfin or Navidrome, onto the player.",
+   "version": "3",
    "category": "music",
    "license": "MIT",
-   "api": 3,
+   "api": 6,
    "permissions": [
     "music",
-    "network"
+    "network",
+    "video"
    ],
    "repository": "https://github.com/SchulzCode/Y2Reborn",
    "commit": ""
