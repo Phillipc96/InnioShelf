@@ -9,7 +9,7 @@ typedef struct {
     char *id;                        /* the server's; NULL for a playlist, whose text is in `text` */
     char *text;
     int mp3;                         /* 0: the original; or the kbit/s to convert to */
-    char *title;
+    char *title, *artist, *cover;    /* to show; `cover` as the service takes it, or "" */
     int64_t size;                    /* 0: not known */
     int64_t ms;                      /* how long it plays; 0: not known */
     char key[33];                    /* another key: it changed on the server */
@@ -34,8 +34,10 @@ typedef struct {
     int files;                       /* of all servers on this storage, when this sync is done */
     int64_t old_size, missing_size;
     /* While it loads: false to stop. `done` songs of `missing`. */
-    bool (*show)(void *with, const char *title, int done, int missing, int part);
+    bool (*show)(void *with, const wanted *, int done, int missing, int part);
     void *with;
+    char failed[200];                /* the first song that didn't come, and why */
+    const char *why_failed;
 } sync_job;
 
 /* Everything of a playlist, artist or album; `playlist` names what it becomes on the player, NULL for none. NULL, or what to
@@ -47,5 +49,7 @@ const char *sync_compare(sync_job *);
 int sync_remove_old(sync_job *);
 /* Load what is missing. NULL when all was tried, or why it stopped; `*loaded` and `*failed` count songs. */
 const char *sync_load(sync_job *, int *loaded, int *failed);
+/* What this server's files take now, after sync_compare(); -1: not known. */
+int64_t sync_size(sync_job *);
 void sync_free(sync_job *);
 #endif

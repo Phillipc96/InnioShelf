@@ -46,6 +46,7 @@ class Server:
 
     def __init__(self, folder):
         self.folder, self.asked, self.status, self.refuse_download, self.short, self.slow = folder, [], None, False, False, 0
+        self.slow_covers = 0
         self.http = http.server.ThreadingHTTPServer(('127.0.0.1', 0), self.handler())
         self.http.daemon_threads = True
         threading.Thread(target=functools.partial(self.http.serve_forever, 0.02), daemon=True).start()
@@ -87,6 +88,10 @@ class Server:
         """10 seconds of MP3 without a size, or a part of them when the converter stopped."""
         request.give(FRAME * (150 if self.short else 384), 'audio/mpeg', length=False)
 
+    def cover(self, request, key):
+        time.sleep(self.slow_covers)
+        request.give(self.library().covers[key].read_bytes(), 'image/jpeg')
+
     def close(self):
         self.http.shutdown()
         self.http.server_close()
@@ -104,14 +109,15 @@ class Subsonic(Server):
         token = hashlib.md5((self.password + query.get('s', '')).encode()).hexdigest()
         if (query.get('u'), query.get('t')) != (self.user, token):
             return say('failed', error={'code': 40, 'message': 'no'})
-        albums = [{'id': key, 'name': one['name'], 'artistId': one['song'][0]['artist']} for key, one in library.albums.items()]
+        albums = [{'id': key, 'name': one['name'], 'artistId': one['song'][0]['artist'],
+                   'artist': one['song'][0]['artist'], 'coverArt': one['song'][0].get('coverArt', '')} for key, one in library.albums.items()]
         one = query.get('id')
-        songs = [{**song, 'duration': 10} for song in library.songs.values()]
+        songs = [{**song, 'duration': 10, **({'coverArt': f'{song["coverArt"]}-{key}'} if 'coverArt' in song else {})} for key, song in library.songs.items()]
         pick = lambda ids: [song for song in songs if song['id'] in ids]
         if name == 'ping':
             return say()
         if name == 'getPlaylists':
-            return say(playlists={'playlist': [{'id': k, 'name': v['name']} for k, v in library.playlists.items()]})
+            return say(playlists={'playlist': [{'id': k, 'name': v['name'], 'songCount': len(v['entry'])} for k, v in library.playlists.items()]})
         if name == 'getPlaylist' and one in library.playlists:
             return say(playlist={'entry': pick([song['id'] for song in library.playlists[one]['entry']])})
         if name == 'getStarred2':
@@ -126,8 +132,8 @@ class Subsonic(Server):
             return say(**{'albumList2' if name[0] == 'g' else 'searchResult3': {'album': found}})
         if name == 'getAlbum' and one in library.albums:
             return say(album={'song': pick([song['id'] for song in library.albums[one]['song']])})
-        if name == 'getCoverArt' and one in library.covers:
-            return request.give(library.covers[one].read_bytes(), 'image/jpeg')
+        if name == 'getCoverArt' and one.split('-')[0] in library.covers:
+            return self.cover(request, one.split('-')[0])
         if name == 'stream' and query.get('format') == 'mp3':
             return self.converted(request)
         if name in ('download', 'stream') and one in library.songs:
@@ -170,7 +176,8 @@ class Jellyfin(Server):
             return say({}, 401)
         library = self.library()
         songs, parts = [self.song(song) for song in library.songs.values()], path.strip('/').split('/')
-        albums = [{'Type': 'MusicAlbum', 'Id': key, 'Name': one['name'], 'by': one['song'][0]['artist']} for key, one in library.albums.items()]
+        albums = [{'Type': 'MusicAlbum', 'Id': key, 'Name': one['name'], 'by': one['song'][0]['artist'],
+                   'AlbumArtist': one['song'][0]['artist'], 'ImageTags': {'Primary': 'x'} if 'coverArt' in one['song'][0] else {}} for key, one in library.albums.items()]
         artists = [{'Id': name, 'Name': name} for name in sorted({one['by'] for one in albums})]
         playlists = [{'Id': key, 'Name': one['name']} for key, one in library.playlists.items()]
         if parts[0] == 'Items' and len(parts) == 2:
@@ -182,7 +189,7 @@ class Jellyfin(Server):
                 return say({}, 403)
             return request.give(library.file(parts[1]).read_bytes(), 'audio/flac')
         if parts[-1] == 'Primary':
-            return request.give(next(iter(library.covers.values())).read_bytes(), 'image/jpeg')
+            return self.cover(request, library.albums[parts[1]]['song'][0]['coverArt'])
         kind = query.get('includeItemTypes')
         if path == '/Artists/AlbumArtists':
             found = artists
@@ -395,6 +402,37 @@ class MediaSyncTest(unittest.TestCase):
             self.run_app('wheel 2; wait 150; select; wait 400; select; wait 200; end')
             self.assertEqual((self.data / 'chosen-0').read_text().splitlines(), chosen[1:])
 
+    def test_covers_never_hold_up_the_wheel(self):
+        for type_ in self.each_service():
+            self.music('Home')
+            self.add(type_, 'Home').slow_covers = 20
+            began = time.monotonic()
+            self.run_app('wheel 2; wait 150; select; wait 500; wheel 1; wait 100; select; wait 200; end')
+            self.assertLess(time.monotonic() - began, 8)
+            self.assertEqual((self.data / 'chosen-0').read_text().count('\n'), 1)
+
+    def test_what_is_kept_for_the_start_page(self):
+        for type_ in self.each_service():
+            music = self.music('Home')
+            self.add(type_, 'Home', [(2, example.an_id(music / 'Ann/First'), 'First')])
+            shutil.copy(APP / 'icon.png', music / 'Ann/First/cover.jpg')       # a picture that can be read
+            self.sync()
+            when, size = map(int, (self.data / 'last-0').read_text().split())
+            self.assertLess(abs(time.time() - when), 30)
+            self.assertEqual(size, sum(map(len, self.there().values())))
+            art = (self.data / 'art-0').read_bytes()
+            self.assertEqual(len(art), 3 * 54 * 54 * 4)
+            self.assertTrue(any(art[:54 * 54 * 4]) and not any(art[54 * 54 * 4:]))
+
+    def test_trying_again(self):
+        for type_ in self.each_service():
+            self.music('Home')
+            server = self.add(type_, 'Home', [self.road()])
+            server.status = 500
+            threading.Timer(1.6, setattr, (server, 'status', None)).start()
+            self.sync('wait 1500; wheel -1; wait 100; select; wait 1500; ')
+            self.assertEqual(set(self.there()), self.ROAD)
+
     def test_removing_a_server(self):
         for type_ in self.each_service():
             self.music('Home'), self.music('Work')
@@ -423,7 +461,8 @@ class MediaSyncTest(unittest.TestCase):
             return process
         subprocess.run = run
         try:
-            self.run_app(f'wait 300; {"wheel 1; wait 100; " * kind_row}select; {after}end')
+            # The search of the home network takes two seconds.
+            self.run_app(f'wait 2600; {"wheel 1; wait 100; " * kind_row}select; {after}end')
         finally:
             subprocess.run = real
         return sent
@@ -448,7 +487,7 @@ class MediaSyncTest(unittest.TestCase):
                 server.approved, server.codes = True, codes
                 form = ([] if near else [{'f0': server.url}]) + ([] if codes else [{'f0': 'me', 'f1': 'secret'}])
                 with mock.patch.dict(os.environ, {'Y2_SIM_NEARBY': str(self.answering(server.url)) if near else '0'}):
-                    self.first_start(server, 0, form, after=('wait 300; select; ' if near else '') + 'wait 4200; ')
+                    self.first_start(server, 0, form, after='wait 4200; ')
                 saved = (self.data / 'servers').read_text().split('\t')
                 self.assertEqual(saved[1:9], ['jellyfin', 'Home', 'Home', '-1', server.url, 'me', 'token1', 'member1'])
 

@@ -171,19 +171,25 @@ static const char *page(y2_program *p, const account *a, const char *path, const
     return y2_json_at(*answer, "Items") ? NULL : "This server's answer makes no sense.";
 }
 static const char *list(y2_program *p, const account *a, group g, const char *search, int start, entry **found, int *count, bool *more) {
-    static const char *const kinds[GROUPS] = {"&includeItemTypes=Playlist&mediaTypes=Audio&recursive=true&sortBy=SortName", "&sortBy=SortName",
+    static const char *const kinds[GROUPS] = {"&includeItemTypes=Playlist&mediaTypes=Audio&recursive=true&sortBy=SortName&fields=ChildCount", "&sortBy=SortName",
                                               "&includeItemTypes=MusicAlbum&recursive=true&sortBy=SortName"};
     char which[900], *word = y2_url_text(search);
     entries to = {0};
     y2_json *answer;
     *found = NULL; *count = 0; *more = false;
     if (!word) return NO_MEMORY;
-    snprintf(which, sizeof(which), "%s&enableImages=false%s%s", kinds[g], *word ? "&searchTerm=" : "", word);
+    snprintf(which, sizeof(which), "%s&enableImageTypes=Primary&imageTypeLimit=1%s%s", kinds[g], *word ? "&searchTerm=" : "", word);
     free(word);
     const char *problem = page(p, a, g == ARTISTS ? "/Artists/AlbumArtists" : "/Items", which, start, &answer);
     int seen = 0;
-    for (const y2_json *one = y2_json_first(y2_json_at(answer, "Items")); one && !problem; one = y2_json_next(one), seen++)
-        if (!entries_add(&to, y2_json_text(one, "Id"), y2_json_text(one, "Name"))) problem = NO_MEMORY;
+    for (const y2_json *one = y2_json_first(y2_json_at(answer, "Items")); one && !problem; one = y2_json_next(one), seen++) {
+        char songs[40];
+        const char *id = y2_json_text(one, "Id");
+        count_text(songs, sizeof(songs), y2_json_number(one, "ChildCount"), "song");
+        entry row = an_entry(id, y2_json_text(one, "Name"), g == PLAYLISTS ? songs : g == ALBUMS ? y2_json_text(one, "AlbumArtist") : "",
+                             *y2_json_text(one, "ImageTags.Primary") ? id : "");
+        if (!entries_add(&to, &row)) problem = NO_MEMORY;
+    }
     *more = seen && start + seen < y2_json_number(answer, "TotalRecordCount");
     y2_json_free(answer);
     if (problem) { free(to.all); return problem; }
@@ -290,14 +296,16 @@ static char *song_address(const account *a, const char *id, int mp3, bool other_
     /* A user who may listen but not download gets the same file as a stream. */
     return other_way ? address_of(a, "/Audio/", id, "/stream?static=true") : address_of(a, "/Items/", id, "/Download");
 }
-static char *cover_address(const account *a, const char *id) {
-    return address_of(a, "/Items/", id, "/Images/Primary?maxWidth=600&maxHeight=600&format=Jpg");
+static char *cover_address(const account *a, const char *id, int side) {
+    char after[80];
+    snprintf(after, sizeof(after), "/Images/Primary?maxWidth=%d&maxHeight=%d&format=Jpg", side, side);
+    return address_of(a, "/Items/", id, after);
 }
 
 const service jellyfin = {
-    .id = "jellyfin", .name = "Jellyfin", .about = "Code on your phone", .example = "192.168.1.20", .port = PORT,
+    .id = "jellyfin", .name = "Jellyfin", .about = "Enter the address", .example = "192.168.1.20", .port = PORT,
     .search = search, .reach = reach, .ask_code = ask_code, .approved = approved,
-    .code_on = "In Jellyfin on your phone or computer, open your profile, choose Quick Connect and enter this code.",
+    .code_steps = {"Open Jellyfin on your phone or computer", "Open your profile, then Quick Connect", "Enter the code and approve it"},
     .sign_in = sign_in, .sign_out = sign_out, .header = header, .answers = answers,
     .list = list, .songs = songs, .song = song_address, .cover = cover_address,
 };

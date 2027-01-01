@@ -19,7 +19,11 @@ typedef struct { char name[100], url[300], other_url[300]; } nearby;    /* `othe
 typedef enum { PLAYLISTS, ARTISTS, ALBUMS } group;
 #define GROUPS 3
 #define FAVORITES "*favorites*"      /* among the playlists of every service: all the user has marked */
-typedef struct { char id[128], name[200]; } entry;
+typedef struct {
+    char id[128], name[200];
+    char about[120];                 /* "12 songs", an album's artist, or "" */
+    char cover[128];                 /* what `cover` takes, or "" */
+} entry;
 
 /* A song as the server tells of it. The texts are good until `take` returns. Unknown: "" or 0. */
 typedef struct {
@@ -38,7 +42,7 @@ typedef enum { WAITING, APPROVED, REFUSED } approval;
 /* Each `const char *` answer is NULL when it worked, or what to tell the owner. What a service can't do is NULL. */
 typedef struct {
     const char *id, *name;           /* `id` is saved: keep it for good */
-    const char *about;               /* beside the name when a server is added */
+    const char *about;               /* under the name when a server is added */
     const char *example;             /* an address as an owner would write it */
     int port;                        /* the usual one, to try when none was written */
 
@@ -50,7 +54,7 @@ typedef struct {
     /* Show `code`, and ask `approved` every few seconds. `code_on` says where the owner writes it. */
     const char *(*ask_code)(y2_program *, account *, char code[16], char secret[200]);
     approval (*approved)(y2_program *, account *, const char *secret);
-    const char *code_on;
+    const char *code_steps[3];
     /* `user` may be empty when `key_name` is there: then `secret` is a key. */
     const char *(*sign_in)(y2_program *, account *, const char *user, const char *secret);
     const char *key_name;
@@ -68,7 +72,7 @@ typedef struct {
     /* Addresses to load from, to free(). `mp3` is 0 for the original, or the kbit/s to convert to. `other_way`: the first
      * address was refused; NULL when there is no other. */
     char *(*song)(const account *, const char *id, int mp3, bool other_way);
-    char *(*cover)(const account *, const char *id);
+    char *(*cover)(const account *, const char *id, int side);          /* about `side` pixels wide */
 } service;
 
 extern const char GONE[], NO_ANSWER[], NO_MEMORY[], SIGN_IN_AGAIN[];
@@ -77,7 +81,11 @@ const service *service_named(const char *id);
 
 /* For the services' files. */
 typedef struct { entry *all; int count, room; } entries;
-bool entries_add(entries *, const char *id, const char *name);      /* false: no memory */
+bool entries_add(entries *, const entry *);           /* false: no memory */
 /* `text` holds `part`, whatever its capital letters. */
 bool has_text(const char *text, const char *part);
+/* An `entry` of what the server says; it may leave out the last two. */
+entry an_entry(const char *id, const char *name, const char *about, const char *cover);
+/* "12 songs", or "" when the server doesn't say. */
+void count_text(char *text, size_t size, int64_t count, const char *what);
 #endif

@@ -35,6 +35,7 @@ static wanted *add(sync_job *s, char *path, const char *title, const char *a, co
     wanted *w = calloc(1, sizeof(*w));
     if (!w) { free(path); return NULL; }
     w->path = path; w->title = strdup(title);
+    w->artist = strdup(""); w->cover = strdup("");
     md5(w->key, (const char *const[]){a, "/", b, "/", c, NULL});
     tsearch(w, &s->by_path, by_path);
     return s->all[s->count++] = w;
@@ -82,6 +83,8 @@ static const wanted *want_song(sync_job *s, const song *one) {
         w->song = true; w->id = strdup(one->id); w->mp3 = mp3;
         w->size = mp3 ? 0 : one->size;
         w->ms = one->ms;
+        free(w->artist); free(w->cover);
+        w->artist = strdup(one->artist); w->cover = strdup(one->cover);
         tsearch(w, &s->by_id, by_id);
         want_cover(s, one->cover, folder);
     }
@@ -203,9 +206,9 @@ static void save_index(const sync_job *s) {
 typedef struct { const sync_job *s; const wanted *w; int done; bool stopped; mp3_length heard; } step;
 static bool go_on(void *with, int64_t have, int64_t all) {
     step *at = with;
-    if (!all) all = at->w->size;
-    int part = all > 0 ? (int)(have * 100 / all) : -1;
-    at->stopped = !at->s->show(at->s->with, at->w->title, at->done, at->s->missing, part);
+    if (!all) all = at->w->size ? at->w->size : at->w->ms * at->w->mp3 / 8;      /* about so much when it is converted */
+    int part = all <= 0 ? -1 : have >= all ? 99 : (int)(have * 100 / all);
+    at->stopped = !at->s->show(at->s->with, at->w, at->done, at->s->missing, part);
     return !at->stopped;
 }
 /* A song that the server converts has no known size; whether it came whole shows in how long it plays. */
@@ -233,7 +236,7 @@ static int load_one(step *at) {
         if (y2_music_write(file, w->text, strlen(w->text))) { y2_music_drop(file); return -1; }
         return y2_music_keep(file) ? -1 : 200;
     }
-    char *address = w->song ? s->kind->song(s->from, w->id, w->mp3, false) : s->kind->cover(s->from, w->id);
+    char *address = w->song ? s->kind->song(s->from, w->id, w->mp3, false) : s->kind->cover(s->from, w->id, 600);
     int status = address ? load_from(at, address) : -1, error = errno;
     free(address);
     if (w->song && ((status > 400 && status != 401) || (status < 0 && error == EBADMSG)) && (address = s->kind->song(s->from, w->id, w->mp3, true))) {
@@ -243,6 +246,11 @@ static int load_one(step *at) {
     }
     errno = error;
     return status;
+}
+static const char *why_not(int status, int error) {
+    if (status == 404) return "The server no longer has it.";
+    if (status > 0) return "The server didn't give it.";
+    return error == EBADMSG ? "It didn't come whole." : error == EIO ? "The connection broke." : "It couldn't be saved.";
 }
 static bool storage_is_out(int error) {
     return error == ENOSPC || error == ENODEV || error == EROFS || error == EBUSY || error == EAGAIN || error == EACCES;
@@ -270,10 +278,20 @@ const char *sync_load(sync_job *s, int *loaded, int *failed) {
             /* One song the server can't give, or no server any more? */
             if (!s->kind->answers(s->p, s->from)) why = "Lost connection to the server.";
         }
-        if (!why) *failed += w->song;
+        if (why || !w->song) continue;
+        if (!(*failed)++) { snprintf(s->failed, sizeof(s->failed), "%s", w->title); s->why_failed = why_not(status, error); }
     }
     save_index(s);
     return why;
+}
+
+int64_t sync_size(sync_job *s) {
+    int64_t size = 0;
+    y2_music_file *files = NULL;
+    int count = y2_music_list(s->p, s->storage, &files);
+    for (int i = 0; i < count; i++) if (in_folder(s, files[i].path)) size += files[i].size;
+    free(files);
+    return count < 0 ? -1 : size;
 }
 
 static void leave(void *node) { (void)node; }
@@ -281,7 +299,7 @@ void sync_free(sync_job *s) {
     tdestroy(s->by_path, leave); tdestroy(s->by_id, leave);
     for (int i = 0; i < s->count; i++) {
         wanted *w = s->all[i];
-        free(w->path); free(w->id); free(w->text); free(w->title); free(w);
+        free(w->path); free(w->id); free(w->text); free(w->title); free(w->artist); free(w->cover); free(w);
     }
     free(s->all); free(s->held[0]); free(s->held[1]); free(s->old);
     *s = (sync_job){0};

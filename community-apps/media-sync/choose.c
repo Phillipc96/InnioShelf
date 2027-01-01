@@ -3,11 +3,10 @@
 #define _GNU_SOURCE
 #endif
 #include "app.h"
+#include "covers.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-static const char *const titles[GROUPS] = {"Playlists", "Artists", "Albums"};
 
 bool next_chosen(const char **at, group *g, entry *one) {
     while (**at) {
@@ -58,18 +57,18 @@ typedef struct {
     char search[80];
 } choice;
 
-static bool shown(const choice *c, const char *id) {
-    for (int i = 0; i < c->rows.count; i++) if (!strcmp(c->rows.all[i].id, id)) return true;
-    return false;
+static entry *shown(const choice *c, const char *id) {
+    for (int i = 0; i < c->rows.count; i++) if (!strcmp(c->rows.all[i].id, id)) return &c->rows.all[i];
+    return NULL;
 }
 static const char *begin(choice *c, const server *s, group wanted) {
     group g;
     entry one;
     c->rows.count = 0; c->asked = 0; c->more = true;
     if (*c->search) return NULL;
-    if (wanted == PLAYLISTS && !entries_add(&c->rows, FAVORITES, "Favorites")) return NO_MEMORY;
+    if (wanted == PLAYLISTS && !entries_add(&c->rows, &(entry){.id = FAVORITES, .name = "Favorites"})) return NO_MEMORY;
     for (const char *at = s->chosen; next_chosen(&at, &g, &one);)
-        if (g == wanted && !shown(c, one.id) && !entries_add(&c->rows, one.id, one.name)) return NO_MEMORY;
+        if (g == wanted && !shown(c, one.id) && !entries_add(&c->rows, &one)) return NO_MEMORY;
     return NULL;
 }
 static const char *get_more(app *a, const server *s, group g, choice *c) {
@@ -79,33 +78,89 @@ static const char *get_more(app *a, const server *s, group g, choice *c) {
     const char *problem = s->kind->list(a->p, &s->at, g, c->search, c->asked, &found, &count, &c->more);
     for (int i = 0; i < count && !problem; i++) {
         /* Only what was chosen can be there twice. */
-        bool twice = is_chosen(s, g, found[i].id) && shown(c, found[i].id);
-        if (!twice && !entries_add(&c->rows, found[i].id, found[i].name)) problem = NO_MEMORY;
+        entry *twice = is_chosen(s, g, found[i].id) ? shown(c, found[i].id) : NULL;
+        if (twice) *twice = found[i];    /* now its cover is known too */
+        else if (!entries_add(&c->rows, &found[i])) problem = NO_MEMORY;
     }
     c->asked += count;
     c->more = c->more && (count || before != c->rows.count);
     free(found);
     return problem;
 }
-/* The rows with Search before and More after them: what was chosen of them, as y2_menu(). */
-static int show(app *a, const server *s, group g, const choice *c, int start) {
-    int count = c->rows.count + 1 + c->more;
-    y2_item *items = calloc((size_t)count, sizeof(*items));
-    if (!items) return Y2_WENT_BACK;
-    items[0] = (y2_item){.label = "Search", .note = *c->search ? c->search : NULL};
-    for (int i = 0; i < c->rows.count; i++)
-        items[i + 1] = (y2_item){.label = c->rows.all[i].name, .note = is_chosen(s, g, c->rows.all[i].id) ? "On" : "Off"};
-    if (c->more) items[count - 1] = (y2_item){.label = "Show more…", .note = NULL};
-    int row = y2_menu(a->p, titles[g], items, count, start);
-    free(items);
-    return row;
+/* ---- The page: Search, the rows, and Show More while there are others ---- */
+
+enum { TOP = 40, TALL = 54, SHOWN = 5, COVER = 42, FOOT = 314 };
+static void draw_choice(app *a, const server *s, group g, const choice *c, int i, int y, bool focus) {
+    const look *l = &group_looks[g];
+    const entry *one = &c->rows.all[i];
+    bool favorites = g == PLAYLISTS && !strcmp(one->id, FAVORITES);
+    const char *about = favorites ? "What you marked on the server" : one->about;
+    if (favorites) y2_tile(a->p, Y2_ICON_HEART, 22, y + 6, COVER, 6, Y2_RED);
+    else draw_cover(a->p, cover_get(a->p, s->kind, &s->at, one->cover, COVER), 22, y + 6, COVER, g == ARTISTS ? COVER / 2 : 6, l->icon);
+    y2_write(a->p, 78, y + (*about ? 7 : 17), 340, one->name, focus ? Y2_S15 : Y2_R15, Y2_TEXT, Y2_LEFT);
+    y2_write(a->p, 78, y + 30, 340, about, Y2_R11, Y2_MUTED, Y2_LEFT);
+    y2_mark(a->p, 438, y + 16, is_chosen(s, g, one->id));
+}
+static void draw_tool(y2_program *p, y2_icon icon, const char *label, const char *note, int y, bool focus) {
+    y2_tile(p, icon, 29, y + 13, 28, 8, Y2_TILE_GREY);
+    y2_write(p, 78, y + 17, 140, label, focus ? Y2_S15 : Y2_R15, Y2_TEXT, Y2_LEFT);
+    y2_write(p, 220, y + 18, 236, note, Y2_R13, Y2_MUTED, Y2_RIGHT);
+}
+static void draw_page(app *a, const server *s, group g, const choice *c, const y2_storage *there, int first, int at) {
+    char text[80], size[24];
+    int count = c->rows.count + 1 + c->more, chosen = chosen_count(s, g);
+    y2_program *p = a->p;
+    y2_page(p, group_looks[g].title, true);
+    for (int i = first; i < count && i < first + SHOWN; i++) {
+        int y = TOP + (i - first) * TALL;
+        if (i == at) y2_round(p, 10, y, 460, TALL, 12, Y2_GLASS);
+        if (!i) draw_tool(p, Y2_ICON_SEARCH, "Search", c->search, y, i == at);
+        else if (i > c->rows.count) draw_tool(p, Y2_ICON_MORE, "Show More", "", y, i == at);
+        else draw_choice(a, s, g, c, i - 1, y, i == at);
+    }
+    y2_rail(p, 474, TOP, SHOWN * TALL, first, SHOWN, count);
+    y2_round(p, 0, FOOT, 480, 60, 0, Y2_GLASS_FAINT);
+    snprintf(text, sizeof(text), "%d %s%s chosen", chosen, group_looks[g].one, plural(chosen));
+    y2_write(p, 16, FOOT + 6, 220, text, Y2_S13, Y2_TEXT, Y2_LEFT);
+    if (!there->total) return;
+    y2_size_text(there->free, size, sizeof(size));
+    snprintf(text, sizeof(text), "%s · %s free", there->name, size);
+    y2_write(p, 240, FOOT + 8, 224, text, Y2_R11, Y2_MUTED, Y2_RIGHT);
+    y2_bar(p, 16, FOOT + 32, 448, 5, used_part(there));
+}
+/* The row chosen, as y2_menu(). */
+static int show(app *a, const server *s, group g, const choice *c, const y2_storage *there, int *first, int at) {
+    for (bool draw = true;;) {
+        if (draw) {
+            *first = at < *first ? at : at >= *first + SHOWN ? at - SHOWN + 1 : *first;
+            draw_page(a, s, g, c, there, *first, at);
+            y2_present(a->p);
+        }
+        y2_event e = y2_wait(a->p, 150);
+        int count = c->rows.count + 1 + c->more, to = at;
+        draw = e.kind == Y2_REDRAW || (y2_lit(a->p) && cover_came());
+        if (e.kind == Y2_END) return Y2_MUST_END;
+        if (e.kind == Y2_RELEASED && e.button == Y2_BACK) return Y2_WENT_BACK;
+        if (e.kind != Y2_PRESSED) continue;
+        if (e.button == Y2_SELECT) return at;
+        if (e.button == Y2_WHEEL_ON) to++;
+        if (e.button == Y2_WHEEL_BACK) to--;
+        if (e.button == Y2_NEXT) to += SHOWN;
+        if (e.button == Y2_PREVIOUS) to -= SHOWN;
+        to = to < 0 ? 0 : to >= count ? count - 1 : to;
+        draw = draw || to != at;
+        at = to;
+    }
 }
 void choose_page(app *a, server *s, group g) {
     choice c = {0};
+    y2_storage there = {0};
+    int first = 0;
     const char *problem = begin(&c, s, g);
     if (!problem) problem = get_more(a, s, g, &c);
+    storage_of(a, &there);
     for (int row = c.rows.count ? 1 : 0; !problem;) {
-        row = show(a, s, g, &c, row);
+        row = show(a, s, g, &c, &there, &first, row);
         if (!answered(a, row)) break;
         if (row > c.rows.count) problem = get_more(a, s, g, &c);
         else if (row) { toggle(s, g, &c.rows.all[row - 1]); save_chosen(a, s); }
@@ -113,9 +168,10 @@ void choose_page(app *a, server *s, group g) {
             problem = begin(&c, s, g);
             if (!problem) problem = get_more(a, s, g, &c);
             row = c.rows.count ? 1 : 0;
+            first = 0;
         }
         if (a->end) break;
     }
-    if (problem && !a->end) say(a, titles[g], problem);
+    if (problem && !a->end) say(a, group_looks[g].title, problem);
     free(c.rows.all);
 }

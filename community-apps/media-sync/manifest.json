@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "media-sync",
   "name": "Media Sync",
-  "version": "1",
+  "version": "2",
   "api": 3,
   "role": "app",
   "exec": "media-sync",
