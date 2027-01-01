@@ -1,7 +1,7 @@
-y2reborn-apps/1 apps-2026-a c0aab5a8caf9ea2d41bda9bbd3d49c81f562a288a3f6c82152cf1db78e4f8ea0c300f1bfa913b0788cc9372de8bd4d59d324757301b4a659de126d8e6bf94c04
+y2reborn-apps/1 apps-2026-a f1cf0319ea76084305c4ac0bc3a45a34f5d29e3ed3e72988a9e67200126ce5d06b80a657224c0952c08e28fcb0267a85f5439181ecb90ecf2aad2b7a0faa2f09
 {
  "schema": 1,
- "serial": 1798830455,
+ "serial": 1798832223,
  "apps": [
   {
    "id": "book-reader",
@@ -132,6 +132,60 @@ y2reborn-apps/1 apps-2026-a c0aab5a8caf9ea2d41bda9bbd3d49c81f562a288a3f6c82152cf
     "sha256": "bfb62e4dab6778b6a1cdb0b79f65b02645f87c15c2854f11ec34b7bb84512065"
    },
    "category": "games"
+  },
+  {
+   "id": "listening-stats",
+   "revision": 1,
+   "added": "2027-01-01",
+   "updated": "2027-01-01",
+   "package": "listening-stats/1-app-e2a6160e.tar.gz",
+   "sha256": "e2a6160e73973e99828aec44b6214d53163e19e6cdacb986406c4e2755cca7ea",
+   "size": 195245,
+   "unpacked": 560500,
+   "zip": "listening-stats/1-app-d36a507e.zip",
+   "pictures": [
+    {
+     "path": "listening-stats/1-01-home-2dfd47f3.webp",
+     "sha256": "2dfd47f32db68fe33c792f73aba4a0b62d86a408a32f436bda342a5400e9cbd6"
+    },
+    {
+     "path": "listening-stats/1-02-time-listened-939cd327.webp",
+     "sha256": "939cd327ec7bfcb3be9bd00abd48fea6e0562fceb26083feb186dee935a7ad82"
+    },
+    {
+     "path": "listening-stats/1-03-when-a54c2faf.webp",
+     "sha256": "a54c2faf17260a57f511c70f76c97f789a9f94c97e2b4a2589d48de82ac7e52b"
+    },
+    {
+     "path": "listening-stats/1-04-artists-95793e64.webp",
+     "sha256": "95793e64707efee94da71c27b79496ab7a4e18ebbb887e68ecb758a6cf755730"
+    },
+    {
+     "path": "listening-stats/1-05-records-74ef875e.webp",
+     "sha256": "74ef875e9f6dbf1df22c8d0d3f92a33bcc44799387ff0437a82c1ff17204ee9e"
+    },
+    {
+     "path": "listening-stats/1-06-ransom-note-ee89e341.webp",
+     "sha256": "ee89e341d23ff569d5949106f6841839ae4633e9824ad24d76f7579d4c3835e6"
+    }
+   ],
+   "icon": {
+    "path": "listening-stats/1-icon-2f94270c.webp",
+    "sha256": "2f94270c87ea23b02eb074b833e473b908c6ff9f0671d53c1f175a02f51b5022"
+   },
+   "name": "Listening Stats",
+   "author": "CrypticNuts",
+   "description": "Your top songs, artists and genres, and when you listen, from the player's own listening history. Nothing leaves the player.",
+   "version": "5",
+   "category": "music",
+   "license": "MIT",
+   "api": 5,
+   "permissions": [
+    "files",
+    "listening"
+   ],
+   "repository": "https://github.com/CrypticNuts/listening-stats",
+   "commit": "ae5c661b6f379a54922899dde0c07a7ec9a42c8b"
   },
   {
    "id": "media-sync",
