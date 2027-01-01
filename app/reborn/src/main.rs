@@ -3,6 +3,7 @@ mod artwork;
 mod background;
 mod books;
 mod buttons;
+mod cover;
 mod dark;
 mod diagnostics;
 mod eq_files;
@@ -349,7 +350,7 @@ struct Runtime {
     kernel_events: Arc<Mutex<Vec<String>>>,
     background: background::Gate,
     art: bool,
-    /// Whose cover `art` is (`None` for a station's logo): `load` keeps it for the same song.
+    /// Whose cover `art` is (`None` for a station's logo): `hold_art` keeps it for the same song.
     art_owner: Option<runtime::ArtOwner>,
     /// The last song's cover kept on screen for the next one until then (`hold_art`).
     art_held: Option<Instant>,
@@ -394,8 +395,8 @@ struct Runtime {
     /// (kept after a failed decode, so a broken logo is not retried).
     radio_art: Option<u64>,
     radio_art_pending: Option<u64>,
-    /// The key of the picture asked for the song restored at boot (see `track_art`).
-    resume_art: Option<u64>,
+    /// The key of the picture Now Playing asked for last (see `track_art::playing_job`).
+    asked_art: Option<u64>,
     /// What plays is written down, and For You is made from it.
     listener: for_you::Listener,
     /// Playlist files are read and written on their own thread.
@@ -653,17 +654,6 @@ fn hold_dac(log: &Observer, on: bool) -> Option<bool> {
             None
         }
     }
-}
-
-fn artwork_matches_current(
-    model: &AppModel,
-    generation: u64,
-    entry_id: QueueEntryId,
-    track_id: i64,
-) -> bool {
-    generation == model.generation
-        && model.current_entry_id() == Some(entry_id)
-        && model.current().is_some_and(|track| track.id == track_id)
 }
 
 /// The shortest start-to-start gap between two frames. Presentation waits
@@ -1054,9 +1044,6 @@ mod session_recovery_tests;
 #[path = "main_tests/eq_profile_file_tests.rs"]
 mod eq_profile_file_tests;
 
-#[cfg(test)]
-#[path = "main_tests/artwork_presentation_tests.rs"]
-mod artwork_presentation_tests;
 #[cfg(test)]
 #[path = "main_tests/update_health_tests.rs"]
 mod update_health_tests;

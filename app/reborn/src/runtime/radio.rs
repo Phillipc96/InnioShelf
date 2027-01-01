@@ -156,7 +156,7 @@ impl Runtime {
         self.ui.radio.set_song(None);
         self.radio_art = None;
         self.radio_art_pending = None;
-        self.art = false;
+        self.drop_art();
         self.load()?;
         if !station.uuid.is_empty() {
             // The directory counts plays for its popularity lists; best effort.

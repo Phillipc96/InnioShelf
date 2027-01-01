@@ -248,7 +248,7 @@ pub(crate) fn run() -> Result<(), String> {
         "ALSA card discovery",
     );
     startup_phase(&log, process_started, "core_services_ready");
-    let playback = playback::Playback::spawn(log.clone(), root.join("cache"))?;
+    let playback = playback::Playback::spawn(log.clone())?;
     startup_phase(&log, process_started, "audio_ready");
     // Before the radios: Bluetooth's status wakes the UI's wait through it.
     let socket =
@@ -368,7 +368,7 @@ pub(crate) fn run() -> Result<(), String> {
         },
         radio_art: None,
         radio_art_pending: None,
-        resume_art: None,
+        asked_art: None,
         art_owner: None,
         art_held: None,
         listener: for_you::Listener::new(&root, headless),
@@ -898,8 +898,8 @@ impl MainLoop {
             self.observation_pending = None;
         }
         rt.background_ticks();
-        // A station's logo (no owner) or the restored song's cover (with its song), shown below.
-        let mut logo = None;
+        // Now Playing's picture, shown below.
+        let mut playing = None;
         if let Some(worker) = &mut rt.thumbs {
             // Upload finished thumbnails (a few per pass, so a burst never
             // stalls a frame), then queue what the last frame could not show.
@@ -910,28 +910,11 @@ impl MainLoop {
                 if self.performance.enabled() {
                     self.performance.record("artwork", json!({"decode_ms":reply.decode_ms,"cache_hit":reply.cache_hit,"pixels":reply.rgba.as_ref().map(Vec::len)}));
                 }
-                if reply.full && rt.radio_art == Some(reply.thumb) {
-                    // The station's logo as Now Playing's picture and colour.
-                    if reply.rgba.is_some() {
-                        rt.radio_art_pending = None;
-                    }
-                    if let Some(rgba) = reply.rgba.filter(|_| rt.graphics.is_some()) {
-                        rt.ui.accent = reborn_ui::art::accent_from_rgba(&rgba);
-                        logo = Some((rgba, None));
-                    }
+                if reply.slot == artwork::Slot::Playing {
+                    playing = Some(reply);
                     continue;
                 }
-                if reply.full && rt.resume_art == Some(reply.thumb) {
-                    // The song restored at boot: its cover before the first Play.
-                    let song = &rt.model;
-                    let shown = track_art::restored_picture(song, rt.art, reply.thumb, reply.rgba);
-                    if let Some((rgba, owner)) = shown.filter(|_| rt.graphics.is_some()) {
-                        rt.ui.accent = reborn_ui::art::accent_from_rgba(&rgba);
-                        logo = Some((rgba, Some(owner)));
-                    }
-                    continue;
-                }
-                if reply.full {
+                if reply.slot == artwork::Slot::Centre {
                     // Cover Flow's centre cover at full resolution.
                     if let (Some(mut rgba), Some(renderer)) = (reply.rgba, rt.graphics.as_mut()) {
                         if rt.ui.round_covers() {
@@ -1037,7 +1020,7 @@ impl MainLoop {
                             if rt.radio_art_pending != Some(key) {
                                 rt.radio_art = Some(key);
                                 rt.radio_art_pending = Some(key);
-                                worker.want_cover(artwork::Job {
+                                worker.want_playing(artwork::Job {
                                     thumb: key,
                                     art: artwork::Art::Logo { file, icon: false },
                                     cache: cache.clone(),
@@ -1050,11 +1033,6 @@ impl MainLoop {
                         }
                     }
                 }
-                if let Some(job) =
-                    track_art::restored_job(&rt.model, rt.art, &mut rt.resume_art, &cache)
-                {
-                    worker.want_cover(job);
-                }
                 if let Some((key, index)) = rt.ui.take_cover_request() {
                     if let Some(track) = tracks.get(index) {
                         worker.want_cover(track_art::job(&rt.model, track, key, cache.clone()));
@@ -1062,9 +1040,10 @@ impl MainLoop {
                 }
             }
         }
-        if let Some((rgba, owner)) = logo {
-            rt.show_art(rgba, owner);
+        if let Some(reply) = playing {
+            rt.playing_picture(reply);
         }
+        rt.ask_playing_picture();
     }
 
     /// The USB cable and transfer receipt, and the automatic time zone lookup.
@@ -1449,20 +1428,6 @@ impl MainLoop {
         rt.expire_held_art(Instant::now());
         while let Ok(e) = rt.playback.events.try_recv() {
             match e {
-                playback::PlaybackEvent::Artwork {
-                    generation,
-                    entry_id,
-                    track_id,
-                    bytes,
-                } => {
-                    if !artwork_matches_current(&rt.model, generation, entry_id, track_id) {
-                    } else if bytes.is_empty() {
-                        rt.no_art((entry_id, track_id));
-                    } else {
-                        rt.ui.accent = reborn_ui::art::accent_from_rgba(&bytes);
-                        rt.show_art(bytes.to_vec(), Some((entry_id, track_id)));
-                    }
-                }
                 playback::PlaybackEvent::Core(event) => {
                     if let Event::Position { generation, ms } = event {
                         // A pending seek's target is the position: a late
@@ -1640,6 +1605,8 @@ impl MainLoop {
                         }
                         rt.ui.invalidate_catalog();
                         rt.ui.forget_missing_covers();
+                        // A cover copied beside the playing song shows now, not at the next song.
+                        rt.asked_art = None;
                         if let Some(worker) = &mut rt.thumbs {
                             worker.forget_failures();
                         }
@@ -2176,7 +2143,9 @@ impl MainLoop {
                     if let Some(worker) = &mut rt.thumbs {
                         worker.forget_failures();
                     }
-                    track_art::sources_changed(&mut rt.resume_art);
+                    // On a cold start the first request runs before the SD card is mounted,
+                    // when its song cannot be read: the cover stayed away until Play.
+                    rt.asked_art = None;
                     if g != rt.model.generation {
                         rt.playback.stop(rt.model.generation)
                     }

@@ -215,8 +215,8 @@ impl Runtime {
     /// in Reborn's own look, square in a skin, which rounds it itself with `radius` (Y2Reborn
     /// #81: a skin's square frame showed the corners Reborn had cut off).
     ///
-    /// `owner`: the song it is the cover of, `None` for a logo (`load` keeps a cover for the
-    /// song it belongs to, instead of blanking it until the decoder publishes it again).
+    /// `owner`: the song it is the cover of, `None` for a logo (`hold_art` keeps a cover for the
+    /// song it belongs to).
     pub(crate) fn show_art(&mut self, rgba: Vec<u8>, owner: Option<ArtOwner>) {
         self.art_held = None;
         self.art_square = rgba;

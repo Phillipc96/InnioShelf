@@ -12,7 +12,6 @@ pub(super) struct DecodeWorker {
     pub(super) decode_tempo: Arc<AtomicU64>,
     pub(super) decode_upcoming: Arc<Mutex<Option<Upcoming>>>,
     pub(super) media_state: Arc<Mutex<serde_json::Value>>,
-    pub(super) cache: Arc<PathBuf>,
 }
 
 impl DecodeWorker {
@@ -76,7 +75,6 @@ impl DecodeWorker {
             db,
             decode_upcoming,
             media_state,
-            cache,
             ..
         } = self;
         let mut tracks = Vec::with_capacity(1 + job.queue.len());
@@ -167,29 +165,13 @@ impl DecodeWorker {
             }
             None
         };
-        // A song's cover and the opening of the song after it wait until its first audio is
-        // queued (`Unsettled::due`): run first, they made a skip's sound late and ran ~10 % of
+        // The opening of the song after this one waits until its first audio is queued
+        // (`Unsettled::due`): run first, it and the cover (the cover worker's since Beta 10.4.6) made a skip's sound late and ran ~10 % of
         // gapless boundaries dry (reports 2026-11-06), on Bluetooth a stop inside the stream (F69).
         let settle = |index: usize,
-                      decoder: &mut BoundDecoder,
-                      tracks: &[Track],
-                      entry_ids: &[QueueEntryId]|
-         -> Result<Option<(usize, BoundDecoder)>, String> {
-            // Empty for a song without a picture: the last song's cover, held on screen for it,
-            // goes at once (Y2Linux #181).
-            if let Some(bytes) = (!tracks[index].is_radio())
-                .then(|| publish_artwork(cache, &tracks[index], decoder).unwrap_or_default())
-            {
-                let (entry_id, track_id) = (entry_ids[index], tracks[index].id);
-                let generation = job.generation;
-                let item = Stream::Artwork {
-                    generation,
-                    entry_id,
-                    track_id,
-                    bytes,
-                };
-                send_stream_item(pt, db, de, generation, item, 0, dl)?;
-            }
+                      decoder: &BoundDecoder,
+                      tracks: &[Track]|
+         -> Option<(usize, BoundDecoder)> {
             let next = (job.gapless_enabled || crossfade_enabled)
                 .then(|| open_next(tracks, index + 1))
                 .flatten();
@@ -201,7 +183,7 @@ impl DecodeWorker {
                 processing_format,
                 next.is_some(),
             );
-            Ok(next)
+            next
         };
         let cushion = u64::from(job.spec.rate) / 4;
         let mut preopened_index = None;
@@ -272,15 +254,13 @@ impl DecodeWorker {
                 }
                 if let Some(index) = unsettled.as_mut().and_then(|u| u.due(db, cushion)) {
                     unsettled = None;
-                    (preopened_index, next_decoder) =
-                        settle(index, &mut decoder, &tracks, &entry_ids)?.unzip();
+                    (preopened_index, next_decoder) = settle(index, &decoder, &tracks).unzip();
                 }
                 continue;
             }
             if let Some(Unsettled { index, .. }) = unsettled.take() {
                 // The song ended before its audio queued up: settle now, before its end.
-                (preopened_index, next_decoder) =
-                    settle(index, &mut decoder, &tracks, &entry_ids)?.unzip();
+                (preopened_index, next_decoder) = settle(index, &decoder, &tracks).unzip();
                 continue;
             }
             if next_decoder.is_none() {
@@ -345,7 +325,7 @@ impl DecodeWorker {
                 0,
                 dl,
             )?;
-            // Its media state with its cover, once its audio is queued (`settle`).
+            // Its media state, once its audio is queued (`settle`).
             unsettled = Some(Unsettled::new(next_index));
             dl.add("audio_filter_rebuilds", 1.);
             if next.metadata.resampling {
@@ -547,15 +527,15 @@ impl DecodeWorker {
     }
 }
 
-/// How long a song's cover and the opening of the song after it wait, at most, once its first
-/// audio is sent. The queue to the sink holds 8 decoded blocks: 8 FLAC blocks are ~740 ms, but
+/// How long the opening of the song after this one waits, at most, once this one's first audio
+/// is sent. The queue to the sink holds 8 decoded blocks: 8 FLAC blocks are ~740 ms, but
 /// 8 MP3 (1152 frames) or AAC (1024) blocks are only ~190-210 ms, under the 250 ms cushion, so
-/// for those the cushion was never reached and the cover only came at the song's end (Y2Reborn
+/// for those the cushion was never reached and what waits for it only came at the song's end (Y2Reborn
 /// #102, Y2Linux #98, Beta 9.3.16). Decoding runs faster than real time, so after this long the
 /// queue and the sink's ring are as full as they get, whatever the format or block size.
 pub(super) const SETTLE_WAIT: Duration = Duration::from_millis(500);
 
-/// A song whose cover and successor are still to come (`settle` in `DecodeWorker::play`).
+/// A song whose media state and successor are still to come (`settle` in `DecodeWorker::play`).
 pub(super) struct Unsettled {
     pub(super) index: usize,
     since: Option<Instant>,

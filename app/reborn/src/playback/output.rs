@@ -361,17 +361,6 @@ impl SinkWorker {
                         st.accept(block);
                     }
                 }
-                Ok(Stream::Artwork {
-                    generation: g,
-                    entry_id,
-                    track_id,
-                    bytes,
-                }) if g == st.generation
-                    && g == self.se.load(Ordering::Acquire)
-                    && st.sink.is_some() =>
-                {
-                    emit_artwork(&self.et, g, entry_id, track_id, bytes);
-                }
                 Ok(Stream::Boundary {
                     generation: g,
                     next_entry_id,
