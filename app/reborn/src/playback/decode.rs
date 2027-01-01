@@ -108,14 +108,7 @@ impl DecodeWorker {
             job.dsp.clone(),
             job.cancel.clone(),
         )?;
-        update_media_state(
-            media_state,
-            &tracks[0],
-            &decoder,
-            job,
-            processing_format,
-            tracks.len() > 1,
-        );
+        update_media_state(media_state, &tracks[0], &decoder, job, processing_format);
         dl.add("audio_filter_rebuilds", 1.);
         if decoder.metadata.resampling {
             dl.add("audio_resamples", 1.);
@@ -135,58 +128,20 @@ impl DecodeWorker {
         let mut next_decoder = None;
         let mut next_pending = VecDeque::new();
         let mut packet_count = 0u64;
-        let open_next = |tracks: &[Track], start: usize| -> Option<(usize, BoundDecoder)> {
-            for (candidate, track) in tracks.iter().enumerate().skip(start) {
-                match BoundDecoder::open(
-                    track,
-                    &job.music_root,
-                    output,
-                    job.dsp.clone(),
-                    job.cancel.clone(),
-                ) {
-                    Ok(next) => {
-                        return Some((candidate, next));
-                    }
-                    // A stopped or replaced job makes every open
-                    // exit at once: no file failed (F29, ten of
-                    // these per quick Next).
-                    Err(e) if open_cancelled(&e) || job.cancel.is_cancelled() => {
-                        return None;
-                    }
-                    Err(e) => dl.emit(
-                        Level::Warn,
-                        "playback",
-                        "next_track_open_failed",
-                        &e,
-                        Some(job.id),
-                        json!({"track_id":track.id,"recovery":"skip_to_next_track"}),
-                    ),
-                }
-            }
-            None
-        };
-        // The opening of the song after this one waits until its first audio is queued
-        // (`Unsettled::due`): run first, it and the cover (the cover worker's since Beta 10.4.6) made a skip's sound late and ran ~10 % of
-        // gapless boundaries dry (reports 2026-11-06), on Bluetooth a stop inside the stream (F69).
-        let settle = |index: usize,
-                      decoder: &BoundDecoder,
-                      tracks: &[Track]|
-         -> Option<(usize, BoundDecoder)> {
-            let next = (job.gapless_enabled || crossfade_enabled)
-                .then(|| open_next(tracks, index + 1))
-                .flatten();
-            update_media_state(
-                media_state,
-                &tracks[index],
-                decoder,
-                job,
-                processing_format,
-                next.is_some(),
-            );
-            next
+        // The song after this one opens once this one's first audio is queued (`Unsettled::due`):
+        // earlier, it and the cover made a skip's sound late and ran ~10 % of gapless boundaries
+        // dry (reports 2026-11-06), on Bluetooth a stop inside the stream (F69).
+        let opener = Opener::new(dl, job, output);
+        let preopens = job.gapless_enabled || crossfade_enabled;
+        let settle = |index: usize, decoder: &BoundDecoder, tracks: &[Track], ids: &[_]| {
+            update_media_state(media_state, &tracks[index], decoder, job, processing_format);
+            preopens.then(|| opener.start(tracks, ids, index + 1))
         };
         let cushion = u64::from(job.spec.rate) / 4;
         let mut preopened_index = None;
+        let mut opening: Option<Opening> = None;
+        // The song is decoded to its end, and the one after it is still opening.
+        let mut ended = false;
         let mut unsettled = Some(Unsettled::new(0));
         loop {
             dl.heartbeat("playback", heartbeat_s);
@@ -208,12 +163,36 @@ impl DecodeWorker {
                     next_pending.clear();
                     preopened_index = None;
                     // A song not settled yet opens the one after it itself.
-                    if (job.gapless_enabled || crossfade_enabled) && unsettled.is_none() {
-                        if let Some((candidate, next)) = open_next(&tracks, first) {
-                            preopened_index = Some(candidate);
-                            next_decoder = Some(next);
-                        }
+                    if preopens
+                        && unsettled.is_none()
+                        && !opening.as_ref().is_some_and(|o| o.starts_with(&entry_ids))
+                    {
+                        opening = Some(opener.start(&tracks, &entry_ids, first));
                     }
+                }
+            }
+            // The next song, as soon as it is open; the song's end waits for it.
+            while let Some(under_way) = &opening {
+                let wait = if ended {
+                    Duration::from_millis(100)
+                } else {
+                    Duration::ZERO
+                };
+                if let Some(opened) = under_way.poll(wait, &opener, &tracks) {
+                    if under_way.holds(&opened, &entry_ids) {
+                        set_preopened(media_state, job.gapless_enabled, opened.is_some());
+                        (preopened_index, next_decoder) = opened.unzip();
+                        opening = None;
+                    } else {
+                        opening = Some(opener.start(&tracks, &entry_ids, current_index + 1));
+                    }
+                }
+                if !ended {
+                    break;
+                }
+                dl.heartbeat("playback", heartbeat_s);
+                if de.load(Ordering::Acquire) != job.generation {
+                    return Ok(());
                 }
             }
             if let Some(block) = read_pending_or_decoder(&mut decoder, &mut decoder_pending)? {
@@ -254,13 +233,17 @@ impl DecodeWorker {
                 }
                 if let Some(index) = unsettled.as_mut().and_then(|u| u.due(db, cushion)) {
                     unsettled = None;
-                    (preopened_index, next_decoder) = settle(index, &decoder, &tracks).unzip();
+                    opening = settle(index, &decoder, &tracks, &entry_ids);
                 }
                 continue;
             }
             if let Some(Unsettled { index, .. }) = unsettled.take() {
                 // The song ended before its audio queued up: settle now, before its end.
-                (preopened_index, next_decoder) = settle(index, &decoder, &tracks).unzip();
+                opening = settle(index, &decoder, &tracks, &entry_ids);
+                continue;
+            }
+            if opening.is_some() {
+                ended = true;
                 continue;
             }
             if next_decoder.is_none() {
@@ -338,6 +321,7 @@ impl DecodeWorker {
             decoder = next;
             current_index = next_index;
             packet_count = 0;
+            ended = false;
             decoder_pending = std::mem::take(&mut next_pending);
             next_pending = VecDeque::new();
             tail = TailWindow::new(job.spec.rate, processing_format);

@@ -813,8 +813,19 @@ impl Drop for MediaFile {
     }
 }
 
+/// A decoder context of the C side (sound or video), freed by its owner.
+pub(crate) struct Context(pub(crate) NonNull<c_void>);
+// SAFETY: one owner at a time uses it, and FFmpeg contexts may move between threads (media.c keeps
+// nothing per thread; what it shares, the cancellation, is atomic).
+unsafe impl Send for Context {}
+impl Context {
+    pub(crate) fn as_ptr(&self) -> *mut c_void {
+        self.0.as_ptr()
+    }
+}
+
 pub struct Decoder {
-    raw: NonNull<c_void>,
+    raw: Context,
     api: &'static MediaApi,
     _cancel: Cancel,
     pub metadata: Metadata,
@@ -900,7 +911,7 @@ impl Decoder {
         if r < 0 {
             return Err(error(api, r));
         }
-        let raw = NonNull::new(ptr).ok_or_else(|| "missing decoder".to_string())?;
+        let raw = Context(NonNull::new(ptr).ok_or_else(|| "missing decoder".to_string())?);
         Ok(Self {
             raw,
             api,

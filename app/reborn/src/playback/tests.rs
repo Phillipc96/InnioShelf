@@ -2162,3 +2162,16 @@ fn a_bluetooth_sink_is_topped_up_with_silence_not_left_to_run_dry() {
         0
     );
 }
+
+/// F102: headphones switched off end their output (ENODEV); that alone is no failed player.
+#[test]
+fn a_headset_that_takes_its_output_away_is_no_failure() {
+    let headset = spec(AudioOutput::Bluetooth("00:11:22:33:44:55".into()), 44100);
+    let wired = spec(AudioOutput::Wired, 44100);
+    let gone = "ALSA -19: No such device";
+    let degraded = |error, spec| health_after(error, spec) == HealthState::Degraded;
+    assert!(degraded(gone, Some(&headset)));
+    assert!(!degraded("ALSA -5: Input/output error", Some(&headset)));
+    assert!(!degraded(gone, Some(&wired)));
+    assert!(!degraded(gone, None));
+}

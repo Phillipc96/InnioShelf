@@ -7,7 +7,6 @@ pub(crate) fn update_media_state(
     decoder: &Decoder,
     job: &Job,
     processing_format: PcmFormat,
-    preopened: bool,
 ) {
     if let Ok(mut value) = state.lock() {
         let alsa = value.get("alsa").cloned();
@@ -46,13 +45,25 @@ pub(crate) fn update_media_state(
                 "output_rate":job.spec.rate
             },
             "final_format_conversion":decoder.metadata.format_conversion,
-            "gapless":{"enabled":job.gapless_enabled,"preopened":preopened},
+            "gapless":{"enabled":job.gapless_enabled,"preopened":false},
             "crossfade":{"enabled":job.dsp.crossfade_ms>0,"duration_ms":job.dsp.crossfade_ms}
         });
         if let Some(alsa) = alsa {
             if let Some(object) = value.as_object_mut() {
                 object.insert("alsa".into(), alsa);
             }
+        }
+    }
+}
+
+/// Whether the song after the one playing is open, in its media state
+pub(crate) fn set_preopened(state: &Mutex<serde_json::Value>, gapless: bool, open: bool) {
+    if let Ok(mut value) = state.lock() {
+        if let Some(media) = value.as_object_mut() {
+            media.insert(
+                "gapless".into(),
+                json!({"enabled":gapless,"preopened":open}),
+            );
         }
     }
 }

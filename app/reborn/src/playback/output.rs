@@ -477,7 +477,8 @@ impl SinkWorker {
                 }
                 Err(e) => {
                     self.al.add("playback_errors", 1.);
-                    self.al.health_set("audio", HealthState::Failed, true, &e);
+                    let state = health_after(&e, st.open_spec.as_ref().map(|(spec, _)| spec));
+                    self.al.health_set("audio", state, true, &e);
                     emit(
                         &self.et,
                         Event::PlaybackError {

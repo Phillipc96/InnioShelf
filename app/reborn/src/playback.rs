@@ -19,12 +19,14 @@ mod click;
 mod dac_volume;
 mod decode;
 mod media_state;
+mod next;
 mod output;
 mod sink;
 /// Fade-in of the first stream after the headphone level went up.
 mod stream;
 use decode::DecodeWorker;
 use media_state::*;
+use next::{Opener, Opening};
 use output::SinkWorker;
 use sink::*;
 use stream::*;
