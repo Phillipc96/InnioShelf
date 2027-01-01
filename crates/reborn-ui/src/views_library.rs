@@ -654,7 +654,7 @@ fn album_page(
     });
     let matches_current = head
         .zip(m.current())
-        .is_some_and(|(t, cur)| t.album == cur.album && t.album_artist == cur.album_artist);
+        .is_some_and(|(t, cur)| components::art_key(t) == components::art_key(cur));
     if has_art && matches_current {
         art_quad(c, 24., 44., 104., true, None);
     } else {

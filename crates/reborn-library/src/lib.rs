@@ -392,6 +392,7 @@ fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         podcast: false,
         own_album_artist: None,
         shared_folder: false,
+        album_covers: None,
     };
     reborn_core::books::mark(&mut track);
     Ok(track)
@@ -1085,6 +1086,7 @@ impl Database {
                             if let Ok(tracks) = &mut tracks {
                                 reborn_core::albums::unify_album_artists(tracks);
                                 reborn_core::albums::mark_shared_folders(tracks);
+                                reborn_core::albums::mark_covers(tracks);
                             }
                             let _ = reply.try_send(tracks);
                             Ok(())
@@ -1827,6 +1829,7 @@ impl ScanBatch<'_> {
                     podcast: false,
                     own_album_artist: None,
                     shared_folder: false,
+                    album_covers: None,
                 }
             }
             Err(e) => {

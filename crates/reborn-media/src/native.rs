@@ -1059,73 +1059,6 @@ pub fn decode_image(path: &Path, max_w: u32, max_h: u32) -> Result<(u32, u32, Ve
     b.truncate(w as usize * h as usize * 4);
     Ok((w, h, b))
 }
-/// Deterministic sidecar preference, shared by playback and collection artwork.
-/// Only candidate paths are retained; failed images fall through to the next cover.
-/// Names in priority order (any case, .jpg/.jpeg/.png/.webp): cover, folder,
-/// front, album, albumart, artwork; then Windows Media Player's
-/// AlbumArt_{GUID}_Large / AlbumArtSmall; finally, the only image in the folder
-/// (e.g. "<album>.jpg"). macOS "._*" companions never count.
-pub fn folder_artwork_candidates(parent: &Path) -> Result<Vec<String>, String> {
-    const STEMS: [&str; 6] = ["cover", "folder", "front", "album", "albumart", "artwork"];
-    const EXTENSIONS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
-    // Rank: named stems (stem-major, extension-minor), WMP large, WMP small.
-    let rank = |name: &str| -> Option<usize> {
-        let lower = name.to_ascii_lowercase();
-        let (stem, extension) = lower.rsplit_once('.')?;
-        let ext = EXTENSIONS.iter().position(|e| *e == extension)?;
-        if let Some(index) = STEMS.iter().position(|s| *s == stem) {
-            return Some(index * EXTENSIONS.len() + ext);
-        }
-        let base = STEMS.len() * EXTENSIONS.len();
-        if stem.starts_with("albumart_{") && stem.ends_with("}_large") {
-            return Some(base + ext);
-        }
-        (stem == "albumartsmall" || (stem.starts_with("albumart_{") && stem.ends_with("}_small")))
-            .then_some(base + EXTENSIONS.len() + ext)
-    };
-    let mut named: Vec<(usize, PathBuf)> = Vec::new();
-    let mut images: Vec<PathBuf> = Vec::new();
-    for entry in std::fs::read_dir(parent).map_err(|e| e.to_string())? {
-        let Ok(entry) = entry else { continue };
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with("._") || !entry.file_type().is_ok_and(|kind| kind.is_file()) {
-            continue;
-        }
-        if let Some(index) = rank(&name) {
-            named.push((index, entry.path()));
-        } else if name
-            .rsplit_once('.')
-            .is_some_and(|(_, e)| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
-        {
-            images.push(entry.path());
-        }
-    }
-    named.sort();
-    let mut out: Vec<String> = named
-        .into_iter()
-        .filter_map(|(_, p)| p.file_name()?.to_str().map(str::to_owned))
-        .collect();
-    if out.is_empty() && images.len() == 1 {
-        out.extend(
-            images[0]
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(str::to_owned),
-        );
-    }
-    Ok(out)
-}
-pub fn folder_artwork(media: &Path, side: u32) -> Result<Vec<u8>, String> {
-    let parent = media.parent().ok_or("media has no parent")?;
-    for name in folder_artwork_candidates(parent)? {
-        if let Ok(pixels) = external_artwork(&parent.join(name), side) {
-            return Ok(pixels);
-        }
-    }
-    Err("no usable folder artwork".into())
-}
-
 impl Drop for Decoder {
     fn drop(&mut self) {
         // SAFETY: unique context is closed exactly once.
@@ -1136,6 +1069,7 @@ impl Drop for Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::folder_artwork_candidates;
     fn fixture(n: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../assets/fixtures")
@@ -2581,7 +2515,9 @@ mod metadata_tests {
         std::fs::write(root.join("Cover.JPG"), b"corrupt").unwrap();
         std::fs::copy(path("artwork-external.webp"), root.join("Album.WEBP")).unwrap();
         assert_eq!(
-            folder_artwork(&root.join("track.flac"), 160).unwrap().len(),
+            crate::folder_artwork(&root.join("track.flac"), 160)
+                .unwrap()
+                .len(),
             160 * 160 * 4
         );
         std::fs::remove_dir_all(root).unwrap();

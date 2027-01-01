@@ -702,10 +702,7 @@ mod tests {
         let cancel = Cancel::new().unwrap();
         cancel.cancel();
         assert!(cancel.is_cancelled());
-        assert_eq!(
-            load(&key, &key.pin().unwrap(), ART_SIZE, &cancel),
-            (None, false)
-        );
+        assert_eq!(load(&key, &key.pin().unwrap(), ART_SIZE, &cancel), None);
         std::fs::remove_file(root.join("FoLdEr.PNG")).unwrap();
         assert!(key.load_cover(ART_SIZE, &Cancel::new().unwrap()).is_none());
         std::fs::remove_dir_all(root).unwrap();

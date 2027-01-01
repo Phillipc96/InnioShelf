@@ -4045,6 +4045,22 @@ fn covers_are_requested_while_missing_and_drawn_once_resident() {
     };
     assert_ne!(art_key(&loose("One")), art_key(&loose("Two")));
     assert_eq!(art_key(&loose("One")), art_key(&loose("One")));
+    // Episodes of one show and films of one series each have their own.
+    let kind = |path: &str, podcast, codec: &str| Track {
+        path: path.into(),
+        album: "Show".into(),
+        podcast,
+        codec: codec.into(),
+        ..Default::default()
+    };
+    assert_ne!(
+        art_key(&kind("/m/1.mp3", true, "mp3")),
+        art_key(&kind("/m/2.mp3", true, "mp3"))
+    );
+    assert_ne!(
+        art_key(&kind("/m/1.mkv", false, "h264/aac")),
+        art_key(&kind("/m/2.mkv", false, "h264/aac"))
+    );
     ui.set_resident_thumbs(keys);
     let quads = ui.draw(&m, &tracks, false);
     assert!(quads.iter().any(|q| matches!(q.tex, Tex::Thumb(_))));

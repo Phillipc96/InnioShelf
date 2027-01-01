@@ -275,7 +275,8 @@ mod tests {
         let mut file = crate::MediaFile::open(path, crate::Cancel::new().unwrap()).unwrap();
         assert!(file.metadata.codec.contains('/'), "{}", file.metadata.codec);
         assert!(file.metadata.artwork);
-        assert_eq!(file.artwork(64).unwrap().len(), 64 * 64 * 4);
+        // The film has no cover inside; its frame is the thumbnail's, last in the cover's order.
+        assert!(file.artwork(64).is_err());
         let mut video = Video::open(path, 480, 360, false).unwrap();
         let info = video.info.clone();
         assert!(

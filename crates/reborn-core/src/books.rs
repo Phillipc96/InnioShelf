@@ -104,6 +104,21 @@ pub(crate) fn subdivision(name: &str) -> bool {
             || (name == "side" && number.len() == 1))
 }
 
+/// Whether a folder holds only a part of what the folder above it is, which then may have the
+/// cover: a disc of an album or a book, or a season of a show.
+pub fn part_folder(name: &str) -> bool {
+    let folded = fold(name);
+    let season = ["season", "staffel"]
+        .iter()
+        .find_map(|word| folded.strip_prefix(word));
+    subdivision(name) || season.is_some_and(|n| n.trim().parse::<u16>().is_ok())
+}
+
+/// The stable key of the book a file is a part of (`Book::key`).
+pub(crate) fn book_key(track: &Track) -> String {
+    identity(track).0
+}
+
 /// Whether a name can fold to one of the names above at all: they all begin with one of three
 /// letters. Asked of every folder of every song when the library loads, so nothing is copied.
 fn worth_folding(name: &str) -> bool {
@@ -1464,6 +1479,8 @@ mod tests {
         assert_eq!(natural("b", "A"), Ordering::Greater);
         assert!(subdivision("CD1") && subdivision("Disc 02") && subdivision("Part 3"));
         assert!(subdivision("Side A") && subdivision("Teil 2"));
+        assert!(part_folder("CD1") && part_folder("Season 1") && part_folder("Staffel 02"));
+        assert!(!part_folder("Seasons") && !part_folder("Season of Mists"));
         assert!(!subdivision("Discovery") && !subdivision("Part of Me") && !subdivision("CD"));
     }
 

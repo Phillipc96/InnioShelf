@@ -500,6 +500,11 @@ pub struct Track {
     /// picture is not this album's cover. Set when the library loads, never stored.
     #[serde(skip)]
     pub shared_folder: bool,
+    /// Where its album's or book's picture may come from when neither this file nor its folder has
+    /// one (`albums::mark_covers`), one list for all of its songs. Set when the library loads,
+    /// never stored.
+    #[serde(skip)]
+    pub album_covers: Option<std::sync::Arc<[albums::CoverSong]>>,
 }
 
 /// The largest left/right balance in dB (Settings > Sound > Balance).

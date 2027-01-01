@@ -53,7 +53,6 @@
 /* video.c */
 int rb_video_codec(enum AVCodecID id);
 int rb_video_unplayable_codec(enum AVCodecID id);
-int rb_video_thumbnail(const char *path, uint8_t *rgba, int side);
 
 typedef struct {
   atomic_int cancelled;
@@ -1739,8 +1738,6 @@ int rb_media_art(RbMedia *m, uint8_t *out, int side) {
     error = r; /* A corrupt first cover must not hide a later valid cover. */
 
   }
-  /* A film without a cover of its own: one of its pictures. */
-  if (m->video_path) return rb_video_thumbnail(m->video_path, out, side);
   return error;
 }
 

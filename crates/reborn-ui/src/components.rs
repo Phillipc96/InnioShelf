@@ -40,7 +40,8 @@ pub fn output_label(output: &AudioOutput) -> String {
 
 /// A stable identity for the cover shared by every track of one album. A song
 /// without an album is its own cover (#43): songs of one folder or one artist
-/// can each carry a different picture.
+/// can each carry a different picture. So is a podcast episode or a film, whatever album or
+/// show its tags name.
 pub fn art_key(track: &Track) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     let mut feed = |bytes: &[u8]| {
@@ -51,7 +52,7 @@ pub fn art_key(track: &Track) -> u64 {
         hash ^= 0xff;
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     };
-    if track.album.is_empty() {
+    if track.album.is_empty() || track.podcast || track.is_video() {
         feed(track.source_id.as_bytes());
         feed(track.path.to_string_lossy().as_bytes());
     } else {
