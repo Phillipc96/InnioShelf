@@ -1,6 +1,60 @@
 {
- "serial": 1798824282,
+ "serial": 1798830455,
  "apps": {
+  "book-reader": {
+   "revision": 1,
+   "source_hash": "45459312c17ee89accfe8c7b803b5c446b3804bc75bd8a6f57fd3d593a52664d",
+   "recipe": 1,
+   "added": "2027-01-01",
+   "updated": "2027-01-01",
+   "package": "book-reader/1-app-0072d0bf.tar.gz",
+   "sha256": "0072d0bfff46a451417d23cb36ea6c5bdfc7eba6520c8b8fd1a784cd70c0bfee",
+   "size": 590550,
+   "unpacked": 1262569,
+   "zip": "book-reader/1-app-e1cc4a88.zip",
+   "pictures": [
+    {
+     "path": "book-reader/1-1-start-98d914b9.webp",
+     "sha256": "98d914b9bbd61dfbd7006fc4958b87c160228b1f2369714dc80b9dfc38ee6e50"
+    },
+    {
+     "path": "book-reader/1-2-books-a31f8081.webp",
+     "sha256": "a31f8081c5b708ff9c05181062f7c5a7634131bff13b345276ec394faffbd711"
+    },
+    {
+     "path": "book-reader/1-3-page-41bc6719.webp",
+     "sha256": "41bc67194e38a08cf9e406ad686b1ac31c3dc4434c83f6b7fe92c1c1c1d908b6"
+    },
+    {
+     "path": "book-reader/1-4-menu-72494a39.webp",
+     "sha256": "72494a390162f93fcab0d9ecb29614f50cdab43fa79424dd6f876f00ee4e930e"
+    },
+    {
+     "path": "book-reader/1-5-text-e6f500ee.webp",
+     "sha256": "e6f500ee8eb703f1cfe13533191c45b3a1d24c70e0786a03954d272128245df6"
+    },
+    {
+     "path": "book-reader/1-6-sepia-df697066.webp",
+     "sha256": "df69706636b9cba249253233864aafb48d3dc428f2c28ea8bd52e0bd222f8c8f"
+    }
+   ],
+   "icon": {
+    "path": "book-reader/1-icon-f3a1bd2a.webp",
+    "sha256": "f3a1bd2a649e91b98c1f1c8b8b7809c3baeb66b249700ba3ccf6e6b7c87980c5"
+   },
+   "name": "Books",
+   "author": "SchulzCode",
+   "description": "Reads the books on your player: EPUB, FB2, HTML, Markdown and plain text, with chapters and bookmarks.",
+   "version": "1",
+   "category": "reading",
+   "license": "MIT",
+   "api": 2,
+   "permissions": [
+    "files"
+   ],
+   "repository": "https://github.com/SchulzCode/Y2Reborn",
+   "commit": ""
+  },
   "cartridge": {
    "revision": 2,
    "source_hash": "43ade8dc0a63872268bb1db82454609913765fea954e57d508f670f2f90ba4f2",

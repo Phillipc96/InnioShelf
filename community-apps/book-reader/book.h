@@ -54,6 +54,9 @@ struct format {
 };
 extern const format epub, whole;     /* epub.c; whole.c: a book in one document */
 
+/* The guide that comes with the app, as a path. It lies in `assets`, where the store takes no .md. */
+#define GUIDE "Welcome to Books.md"
+
 const format *format_of(const char *name);               /* NULL: no book */
 book *book_open(y2_program *, const char *path, const char **problem);
 void book_close(book *);

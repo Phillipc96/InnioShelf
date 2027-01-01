@@ -1,6 +1,7 @@
 /* What all formats share: opening, the contents, and how far a place is. SPDX-License-Identifier: MIT */
 #include "book.h"
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,7 +32,7 @@ book *book_open(y2_program *p, const char *path, const char **problem) {
     *problem = "This is no book the app can read.";
     if (b->format && (size_t)snprintf(b->path, sizeof(b->path), "%s", path) < sizeof(b->path)) {
         name_after_file(b);
-        b->fd = y2_open_file(p, path);
+        b->fd = strcmp(path, GUIDE) ? y2_open_file(p, path) : open("assets/welcome.txt", O_RDONLY | O_CLOEXEC);
         if (b->fd < 0) *problem = errno == ENOENT ? "The file isn’t there. Is the SD card in the player?" : strerror(errno);
         else *problem = b->format->open(b);
         tidy(b->title);

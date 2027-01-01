@@ -9,7 +9,6 @@
 /* As in y2reborn.c, whose lists can't wait for a cover. */
 enum { LIST_X = 10, LIST_Y = 42, LIST_END = 254, ROW = 45, ROWS = 7, LATEST = 4 };
 enum { ALL_BOOKS = -1, FOLDERS = -2, LOOK = -3 };      /* rows that are no book */
-static const char no_books[] = "Copy books into a folder named Books, over USB or with Wi-Fi Share. EPUB, FB2, TXT, HTML and Markdown work.";
 
 bool answered(shelf *s, int answer) {
     if (answer == Y2_MUST_END) s->end = true;
@@ -63,16 +62,15 @@ static void draw_row(const list *l, int index, int y) {
     if (!r) y2_draw_icon(p, Y2_ICON_OPENS, LIST_END - 26, y + 15, 15, Y2_DIM);
 }
 static void draw_card(const list *l) {
-    static const char *const hints[] = {"Every book in the folders named Books, from A to Z.", "Open a book that lies in another folder.",
+    static const char *const hints[] = {"Copy books into a folder named Books, over USB or with Wi-Fi Share. They are listed here from A to Z.", "Open a book that lies in another folder.",
                                         "Text size, font, line spacing and the colour of the page."};
     y2_program *p = l->s->p;
     int what = l->rows[l->at], middle = Y2_CARD_X + Y2_CARD_W / 2;
     y2_round(p, 268, LIST_Y, 202, 308, 16, Y2_GLASS_FAINT);
     if (what < 0) {
-        bool none = what == ALL_BOOKS && !l->books;
-        y2_write(p, Y2_CARD_X, Y2_CARD_Y, Y2_CARD_W, none ? "No Books Yet" : what == ALL_BOOKS ? "All Books" : what == FOLDERS ? "Browse Folders" : "Text",
+        y2_write(p, Y2_CARD_X, Y2_CARD_Y, Y2_CARD_W, what == ALL_BOOKS ? "All Books" : what == FOLDERS ? "Browse Folders" : "Text",
                  Y2_S15, Y2_TEXT, Y2_LEFT);
-        y2_write_lines(p, Y2_CARD_X, Y2_CARD_Y + 30, Y2_CARD_W, 12, none ? no_books : hints[-what - 1], Y2_R13, Y2_MUTED, Y2_LEFT);
+        y2_write_lines(p, Y2_CARD_X, Y2_CARD_Y + 30, Y2_CARD_W, 12, hints[-what - 1], Y2_R13, Y2_MUTED, Y2_LEFT);
         return;
     }
     const record *r = &l->s->all[what];
@@ -138,7 +136,6 @@ static void all_books(shelf *s) {
     int *rows = books_of(s, false, &l.count);
     l.rows = rows;
     l.books = l.count;
-    if (!l.count) answered(s, y2_message(s->p, "No Books Yet", no_books));
     while (l.count && !s->end && answered(s, choose(&l))) read_book(s, rows[l.at]);
     free(rows);
 }

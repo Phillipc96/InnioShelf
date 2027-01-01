@@ -153,6 +153,13 @@ void learn(shelf *s, int which, const book *b) {
     memcpy(r->author, b->author, sizeof(r->author));
     r->known = true;
 }
+/* Until it was read to its end, or while there is nothing else. */
+static void offer_guide(shelf *s) {
+    int guide = record_of(s, GUIDE);
+    bool others = false;
+    for (int i = 0; i < s->count; i++) others |= i != guide && s->all[i].there;
+    if (guide >= 0) s->all[guide].there = !others || !s->all[guide].finished;
+}
 /* False when the owner doesn't want to wait, or the app has to end. */
 static bool go_on(shelf *s) {
     for (y2_event e; (e = y2_wait(s->p, 0)).kind != Y2_NOTHING;) {
@@ -179,6 +186,7 @@ void look_for_books(shelf *s) {
         if (fd >= 0) { s->all[i].there = true; close(fd); }
     }
     follow_moved(s);
+    offer_guide(s);
     int left = 0, done = 0;
     for (int i = 0; i < s->count; i++) left += s->all[i].there && !s->all[i].known && format_of(s->all[i].path)->names_itself;
     for (int i = 0; i < s->count && done < left; i++) {

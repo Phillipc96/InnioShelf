@@ -308,7 +308,15 @@ class Pages(unittest.TestCase):
 
     def test_nothing_there(self):
         with tempfile.TemporaryDirectory() as folder:
-            self.run_app(Path(folder), False, 'wait 200; select; wait 200; select; wheel 1; select; wait 100; select; wait 100; end')
+            # The guide is the only book: read to its end, it stays, and it makes room when there is another.
+            read = 'wait 300; select; wait 300; select; wait 500; ' + 'quieter; ' * 30 + 'wait 300; back; wait 200; back; wait 100; wheel 1; select; wait 100; select; wait 100; end'
+            guide = self.run_app(Path(folder), False, read)['books'].split('\t')
+            self.assertEqual((guide[0], guide[5], guide[7]), ('Welcome to Books.md', '1000', '1'))
+            books = Path(folder) / 'internal/Books'
+            books.mkdir(parents=True)
+            (books / 'a.txt').write_text('A book.')
+            there = self.run_app(Path(folder), True, 'wait 300; select; wait 300; select; wait 500; end')['books'].splitlines()
+            self.assertEqual([line.split('\t')[0] for line in there if line.split('\t')[6] == '2'], ['internal/Books/a.txt'])
 
 
 if __name__ == '__main__':
