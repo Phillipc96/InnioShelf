@@ -16,7 +16,11 @@ use reborn_core::{
     },
     Track,
 };
-use reborn_library::history::{self, Clock, History, Outside};
+use reborn_library::history::{
+    self,
+    share::{unshare, Shared},
+    Clock, History, Outside,
+};
 use reborn_platform::lastfm;
 use std::{
     collections::HashSet,
@@ -108,6 +112,8 @@ pub(super) enum Job {
     },
     Clear,
     Fetched(Fetched),
+    /// The copy for the app that opens.
+    Share(Shared),
     /// Everything is on disk (the player goes off).
     Settle(Sender<()>),
 }
@@ -133,12 +139,13 @@ pub(super) struct Flags {
 }
 
 impl Handle {
-    pub fn spawn(root: PathBuf) -> Option<Self> {
+    pub fn spawn(root: PathBuf, share: PathBuf) -> Option<Self> {
         let (jobs, inbox) = channel();
         let (outbox, replies) = channel();
         let flags = Arc::new(Flags::default());
         let worker = Worker {
             root,
+            share,
             outbox,
             jobs: jobs.clone(),
             flags: flags.clone(),
@@ -189,6 +196,8 @@ struct Known {
 
 struct Worker {
     root: PathBuf,
+    /// The copy of the history for an app.
+    share: PathBuf,
     outbox: Sender<Reply>,
     /// For the thread that asks Last.fm.
     jobs: Sender<Job>,
@@ -201,6 +210,8 @@ struct Worker {
 
 impl Worker {
     fn run(mut self, inbox: &Receiver<Job>) {
+        // For the app that was open until now.
+        unshare(&self.share);
         let mut history = None;
         while let Ok(job) = inbox.recv() {
             let from_outside = matches!(job, Job::Fetched(_));
@@ -308,6 +319,10 @@ impl Worker {
                 }
                 self.show();
                 Ok(())
+            }
+            Job::Share(about) => {
+                let tracks = history::read_library(&self.root.join("library.db"))?;
+                h.share(&tracks, about, &self.share)
             }
             Job::Clear => {
                 h.clear()?;

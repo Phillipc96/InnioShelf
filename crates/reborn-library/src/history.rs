@@ -19,6 +19,8 @@ use std::{
     time::Duration,
 };
 
+pub mod share;
+
 /// Plays are kept for good up to this many (some 25 years at 30 a day), then the oldest go.
 const MOST_PLAYS: i64 = 300_000;
 /// Taste is read from this long ago on: older plays would count for next to nothing.
@@ -272,10 +274,8 @@ impl History {
             .map_err(err)
     }
 
-    /// What taste is read from, as of `now`.
-    pub fn record(&self, now: i64) -> Result<Record, String> {
-        let mut out = Record::default();
-        let mut at: HashMap<i64, u32> = HashMap::new();
+    /// Every song that played, was marked or counted, with its row.
+    fn songs(&self) -> Result<Vec<(i64, Song)>, String> {
         let mut query = self
             .c
             .prepare(
@@ -299,8 +299,14 @@ impl History {
                 Ok((r.get::<_, i64>(0)?, song))
             })
             .map_err(err)?;
-        for song in songs {
-            let (id, song) = song.map_err(err)?;
+        songs.collect::<Result<_, _>>().map_err(err)
+    }
+
+    /// What taste is read from, as of `now`.
+    pub fn record(&self, now: i64) -> Result<Record, String> {
+        let mut out = Record::default();
+        let mut at: HashMap<i64, u32> = HashMap::new();
+        for (id, song) in self.songs()? {
             at.insert(id, out.songs.len() as u32);
             out.songs.push(song);
         }

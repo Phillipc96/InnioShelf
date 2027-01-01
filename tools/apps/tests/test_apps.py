@@ -261,6 +261,15 @@ class Hints(unittest.TestCase):
             self.assertNotRegex(said, r"@ann|<b>|\[a\]|https://x")
         self.assertNotIn("Hints from the app standard", submission.request_text(json.loads(about()), wish, {**report, "hints": []}, "ann", 7, None, []))
 
+    def test_a_history_and_the_internet_never_meet(self):
+        with self.assertRaisesRegex(Problem, "go together"):
+            source.manifest({**files(), "manifest.json": about(api=5, permissions=["listening", "network"])})
+        report, wish = {"commit": "a" * 40, "size": 2048, "hints": []}, submission.wishes(event())
+        now = json.loads(about(permissions=["network"]))
+        for before, warned in ((["listening"], True), (["network", "listening"], False), ([], False), (None, False)):
+            text = submission.request_text(now, wish, report, "ann", 7, before, [])
+            self.assertEqual("It had `listening` before" in text, warned, before)
+
     def test_no_or_odd_hints_say_nothing(self):
         for hints in ([], None, "text", {"a": 1}):
             self.assertEqual(submission.advice({"hints": hints}), "")
