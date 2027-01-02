@@ -1,10 +1,9 @@
 //! Library thumbnails: bounded background decoding with an on-disk cache.
 //! Native decoding never runs on the UI thread.
-use reborn_core::Track;
+use crate::cover::Key;
 use reborn_graphics::{ART_SIZE, THUMB_SIZE};
-use reborn_media::{external_artwork, folder_artwork_candidates, Cancel, MediaFile};
+use reborn_media::Cancel;
 use reborn_observability::isolated;
-use reborn_platform::storage::{pin_track, PinnedTrack};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
@@ -14,102 +13,16 @@ use std::{
     },
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Key {
-    pub source: String,
-    pub id: i64,
-    path: PathBuf,
-    size: u64,
-    mtime: i64,
-    mount: Option<u64>,
-    embedded: bool,
-    music: PathBuf,
-}
-impl Key {
-    pub fn new(track: &Track, mount: Option<u64>, music: &Path) -> Self {
-        Self {
-            source: track.source_id.clone(),
-            id: track.id,
-            path: track.path.clone(),
-            size: track.size,
-            mtime: track.mtime,
-            mount,
-            embedded: track.artwork,
-            music: music.into(),
-        }
-    }
-    /// Size and modification time of the file, part of a cache file's name.
-    fn revision(&self) -> (u64, i64) {
-        (self.size, self.mtime)
-    }
-    /// The folder's cover images as they are now (names, sizes, modification
-    /// times; 0 for none), part of a cache file's name: a `cover.jpg` deleted,
-    /// added or replaced changes it while the song files stay the same, and the
-    /// old thumbnail stayed in Cover Flow (Y2Reborn #105). One folder listing per
-    /// thumbnail, on the worker thread.
-    fn folder_revision(&self) -> u64 {
-        let path = if self.path.is_absolute() {
-            self.path.clone()
-        } else {
-            self.music.join(&self.path)
-        };
-        let Some(folder) = path.parent() else {
-            return 0;
-        };
-        let names = folder_artwork_candidates(folder).unwrap_or_default();
-        if names.is_empty() {
-            return 0;
-        }
-        // FNV-1a: the same value on every run and every Rust version.
-        let mut hash = 0xcbf2_9ce4_8422_2325u64;
-        let mut add = |bytes: &[u8]| {
-            for byte in bytes {
-                hash = (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
-            }
-        };
-        for name in names {
-            let (size, modified) = std::fs::metadata(folder.join(&name))
-                .map(|m| {
-                    let modified = m
-                        .modified()
-                        .ok()
-                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                        .map_or(0, |d| d.as_nanos());
-                    (m.len(), modified)
-                })
-                .unwrap_or((0, 0));
-            add(name.as_bytes());
-            add(&size.to_le_bytes());
-            add(&modified.to_le_bytes());
-        }
-        hash.max(1)
-    }
-    /// The cover as `side` x `side` RGBA, if the file is still the one this key names.
-    pub fn load_cover(&self, side: usize, cancel: &Cancel) -> Option<Vec<u8>> {
-        let source = self.pin()?;
-        let (pixels, _) = load(self, &source, side, cancel);
-        let pixels = pixels.filter(|v| v.len() == side * side * 4)?;
-        source.is_current().then_some(pixels)
-    }
-    fn pin(&self) -> Option<Arc<PinnedTrack>> {
-        let track = Track {
-            source_id: self.source.clone(),
-            path: self.path.clone(),
-            ..Default::default()
-        };
-        let pin = pin_track(&track, &self.music).ok()?;
-        (pin.mount_id() == self.mount
-            && pin.matches_revision(self.size, self.mtime)
-            && pin.is_current())
-        .then(|| Arc::new(pin))
-    }
-}
 /// What supplies a picture: a track's cover or a downloaded station logo.
 pub enum Art {
     Track(Key),
     // The benchmark build shares this file and decodes covers only.
     #[allow(dead_code)]
-    Logo(PathBuf),
+    Logo {
+        file: PathBuf,
+        /// An app's icon, which fills its square; a station's logo gets a tile.
+        icon: bool,
+    },
 }
 impl From<Key> for Art {
     fn from(key: Key) -> Self {
@@ -117,17 +30,20 @@ impl From<Key> for Art {
     }
 }
 impl Art {
-    /// The picture as a `side` x `side` RGBA square: a cover, or a logo on its tile.
+    /// The picture as a `side` x `side` RGBA square: a cover, a logo on its tile, or an icon.
     fn load(&self, side: usize, cancel: &Cancel) -> Option<Vec<u8>> {
         match self {
             Self::Track(key) => key.load_cover(side, cancel),
-            Self::Logo(path) => {
+            Self::Logo { file, icon } => {
                 let _cpu_hint = reborn_platform::workload::CpuWorkloadLease::acquire_workload_hint(
                     reborn_platform::workload::Class::ArtworkDecode,
                 );
-                reborn_media::logo_image(path, side as u32)
+                reborn_media::logo_image(file, side as u32)
                     .ok()
-                    .and_then(|fitted| reborn_ui::art::logo_tile(&fitted))
+                    .and_then(|fitted| match icon {
+                        true => Some(reborn_ui::art::icon_tile(fitted)),
+                        false => reborn_ui::art::logo_tile(&fitted),
+                    })
             }
         }
     }
@@ -135,14 +51,14 @@ impl Art {
     fn folder_revision(&self) -> u64 {
         match self {
             Self::Track(key) => key.folder_revision(),
-            Self::Logo(_) => 0,
+            Self::Logo { .. } => 0,
         }
     }
     /// Size and modification time of the source, part of a cache file's name.
     fn revision(&self) -> (u64, i64) {
         match self {
             Self::Track(key) => key.revision(),
-            Self::Logo(path) => std::fs::metadata(path)
+            Self::Logo { file, .. } => std::fs::metadata(file)
                 .map(|m| {
                     (
                         m.len(),
@@ -164,12 +80,22 @@ pub struct Job {
     pub art: Art,
     pub cache: PathBuf,
 }
+/// What a picture is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Slot {
+    /// A list's thumbnail, `THUMB_SIZE`.
+    Thumb,
+    /// Cover Flow's centre, `ART_SIZE`.
+    Centre,
+    /// Now Playing's picture, `ART_SIZE`: the song's cover or the station's logo.
+    Playing,
+}
 pub struct Reply {
     pub thumb: u64,
-    /// A full-resolution (`ART_SIZE`) cover for Cover Flow's centre, not a thumbnail.
+    // The benchmark build asks for thumbnails only.
     #[allow(dead_code)]
-    pub full: bool,
-    /// `THUMB_SIZE` RGBA, square (the look shapes it), or `None` when the track has no cover.
+    pub slot: Slot,
+    /// RGBA in the slot's size, square (the look shapes it), or `None` without a cover.
     pub rgba: Option<Vec<u8>>,
     pub decode_ms: f64,
     pub cache_hit: bool,
@@ -177,17 +103,18 @@ pub struct Reply {
 #[derive(Default)]
 struct Shared {
     queue: VecDeque<Job>,
+    /// Now Playing's picture, before everything else; the latest request wins.
+    playing: Option<Job>,
     /// Cover Flow's centre cover at full resolution; the latest request wins.
     cover: Option<Job>,
     current: Option<u64>,
     stop: bool,
-    /// Replies sent and not yet taken by the player, by cover and whether it
-    /// is a full-resolution one. Such a cover is not decoded again: while the
+    /// Replies sent and not yet taken by the player, by cover and slot. Such a cover is not decoded again: while the
     /// player takes fewer replies per pass than the worker makes (a cached
     /// thumbnail takes a few milliseconds), asking again on every pass would
     /// fill the channel with copies, delay every new cover behind them and
     /// hold their pixels in memory.
-    unread: HashMap<(u64, bool), u32>,
+    unread: HashMap<(u64, Slot), u32>,
 }
 /// Cached thumbnails are at most this many files, one per album (about 72 MB):
 /// a 30 000-song library has about 2 500 albums.
@@ -231,7 +158,7 @@ impl Worker {
             .filter(|job| {
                 !self.failed.contains(&job.thumb)
                     && Some(job.thumb) != current
-                    && !shared.unread.contains_key(&(job.thumb, false))
+                    && !shared.unread.contains_key(&(job.thumb, Slot::Thumb))
             })
             .collect();
         shared.queue = queue;
@@ -246,8 +173,20 @@ impl Worker {
         let Ok(mut shared) = lock.lock() else {
             return;
         };
-        if !shared.unread.contains_key(&(job.thumb, true)) {
+        if !shared.unread.contains_key(&(job.thumb, Slot::Centre)) {
             shared.cover = Some(job);
+            wake.notify_one();
+        }
+    }
+    /// Decode Now Playing's picture before anything else.
+    #[allow(dead_code)]
+    pub fn want_playing(&mut self, job: Job) {
+        let (lock, wake) = &*self.shared;
+        let Ok(mut shared) = lock.lock() else {
+            return;
+        };
+        if !shared.unread.contains_key(&(job.thumb, Slot::Playing)) {
+            shared.playing = Some(job);
             wake.notify_one();
         }
     }
@@ -268,7 +207,7 @@ impl Worker {
     fn taken(&self, reply: &Reply) {
         let (lock, _) = &*self.shared;
         if let Ok(mut shared) = lock.lock() {
-            let key = (reply.thumb, reply.full);
+            let key = (reply.thumb, reply.slot);
             if let Some(n) = shared.unread.get_mut(&key) {
                 *n -= 1;
                 if *n == 0 {
@@ -293,6 +232,7 @@ impl Worker {
         let (lock, _) = &*self.shared;
         lock.lock().is_ok_and(|mut shared| {
             shared.queue.clear();
+            shared.playing = None;
             shared.cover = None;
             shared.current.is_none()
         })
@@ -313,7 +253,8 @@ impl Drop for Worker {
 /// Beta 8.18: thumbnails are 128x128, decoded straight from the picture and
 /// cached as 4:2:0 YCbCr (corners are rounded after reading); older files are
 /// rebuilt once and removed. Beta 9.3.17: the name also carries the folder's
-/// covers (`Key::folder_revision`, Y2Reborn #105).
+/// covers (`Key::folder_revision`, Y2Reborn #105). The `.rgba` files beside them were Now
+/// Playing's, kept by the audio decoder until Beta 10.4.5; they go with the old ones.
 const THUMB_PREFIX: &str = "thumb4-";
 const LEGACY_THUMB_PREFIXES: [&str; 3] = ["thumb-", "thumb2-", "thumb3-"];
 const CACHED_BYTES: usize = THUMB_SIZE * THUMB_SIZE * 3 / 2;
@@ -431,7 +372,7 @@ fn run(shared: &(Mutex<Shared>, Condvar), tx: &Sender<Reply>) {
     let mut cached = 0usize;
     let mut counted = false;
     loop {
-        let (job, full) = {
+        let (job, slot) = {
             let Ok(mut guard) = lock.lock() else {
                 return;
             };
@@ -439,13 +380,17 @@ fn run(shared: &(Mutex<Shared>, Condvar), tx: &Sender<Reply>) {
                 if guard.stop {
                     return;
                 }
+                if let Some(job) = guard.playing.take() {
+                    guard.current = Some(job.thumb);
+                    break (job, Slot::Playing);
+                }
                 if let Some(job) = guard.cover.take() {
                     guard.current = Some(job.thumb);
-                    break (job, true);
+                    break (job, Slot::Centre);
                 }
                 if let Some(job) = guard.queue.pop_front() {
                     guard.current = Some(job.thumb);
-                    break (job, false);
+                    break (job, Slot::Thumb);
                 }
                 guard = match wake.wait(guard) {
                     Ok(g) => g,
@@ -461,7 +406,9 @@ fn run(shared: &(Mutex<Shared>, Condvar), tx: &Sender<Reply>) {
                         .filter(|e| {
                             let name = e.file_name();
                             let name = name.to_string_lossy();
-                            if LEGACY_THUMB_PREFIXES.iter().any(|p| name.starts_with(p)) {
+                            if LEGACY_THUMB_PREFIXES.iter().any(|p| name.starts_with(p))
+                                || name.ends_with(".rgba")
+                            {
                                 let _ = std::fs::remove_file(e.path());
                                 return false;
                             }
@@ -472,17 +419,17 @@ fn run(shared: &(Mutex<Shared>, Condvar), tx: &Sender<Reply>) {
                 .unwrap_or(0);
         }
         let started = std::time::Instant::now();
-        if full {
+        if slot != Slot::Thumb {
             let rgba = Cancel::new()
                 .ok()
                 .and_then(|cancel| isolated(|| job.art.load(ART_SIZE, &cancel)).ok().flatten());
             if let Ok(mut guard) = lock.lock() {
                 guard.current = None;
-                *guard.unread.entry((job.thumb, true)).or_insert(0) += 1;
+                *guard.unread.entry((job.thumb, slot)).or_insert(0) += 1;
             }
             let reply = Reply {
                 thumb: job.thumb,
-                full: true,
+                slot,
                 rgba,
                 decode_ms: started.elapsed().as_secs_f64() * 1000.,
                 cache_hit: false,
@@ -530,11 +477,11 @@ fn run(shared: &(Mutex<Shared>, Condvar), tx: &Sender<Reply>) {
         };
         if let Ok(mut guard) = lock.lock() {
             guard.current = None;
-            *guard.unread.entry((job.thumb, false)).or_insert(0) += 1;
+            *guard.unread.entry((job.thumb, slot)).or_insert(0) += 1;
         }
         let reply = Reply {
             thumb: job.thumb,
-            full: false,
+            slot,
             rgba,
             decode_ms: started.elapsed().as_secs_f64() * 1000.,
             cache_hit,
@@ -545,35 +492,12 @@ fn run(shared: &(Mutex<Shared>, Condvar), tx: &Sender<Reply>) {
     }
 }
 
-fn load(key: &Key, source: &PinnedTrack, side: usize, cancel: &Cancel) -> (Option<Vec<u8>>, bool) {
-    let _cpu_hint = reborn_platform::workload::CpuWorkloadLease::acquire_workload_hint(
-        reborn_platform::workload::Class::ArtworkDecode,
-    );
-    // The folder's cover first (one image for the whole album, chosen by the
-    // owner), the file's embedded picture only when the folder has none.
-    for name in folder_artwork_candidates(&source.sidecar_directory()).unwrap_or_default() {
-        if cancel.is_cancelled() {
-            break;
-        }
-        if let Ok(file) = source.open_sidecar(&name) {
-            if let Ok(pixels) = external_artwork(file.path(), side as u32) {
-                return (Some(pixels), false);
-            }
-        }
-    }
-    if key.embedded && !cancel.is_cancelled() {
-        if let Ok(mut media) = MediaFile::open(source.path(), cancel.clone()) {
-            if let Ok(pixels) = media.artwork(side as u32) {
-                return (Some(pixels), true);
-            }
-        }
-    }
-    (None, false)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cover::load;
+    use reborn_core::Track;
+    use reborn_media::{external_artwork, MediaFile};
     /// A 1x1 red PNG: a picture that differs from every fixture's artwork.
     const RED: &[u8] = &[
         137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2,
@@ -672,11 +596,14 @@ mod tests {
         std::fs::write(root.join("cache/thumb2-0000000000000007-1-1.t96"), b"old").unwrap();
         // And one named before the folder's covers were part of the name (9.3.17).
         std::fs::write(root.join("cache/thumb3-0000000000000007-1-1.t128"), b"old").unwrap();
+        // And Now Playing's own, from when the audio decoder read the covers (Beta 10.4.5).
+        std::fs::write(root.join("cache/7-1-1.rgba"), b"old").unwrap();
         let mut worker = Worker::spawn().unwrap();
         let first = reply(&mut worker, job(&root, &track, 7));
         assert!(!root.join("cache/thumb-0000000000000007-1-1.t96").exists());
         assert!(!root.join("cache/thumb2-0000000000000007-1-1.t96").exists());
         assert!(!root.join("cache/thumb3-0000000000000007-1-1.t128").exists());
+        assert!(!root.join("cache/7-1-1.rgba").exists());
         let cached: Vec<_> = std::fs::read_dir(root.join("cache"))
             .unwrap()
             .filter_map(Result::ok)
@@ -775,10 +702,7 @@ mod tests {
         let cancel = Cancel::new().unwrap();
         cancel.cancel();
         assert!(cancel.is_cancelled());
-        assert_eq!(
-            load(&key, &key.pin().unwrap(), ART_SIZE, &cancel),
-            (None, false)
-        );
+        assert_eq!(load(&key, &key.pin().unwrap(), ART_SIZE, &cancel), None);
         std::fs::remove_file(root.join("FoLdEr.PNG")).unwrap();
         assert!(key.load_cover(ART_SIZE, &Cancel::new().unwrap()).is_none());
         std::fs::remove_dir_all(root).unwrap();
@@ -810,6 +734,30 @@ mod tests {
             key.load_cover(ART_SIZE, &Cancel::new().unwrap()).unwrap(),
             embedded
         );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn in_a_folder_of_several_albums_a_songs_own_cover_wins() {
+        // Y2Reborn #323: one album's folder.jpg showed for every song beside it.
+        let root = std::env::temp_dir().join(format!("reborn-art-shared-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("cache")).unwrap();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fixtures");
+        std::fs::copy(fixtures.join("artwork.flac"), root.join("song.flac")).unwrap();
+        std::fs::write(root.join("folder.png"), RED).unwrap();
+        let mut track = fixture_track(&root, "song.flac", 1, true);
+        let mut worker = Worker::spawn().unwrap();
+        let folder = reply(&mut worker, job(&root, &track, 7));
+        track.shared_folder = true;
+        let own = reply(&mut worker, job(&root, &track, 7));
+        assert!(!own.cache_hit, "not the thumbnail made the other way round");
+        assert_ne!(own.rgba, folder.rgba);
+        assert!(reply(&mut worker, job(&root, &track, 7)).cache_hit);
+        // A song without a picture still gets the folder's.
+        track.artwork = false;
+        assert_eq!(reply(&mut worker, job(&root, &track, 8)).rgba, folder.rgba);
+        drop(worker);
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -935,7 +883,7 @@ mod tests {
                 names.push_str(&format!("{key:016x}\tno logo\t{}\n", s.name));
                 continue;
             };
-            let tile = Art::Logo(file).load(ART_SIZE, &Cancel::new().unwrap());
+            let tile = Art::Logo { file, icon: false }.load(ART_SIZE, &Cancel::new().unwrap());
             if let Some(tile) = &tile {
                 tiles += 1;
                 std::fs::write(out.join(format!("{key:016x}.rgba")), tile).unwrap();

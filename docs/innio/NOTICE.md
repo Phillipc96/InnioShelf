@@ -1,8 +1,12 @@
 # Attribution and distribution
 
-InnioShelf builds on [Reborn baseline-322](https://github.com/SchulzCode/Y2Reborn/tree/db91c21b9bc976b7e03f406efdc2a9247e70a96f) under the [MIT license](../../LICENSE). Copyright © 2026 Reborn contributors. The same license covers the InnioShelf additions. This source release includes the project's vendored Rust dependencies with their original notices. See also [Open Sans](../../assets/fonts/OpenSans-OFL.txt), [AutoEq](../../assets/eq/LICENSE-AutoEq.txt) and the individual licenses under skins.
+InnioShelf builds on [Reborn Beta 10.6](https://github.com/SchulzCode/Y2Reborn/tree/a030e67844d5cd94f6cb032aa5a39740b8b3ebd9) under the [MIT license](../../LICENSE). Copyright © 2026 Reborn contributors. The same license covers the InnioShelf additions. This source release includes the project's vendored Rust dependencies with their original notices. See also [Open Sans](../../assets/fonts/OpenSans-OFL.txt), [AutoEq](../../assets/eq/LICENSE-AutoEq.txt) and the individual licenses under skins.
 
 [Audiobookshelf](https://github.com/advplyr/audiobookshelf) is a separate server project. Users supply their own server, account and media. No user library or account is distributed here.
+
+## v18 source files
+
+Use this tag for the app. The [platform patch and build notes](UPDATES.md#reproducing-v18) identify the Y2Linux revision and local changes. The [baseline 384 release](https://github.com/SchulzCode/Y2Linux/releases/tag/baseline-384) provides the Linux 6.18.71 archive, Buildroot legal information, third-party sources, build packages and toolchain sources. The build uses FFmpeg 9.0.3. The platform patch also pins the updated Alpine libxml2 host package.
 
 ## Device images
 

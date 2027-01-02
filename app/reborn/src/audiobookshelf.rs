@@ -84,6 +84,9 @@ impl Saved {
                 duration_ms: self.tracks.iter().map(|t| t.duration_ms).sum(),
                 art: None,
                 series: None,
+                podcast: false,
+                place: Default::default(),
+                added: (0, 0),
             },
         }
     }
@@ -207,7 +210,6 @@ pub struct Client {
     next_for: Option<String>,
     browser: browse::Browser,
     prepared_detail: Option<String>,
-    cover_owner: Option<crate::runtime::ArtOwner>,
     streaming: Option<String>,
     opening: bool,
     stream_progress: Option<(String, u64, u64, u64)>,
@@ -901,6 +903,9 @@ fn fetch(
         duration_ms: tracks.iter().map(|t| t.duration_ms).sum(),
         art: None,
         series: None,
+        podcast: false,
+        place: Default::default(),
+        added: (0, 0),
     };
     Ok(Download {
         chapters: chapters::parse(media, &tracks),
@@ -1180,12 +1185,6 @@ impl super::Runtime {
         self.art_square.clear();
         self.ui.accent = 0;
         self.dirty.mark_render();
-        self.abs.cover_owner = crate::runtime::art_owner_of(&self.model);
-        if let Some(track) = self.model.current() {
-            self.abs
-                .browser
-                .queue_now_cover(&self.root, track, self.model.generation);
-        }
         self.log.emit(
             reborn_observability::Level::Info,
             "audio",
@@ -1194,8 +1193,7 @@ impl super::Runtime {
             None,
             json!({
                 "generation":self.model.generation,
-                "load_ms":load_start.elapsed().as_millis() as u64,
-                "cover_queued":self.abs.cover_owner.is_some()
+                "load_ms":load_start.elapsed().as_millis() as u64
             }),
         );
         Ui::show_abs_playback(&mut self.model);
@@ -1204,13 +1202,6 @@ impl super::Runtime {
         self.prepare_detail();
         if !self.abs.ready {
             return;
-        }
-        if let Some(bytes) = self.abs.browser.poll_now_cover(self.model.generation) {
-            let owner = crate::runtime::art_owner_of(&self.model);
-            if !self.art && owner.is_some() && self.abs.cover_owner == owner {
-                self.ui.accent = reborn_ui::art::accent_from_rgba(&bytes);
-                self.show_art(bytes, owner);
-            }
         }
         let file = self.root.join("state/audiobookshelf.json");
         self.refresh_abs_chapters();

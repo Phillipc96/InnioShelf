@@ -124,6 +124,9 @@ fn home(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
         }
         c.text_mid(72., y + 36., 330., &detail, Face::R11, color::MUTED);
         c.icon(Icon::Chevron, WIDTH - 36., y + ROW_H / 2., 16., color::DIM);
+        if playlist.is_some_and(|p| ui.facts(tracks, p).from_apps) {
+            components::cloud(c, WIDTH - 50., y + ROW_H / 2.);
+        }
     }
     c.mark_moving(Moving::List {
         start: rows_start,
@@ -139,7 +142,10 @@ fn home(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
     let hint = if ui.playlists.loading && ui.playlists.lists.is_empty() {
         Some("Looking for playlists…")
     } else if ui.playlists.lists.is_empty() {
-        Some("Copy .m3u or .m3u8 playlists to the player, or hold Select on any song.")
+        Some(
+            "Copy .m3u or .m3u8 files to the player, or hold Select on a song to create a \
+             playlist.",
+        )
     } else {
         None
     };
@@ -163,7 +169,7 @@ fn page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
         c.text_center(
             240.,
             170. + Face::R15.mid_offset(),
-            "This playlist is gone. It may have been deleted on a computer.",
+            "Playlist not found. It may have been deleted on a computer.",
             Face::R13,
             color::MUTED,
         );
@@ -225,9 +231,7 @@ fn page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
         } else {
             color::TEXT
         };
-        let tail = song.map_or(0., |(_, t)| {
-            text::width(Face::R11, &components::time(t.duration_ms)) + 16.
-        });
+        let tail = song.map_or(0., |(_, t)| components::song_end_width(t) + 16.);
         c.text_mid(72., y + 18., 340. - tail, &row.label, face, tint);
         c.text_mid(
             72.,
@@ -238,13 +242,7 @@ fn page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
             if lifted { accent } else { color::MUTED },
         );
         if let Some((_, t)) = song {
-            c.text_mid_right(
-                WIDTH - 40.,
-                y + 26.,
-                &components::time(t.duration_ms),
-                Face::R11,
-                color::DIM,
-            );
+            components::song_end(c, t, WIDTH - 40., y + 26., false);
         }
     }
     components::header_list_motion(c, rows_at, first, count - lead, accent);
@@ -295,7 +293,7 @@ fn page(c: &mut Canvas, ui: &Ui, m: &AppModel, tracks: &[Track], interactive: bo
         if p.entries.is_empty() {
             for (n, line) in text::wrap(
                 Face::R13,
-                "Empty. Hold Select on any song, album or Now Playing and choose Add to Playlist.",
+                "Hold Select on a song, album or Now Playing, then choose Add to Playlist.",
                 420.,
                 2,
             )

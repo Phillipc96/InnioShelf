@@ -55,14 +55,14 @@ pub const BOOT_PHASES: &[BootPhase] = &[
     phase("media_setup_90", "Moving your old files", 231),
     phase("media_setup_100", "Internal Storage ready", 234),
     phase("rc_time", "Setting the clock", 240),
-    phase("rc_power", "Starting power", 270),
+    phase("rc_power", "Starting power management", 270),
     phase("rc_bluetooth", "Starting Bluetooth", 300),
-    phase("rc_connectivity", "Starting connectivity", 330),
-    phase("rc_readiness", "Starting connectivity", 360),
-    phase("platform_ready", "Starting connectivity", 400),
-    phase("conn_factory", "Starting connectivity", 440),
-    phase("conn_calibration", "Starting connectivity", 480),
-    phase("conn_activated", "Starting connectivity", 520),
+    phase("rc_connectivity", "Starting network services", 330),
+    phase("rc_readiness", "Starting network services", 360),
+    phase("platform_ready", "Starting network services", 400),
+    phase("conn_factory", "Starting network services", 440),
+    phase("conn_calibration", "Starting network services", 480),
+    phase("conn_activated", "Starting network services", 520),
     phase("conn_wifi_wait", "Starting Wi-Fi", 540),
     phase("conn_wifi", "Starting Wi-Fi", 600),
     phase("conn_bluetooth_wait", "Starting Bluetooth", 620),
@@ -73,20 +73,52 @@ pub const BOOT_PHASES: &[BootPhase] = &[
     phase("storage_ready", "Loading music library", 800),
     phase("library_workers_ready", "Starting audio", 850),
     phase("core_services_ready", "Starting audio", 880),
-    phase("audio_ready", "Starting connectivity", 910),
+    phase("audio_ready", "Starting network services", 910),
     phase("radio_workers_ready", "Starting Reborn", 940),
     phase("runtime_ready", "Starting Reborn", 970),
     phase("ready", "Starting Reborn", 1000),
 ];
 
-/// A stage that means startup cannot continue (the initramfs rescue shell).
-pub const BOOT_FAILURE_TOKENS: &[&str] = &["rescue"];
+/// Why startup stopped: a failure milestone and the reason line the failure
+/// screen shows under its advice (empty: none). The short code at the end lets
+/// an owner tell us which check stopped the start (Y2Linux #187), where no
+/// error report can be saved yet. `rescue_*` are the initramfs rescue reasons
+/// (Y2Linux `initramfs/production/init`); `timeout` and `reborn` are the
+/// splash's own: no milestone for a minute, and Reborn failing every start.
+pub struct BootFailure {
+    pub token: &'static str,
+    pub reason: &'static str,
+}
+
+const fn failure(token: &'static str, reason: &'static str) -> BootFailure {
+    BootFailure { token, reason }
+}
+
+pub const BOOT_FAILURES: &[BootFailure] = &[
+    failure("rescue", ""),
+    failure("rescue_s1", "Storage not found (S1)"),
+    failure("rescue_s2", "Player data damaged (S2)"),
+    failure("rescue_s3", "System files damaged (S3)"),
+    failure("rescue_u1", "Update incomplete (U1)"),
+    failure("rescue_b1", "Startup error (B1)"),
+    failure("timeout", "Startup timed out (T1)"),
+    failure("reborn", "Reborn didn't start (R1)"),
+];
+/// The milestones that mean startup cannot continue.
+pub const BOOT_FAILURE_TOKENS: &[&str] = &[
+    "rescue",
+    "rescue_s1",
+    "rescue_s2",
+    "rescue_s3",
+    "rescue_u1",
+    "rescue_b1",
+];
 /// Shown instead of the bar when startup failed or timed out: a headline and
 /// two plain lines of advice.
 pub const BOOT_FAILURE_LABELS: [&str; 3] = [
     "Couldn't Start",
     "Hold Power for 10 seconds,",
-    "then turn it on again.",
+    "then turn it back on.",
 ];
 /// The status line of the last phase; the dissolve into the UI keeps it.
 pub const BOOT_FINAL_LABEL: &str = "Starting Reborn";
@@ -199,6 +231,17 @@ fn failure_line(c: &mut Canvas, index: usize, y: f32, text: &str) {
     }
 }
 
+/// Where the reason line sits: under the advice, set apart by a gap.
+pub fn failure_reason_y() -> f32 {
+    failure_line_y(BOOT_FAILURE_LABELS.len()) + 10.
+}
+
+/// The reason line: quiet tracked caps like the status line, so it reads as a
+/// label and not as more advice.
+fn failure_reason(c: &mut Canvas, y: f32, text: &str) {
+    status(c, y, text, 1.);
+}
+
 /// Where failure line `index` sits.
 pub fn failure_line_y(index: usize) -> f32 {
     if index == 0 {
@@ -227,12 +270,19 @@ pub fn boot_screen(fill: f32, text: &str) -> Vec<Quad> {
     c.finish()
 }
 
-/// The splash's failure screen: the wordmark, a headline and two plain lines.
-pub fn boot_failure_screen() -> Vec<Quad> {
+/// The splash's failure screen: the wordmark, a headline, two plain lines and
+/// the reason line of failure milestone `token` (none for an unknown one).
+pub fn boot_failure_screen(token: &str) -> Vec<Quad> {
     let mut c = background();
     mark(&mut c, 1.);
     for (i, line) in BOOT_FAILURE_LABELS.iter().enumerate() {
         failure_line(&mut c, i, failure_line_y(i), line);
+    }
+    if let Some(f) = BOOT_FAILURES
+        .iter()
+        .find(|f| f.token == token && !f.reason.is_empty())
+    {
+        failure_reason(&mut c, failure_reason_y(), f.reason);
     }
     c.finish()
 }
@@ -250,6 +300,7 @@ pub fn boot_label_frame(text: &str, y: f32) -> Vec<Quad> {
     let mut c = background();
     match BOOT_FAILURE_LABELS.iter().position(|line| *line == text) {
         Some(i) => failure_line(&mut c, i, y, text),
+        None if BOOT_FAILURES.iter().any(|f| f.reason == text) => failure_reason(&mut c, y, text),
         None => status(&mut c, y, text, 1.),
     }
     c.finish()
@@ -390,7 +441,7 @@ fn low_battery_screen(c: &mut Canvas, opacity: f32) {
     c.text_center(
         240.,
         232. + Face::R13.mid_offset(),
-        "Your place is saved. Charge to continue.",
+        "Your place is saved. Charge the player to continue.",
         Face::R13,
         fade(color::MUTED, opacity),
     );
@@ -500,6 +551,7 @@ mod tests {
             .iter()
             .map(|p| p.label)
             .chain(BOOT_FAILURE_LABELS)
+            .chain(BOOT_FAILURES.iter().map(|f| f.reason))
             .chain([SAVING_LABEL, CLOSING_LABEL, closing_label(false, false)])
             .chain([closing_label(true, false), closing_label(false, true)]);
         for text in labels {
@@ -526,6 +578,29 @@ mod tests {
         for p in BOOT_PHASES {
             assert!(!p.label.chars().any(|c| c.is_ascii_digit()));
         }
+    }
+
+    #[test]
+    fn every_failure_milestone_has_one_short_coded_reason() {
+        for token in BOOT_FAILURE_TOKENS {
+            assert!(BOOT_FAILURES.iter().any(|f| f.token == *token), "{token}");
+        }
+        let mut codes = vec![];
+        for f in BOOT_FAILURES.iter().filter(|f| !f.reason.is_empty()) {
+            let code = f.reason.rsplit_once('(').expect("a code").1;
+            assert!(code.len() == 3 && code.ends_with(')'), "{}", f.reason);
+            assert!(!codes.contains(&code), "{code} twice");
+            codes.push(code);
+        }
+        // Below the advice and on the screen.
+        assert!(failure_reason_y() > failure_line_y(BOOT_FAILURE_LABELS.len() - 1) + 12.);
+        assert!(failure_reason_y() + 12. < HEIGHT);
+        let with = boot_failure_screen("rescue_s1");
+        assert!(with.len() > boot_failure_screen("rescue").len());
+        assert_eq!(
+            boot_failure_screen("unknown").len(),
+            boot_failure_screen("rescue").len()
+        );
     }
 
     #[test]

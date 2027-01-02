@@ -107,7 +107,7 @@ fn valid(l: &Listening, spans: &[Span]) -> bool {
 impl Runtime {
     pub(crate) fn install_abs_chapters(&mut self, l: &mut Listening, marks: Vec<Span>) {
         let complete = valid(l, &marks);
-        if complete {
+        if complete && !self.model.library.shelf.whole.contains(&l.key) {
             l.chapters = marks;
         }
         self.abs.chapters = Cache {
@@ -133,6 +133,10 @@ impl Runtime {
             self.abs.chapters = Cache::default();
             return;
         };
+        if self.model.library.shelf.whole.contains(&listening.key) {
+            self.abs.chapters = Cache::default();
+            return;
+        }
         let cache = &mut self.abs.chapters;
         if cache.key.as_deref() != Some(&listening.key) {
             *cache = Cache {

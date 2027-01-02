@@ -54,6 +54,8 @@ pub(crate) struct Facts {
     /// Length of the songs found, and entries not found.
     pub ms: u64,
     pub missing: usize,
+    /// Every song is one an app keeps here.
+    pub from_apps: bool,
     pub members: std::collections::HashSet<usize>,
 }
 
@@ -176,6 +178,22 @@ impl Ui {
             .collect()
     }
 
+    /// A row's song, video, album or playlist is one an app keeps here, all of it.
+    pub(crate) fn is_from_apps(&self, tracks: &[Track], row: &Item) -> bool {
+        if row.key.starts_with("album:") {
+            return self.album_total(tracks, &row.key).is_from_apps();
+        }
+        let list = row.key.strip_prefix("playlist:");
+        if let Some(list) = list.and_then(|i| self.playlists.lists.get(i.parse::<usize>().ok()?)) {
+            return self.facts(tracks, list).from_apps;
+        }
+        let song = match row.key.starts_with("pl_entry:") {
+            true => row.art.and_then(|i| tracks.get(i)),
+            false => crate::screens::row_track(row, tracks).map(|(_, t)| t),
+        };
+        song.is_some_and(|t| t.app().is_some())
+    }
+
     /// What a playlist holds in the library, cached until it or the
     /// library changes.
     pub(crate) fn facts(&self, tracks: &[Track], playlist: &Playlist) -> std::rc::Rc<Facts> {
@@ -215,6 +233,10 @@ impl Ui {
                 .map(|&t| tracks[t].duration_ms)
                 .sum(),
             missing: resolved.iter().filter(|r| r.is_none()).count(),
+            from_apps: !resolved.is_empty()
+                && resolved
+                    .iter()
+                    .all(|r| r.is_some_and(|t| tracks[t].app().is_some())),
             members: resolved.iter().flatten().copied().collect(),
             playable,
             mosaic,
@@ -404,7 +426,7 @@ impl Ui {
         match m.screen {
             Screen::Playlists => {
                 let mut rows = vec![Item::new("New Playlist", "pl_new")
-                    .with_secondary("Name it, then add songs from anywhere")];
+                    .with_secondary("Name your playlist, then add songs")];
                 let carried = self.playlists.carried.map(|c| c.to);
                 for (place, i) in self.playlist_order(m).into_iter().enumerate() {
                     let p = &self.playlists.lists[i];
@@ -875,7 +897,7 @@ impl Ui {
         self.flash(match (entries.len(), songs.len() - new.len()) {
             (1, 0) => format!("Added to {name}"),
             (n, 0) => format!("{n} songs added to {name}"),
-            (n, kept) => format!("{n} added to {name}, {kept} already in it"),
+            (n, kept) => format!("{n} added to {name} · {kept} already there"),
         });
         Effect::Playlist(Box::new(PlaylistRequest::Edit {
             path,

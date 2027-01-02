@@ -36,6 +36,8 @@ pub enum Purpose {
     WifiName,
     RadioSearch,
     LibrarySearch,
+    /// Get Apps, as the library's.
+    AppSearch,
     /// A new playlist's name, or a playlist's new name.
     PlaylistNew,
     PlaylistRename,
@@ -60,7 +62,7 @@ impl Purpose {
             Self::WifiPassword { .. } => 63,
             // An SSID: up to 32 bytes.
             Self::WifiName => 32,
-            Self::RadioSearch | Self::LibrarySearch | Self::AbsSearch => 40,
+            Self::RadioSearch | Self::LibrarySearch | Self::AbsSearch | Self::AppSearch => 40,
             Self::PlaylistNew | Self::PlaylistRename => 60,
             Self::AbsHome | Self::AbsServer | Self::AbsPassword(..) => 256,
             Self::AbsUsername(_) => 128,
@@ -87,7 +89,7 @@ impl Purpose {
         match self {
             Self::WifiPassword { .. } => "Join",
             Self::WifiName => "Next",
-            Self::RadioSearch | Self::LibrarySearch | Self::AbsSearch => "Search",
+            Self::RadioSearch | Self::LibrarySearch | Self::AbsSearch | Self::AppSearch => "Search",
             Self::PlaylistNew => "Create",
             Self::PlaylistRename => "Rename",
             Self::AbsServer | Self::AbsUsername(_) => "Next",
@@ -104,6 +106,7 @@ impl Purpose {
             Self::WifiName => "Other Network".into(),
             Self::RadioSearch => "Radio Search".into(),
             Self::LibrarySearch | Self::AbsSearch => "Search".into(),
+            Self::AppSearch => "Search Apps".into(),
             Self::PlaylistNew => "New Playlist".into(),
             Self::PlaylistRename => "Rename Playlist".into(),
             Self::AbsHome => "Local HTTPS Address".into(),
@@ -129,13 +132,14 @@ impl Purpose {
             Self::AbsHome => "https://host:port".into(),
             Self::AbsSearch => "Search library".into(),
             Self::LibrarySearch => "Artist, album or song".into(),
+            Self::AppSearch => "Name, maker or category".into(),
             Self::PlaylistNew | Self::PlaylistRename => "Playlist name".into(),
             Self::AbsServer => "https://your.server".into(),
             Self::AbsUsername(_) => "Username".into(),
             Self::AbsPassword(..) => "Password".into(),
             Self::LastFmUser => "Username".into(),
             Self::LastFmPassword { username } => format!("Password for “{username}”"),
-            Self::DeviceName => "What cars and headphones show (empty: Y2Linux)".into(),
+            Self::DeviceName => "Device name · Leave blank for Y2Linux".into(),
         }
     }
 }
@@ -217,9 +221,9 @@ pub enum Outcome {
 pub const LIVE_ROWS: usize = 3;
 
 impl Keyboard {
-    /// The library search shows its results while typing.
+    /// The searches of the library and of Get Apps show their results while typing.
     pub fn live(&self) -> bool {
-        self.purpose == Purpose::LibrarySearch
+        matches!(self.purpose, Purpose::LibrarySearch | Purpose::AppSearch)
     }
 
     pub fn new(purpose: Purpose, text: impl Into<String>) -> Self {
@@ -663,6 +667,8 @@ fn draw_results(
     let area = LIVE_ROWS as f32 * RESULT_H;
     let items = if k.text.trim().is_empty() {
         vec![]
+    } else if k.purpose == Purpose::AppSearch {
+        ui.app_search_preview(&k.text, LIVE_ROWS)
     } else {
         ui.search_preview(m, tracks, LIVE_ROWS)
     };
@@ -686,7 +692,10 @@ fn draw_results(
         let y = RESULTS_TOP + i as f32 * RESULT_H;
         let art = item.art.and_then(|a| tracks.get(a).map(|t| (a, t)));
         let size = RESULT_H - 9.;
-        components::cover(c, ui, art, LEFT + 6., y + 4.5, size);
+        match item.key.strip_prefix(crate::app_store_page::GET) {
+            Some(id) => crate::views_app_store::icon(c, ui, m, id, [LEFT + 6., y + 4.5, size]),
+            None => components::cover(c, ui, art, LEFT + 6., y + 4.5, size),
+        }
         if item.key.starts_with("artist:") {
             c.round_off(LEFT + 6., y + 4.5, size, size / 2., color::BG);
         }

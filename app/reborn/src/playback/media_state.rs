@@ -1,4 +1,4 @@
-//! The now-playing record and the artwork published for it.
+//! The now-playing record.
 use super::*;
 
 pub(crate) fn update_media_state(
@@ -7,7 +7,6 @@ pub(crate) fn update_media_state(
     decoder: &Decoder,
     job: &Job,
     processing_format: PcmFormat,
-    preopened: bool,
 ) {
     if let Ok(mut value) = state.lock() {
         let alsa = value.get("alsa").cloned();
@@ -46,7 +45,7 @@ pub(crate) fn update_media_state(
                 "output_rate":job.spec.rate
             },
             "final_format_conversion":decoder.metadata.format_conversion,
-            "gapless":{"enabled":job.gapless_enabled,"preopened":preopened},
+            "gapless":{"enabled":job.gapless_enabled,"preopened":false},
             "crossfade":{"enabled":job.dsp.crossfade_ms>0,"duration_ms":job.dsp.crossfade_ms}
         });
         if let Some(alsa) = alsa {
@@ -57,130 +56,20 @@ pub(crate) fn update_media_state(
     }
 }
 
+/// Whether the song after the one playing is open, in its media state
+pub(crate) fn set_preopened(state: &Mutex<serde_json::Value>, gapless: bool, open: bool) {
+    if let Ok(mut value) = state.lock() {
+        if let Some(media) = value.as_object_mut() {
+            media.insert(
+                "gapless".into(),
+                json!({"enabled":gapless,"preopened":open}),
+            );
+        }
+    }
+}
+
 /// FFmpeg's AVERROR_EXIT ("Immediate exit requested"): the job's
 /// cancellation interrupted the open.
 pub(crate) fn open_cancelled(error: &str) -> bool {
     error.starts_with("FFmpeg -1414092869:")
-}
-
-/// A cached embedded cover: `ART_SIZE` RGBA. A cover cached at another size
-/// (before Beta 8.18) is decoded again and replaced.
-pub(crate) const ART_BYTES: usize = ART_SIZE * ART_SIZE * 4;
-
-fn cover_path(cache: &std::path::Path, track: &Track) -> PathBuf {
-    // InnioShelf numbers parts from one for every book.
-    if track.book
-        && track
-            .path
-            .parent()
-            .and_then(|p| p.parent())
-            .is_some_and(|p| p.ends_with("Audiobooks/Audiobookshelf"))
-    {
-        use std::hash::{DefaultHasher, Hash, Hasher};
-        let mut h = DefaultHasher::new();
-        track.path.hash(&mut h);
-        return cache.join(format!(
-            "abs-{:016x}-{}-{}.rgba",
-            h.finish(),
-            track.size,
-            track.mtime
-        ));
-    }
-    cache.join(format!("{}-{}-{}.rgba", track.id, track.size, track.mtime))
-}
-
-pub(crate) fn cached_book_art(cache: &std::path::Path, track: &Track) -> Option<Vec<u8>> {
-    if (track.source_id != "internal" && !track.source_id.starts_with("uuid:")) || !track.book {
-        return None;
-    }
-    let file = cover_path(cache, track);
-    if std::fs::symlink_metadata(&file)
-        .ok()
-        .is_some_and(|m| m.is_file() && m.len() == ART_BYTES as u64)
-    {
-        return std::fs::read(file).ok().filter(|b| b.len() == ART_BYTES);
-    }
-    None
-}
-
-#[test]
-fn abs_cover_identity() {
-    let mut t = Track {
-        id: 1,
-        size: 9000,
-        book: true,
-        source_id: "internal".into(),
-        path: "/media/internal/music/Audiobooks/Audiobookshelf/a/01.m4b".into(),
-        ..Default::default()
-    };
-    let cache = std::path::Path::new("cache");
-    let a = cover_path(cache, &t);
-    t.path = "/media/internal/music/Audiobooks/Audiobookshelf/b/01.m4b".into();
-    assert_ne!(a, cover_path(cache, &t));
-    t.book = false;
-    assert_eq!(cover_path(cache, &t), cache.join("1-9000-0.rgba"));
-}
-
-pub(crate) fn publish_artwork(
-    cache: &std::path::Path,
-    track: &Track,
-    decoder: &mut BoundDecoder,
-) -> Option<Vec<u8>> {
-    let _ = std::fs::create_dir_all(cache);
-    if let Ok(entries) = std::fs::read_dir(cache) {
-        let mut files = entries
-            .filter_map(Result::ok)
-            .filter(|e| e.path().extension().is_some_and(|x| x == "rgba"))
-            .collect::<Vec<_>>();
-        files.sort_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
-        let remove = files.len().saturating_sub(63);
-        for entry in files.into_iter().take(remove) {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
-    // The folder's cover first, the embedded picture only when the folder has
-    // none (same order as the thumbnail worker). Only embedded pictures are
-    // cached here: a folder image can change without the track changing.
-    let Source::File(pinned) = &decoder._source else {
-        return None; // a station has no folder or embedded cover
-    };
-    if let Ok(folder) = pinned_folder_artwork(pinned) {
-        return Some(folder);
-    }
-    let path = cover_path(cache, track);
-    let cached = decoder
-        .metadata
-        .artwork
-        .then(|| std::fs::metadata(&path).ok())
-        .flatten()
-        .filter(|meta| meta.len() == ART_BYTES as u64)
-        .and_then(|_| std::fs::read(&path).ok())
-        .filter(|b| b.len() == ART_BYTES);
-    let have_cached = cached.is_some();
-    let embedded = cached.or_else(|| {
-        decoder
-            .metadata
-            .artwork
-            .then(|| decoder.artwork(ART_SIZE as u32))
-            .and_then(Result::ok)
-    });
-    if let Some(bytes) = &embedded {
-        if !have_cached {
-            let _ = reborn_core::atomic_write(&path, bytes);
-        }
-    }
-    embedded
-}
-
-pub(crate) fn pinned_folder_artwork(
-    source: &reborn_platform::storage::PinnedTrack,
-) -> Result<Vec<u8>, String> {
-    for name in folder_artwork_candidates(&source.sidecar_directory())? {
-        if let Ok(file) = source.open_sidecar(&name) {
-            if let Ok(pixels) = external_artwork(file.path(), ART_SIZE as u32) {
-                return Ok(pixels);
-            }
-        }
-    }
-    Err("no usable pinned folder artwork".into())
 }

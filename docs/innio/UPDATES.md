@@ -33,6 +33,10 @@ Publish every new version to Beta first. Advance Stable only when the owner expl
 
 Verify the approved signed manifest and public files against the tested copy. From the patched Y2Linux checkout run [promote-tested.py](../../tools/innio/ota/promote-tested.py) with the existing tag directory, a new output directory, `--tested-tag`, `--approved-manifest-sha256`, `--private` pointing to the offline key, and `--previous` pointing to the verified current Stable releases.json. Only the first initialization omits the previous index. Review withdrawals and verify the new signed index with the native core before publishing both index files together on ota-stable. Recheck public downloads. Keep the original GitHub release assets unchanged.
 
+## Reproducing v18
+
+Pair this app at tag ota-v18 with [Y2Linux baseline 384](https://github.com/SchulzCode/Y2Linux/tree/023a99d842054b6044f241c05a50594ba794e328). Apply only [beta18.patch](../../tools/innio/ota/beta18.patch) to that clean platform checkout and commit it. The patch includes all InnioShelf changes for this baseline. Prepare the locked build environments and build the paired kernel and root filesystem. Use the v17 images for the system update fallback. The system version is 1.0.0-beta.10.6.18 with sequence 28901. Personal builds require their own signing and trust setup.
+
 ## Reproducing v17
 
 Use the app from ota-v17, follow the platform patch sequence through v16, then apply [beta17.patch](../../tools/innio/ota/beta17.patch). Use a paired system and kernel build with the v16 fallback. Sequence 22803 introduces the on-device selector.

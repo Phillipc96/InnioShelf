@@ -2,8 +2,9 @@
 //! recolours Reborn's own drawing for the screens a skin leaves to Reborn.
 use super::{
     atlas::{Font, Glyph},
-    Align, ArtSource, Band, Bx, Case, El, FillMode, Flag, FontRef, IconRef, IndicatorLook, Level,
-    ListSource, NativePart, Node, Paint, Palette, Scroll, Seg, Skin, Sliced, Turn, Var, LAYOUTS,
+    halves, Align, ArtSource, Band, Bx, Case, El, FillMode, Flag, FontRef, IconRef, IndicatorLook,
+    Level, ListSource, NativePart, Node, Paint, Palette, Scroll, Seg, Skin, Sliced, Turn, Var,
+    LAYOUTS,
 };
 use crate::{
     canvas::{Canvas, Icon, Moving},
@@ -76,8 +77,8 @@ fn header_row(item: &Item) -> Option<HeaderRow> {
     }
 }
 
-struct Row<'a> {
-    item: &'a Item,
+pub(super) struct Row<'a> {
+    pub(super) item: &'a Item,
     index: usize,
     count: usize,
     focused: bool,
@@ -87,7 +88,7 @@ struct Row<'a> {
 }
 
 impl Scene<'_> {
-    fn paint(&self, p: Paint) -> u32 {
+    pub(super) fn paint(&self, p: Paint) -> u32 {
         let c = match p {
             Paint::Fixed(c) => c,
             Paint::Accent(a) => (self.ui.cover_accent() & 0xFFFF_FF00) | u32::from(a),
@@ -203,6 +204,7 @@ impl Scene<'_> {
             Flag::ShuffleAll => {
                 row.is_some_and(|r| header_row(r.item) == Some(HeaderRow::ShuffleAll))
             }
+            Flag::Synced => row.is_some_and(|r| self.ui.is_from_apps(self.tracks, r.item)),
         }
     }
 
@@ -229,6 +231,24 @@ impl Scene<'_> {
             alts.iter()
                 .any(|all| all.iter().all(|(neg, f)| self.flag(*f, row) != *neg))
         })
+    }
+
+    /// Rows of the list of `nodes` drawn now, the longest where several show the same rows (a home with
+    /// the highlighted entry large above its menu, Y2Linux #223): the wheel scrolls by it.
+    pub(crate) fn list_rows(&self, nodes: &[Node]) -> Option<usize> {
+        nodes
+            .iter()
+            .filter(|n| self.when(n, None))
+            .filter_map(|n| match &n.el {
+                El::List {
+                    rows,
+                    source: ListSource::Rows,
+                    ..
+                } => Some(*rows),
+                El::Group { children, .. } => self.list_rows(children),
+                _ => None,
+            })
+            .max()
     }
 
     /// The highlighted row's cover (`source: "focused"`), when the row has one.
@@ -577,6 +597,12 @@ impl Scene<'_> {
         }
     }
 
+    /// How big the cloud is that follows a row's label in a skin that doesn't place it itself.
+    fn cloud_after_label(&self, row: Option<&Row>, line: f32, room: f32) -> Option<f32> {
+        let synced = !self.skin.places_cloud && self.flag(Flag::Synced, row);
+        (synced && room > 60.).then(|| (line * 0.8).clamp(10., 18.).round())
+    }
+
     /// The song a list row stands for.
     fn row_song(&self, row: Option<&Row>) -> Option<&Track> {
         row.and_then(|r| row_track(r.item, self.tracks))
@@ -611,10 +637,10 @@ fn builtin_for(px: f32) -> Face {
     .unwrap_or(Face::R15)
 }
 
-struct Writer<'a> {
-    font: FontRef,
-    fonts: &'a [Font],
-    tracking: f32,
+pub(super) struct Writer<'a> {
+    pub font: FontRef,
+    pub fonts: &'a [Font],
+    pub tracking: f32,
 }
 
 impl Writer<'_> {
@@ -642,7 +668,10 @@ impl Writer<'_> {
         }
         text::advance_cluster(self.fallback(), cluster)
     }
-    fn width(&self, s: &str) -> f32 {
+    pub fn px(&self) -> f32 {
+        self.skin().map_or(self.fallback().px(), |f| f.px)
+    }
+    pub fn width(&self, s: &str) -> f32 {
         let mut total = 0.;
         let mut n = 0.;
         for cluster in clusters::clusters(s) {
@@ -651,7 +680,7 @@ impl Writer<'_> {
         }
         total + self.tracking * (n - 1f32).max(0.)
     }
-    fn mid(&self) -> f32 {
+    pub fn mid(&self) -> f32 {
         match self.font {
             FontRef::Builtin(f) => f.mid_offset(),
             FontRef::Skin(_) => self.skin().map_or(6., |f| f.mid),
@@ -663,7 +692,7 @@ impl Writer<'_> {
             FontRef::Skin(_) => self.skin().map_or(20., |f| f.line),
         }
     }
-    fn fit(&self, s: &str, max: f32) -> String {
+    pub fn fit(&self, s: &str, max: f32) -> String {
         let clean: String = s.chars().filter(|c| !c.is_control()).take(1024).collect();
         if max <= 0. || self.width(&clean) <= max {
             return clean;
@@ -685,7 +714,7 @@ impl Writer<'_> {
             out
         }
     }
-    fn wrap(&self, s: &str, max: f32, lines: usize) -> Vec<String> {
+    pub fn wrap(&self, s: &str, max: f32, lines: usize) -> Vec<String> {
         let mut out = vec![];
         let mut rest = s.trim();
         while !rest.is_empty() && out.len() < lines {
@@ -714,7 +743,7 @@ impl Writer<'_> {
         }
         out
     }
-    fn draw(&self, c: &mut Canvas, x: f32, baseline: f32, s: &str, color: u32) {
+    pub fn draw(&self, c: &mut Canvas, x: f32, baseline: f32, s: &str, color: u32) {
         if color & 0xFF == 0 {
             return;
         }
@@ -788,7 +817,7 @@ fn picture(c: &mut Canvas, src: [u16; 4], slice: Option<[u16; 4]>, b: Bx, color:
     }
 }
 
-fn shape(c: &mut Canvas, b: Bx, radius: f32, stroke: f32, color: u32) {
+pub(super) fn shape(c: &mut Canvas, b: Bx, radius: f32, stroke: f32, color: u32) {
     if stroke > 0. {
         c.rrect_outline(b.x, b.y, b.w, b.h, radius, stroke, color);
     } else if radius >= 2. {
@@ -1012,7 +1041,9 @@ impl Marquees {
             .texts
             .values()
             .filter(|(_, seen, _)| now - *seen < 0.5)
-            .fold((0f32, 0f32), |(s, l), (since, _, t)| (s.max(*since), l.max(*t)));
+            .fold((0f32, 0f32), |(s, l), (since, _, t)| {
+                (s.max(*since), l.max(*t))
+            });
         let round = MARQUEE_REST + longest / MARQUEE_SPEED;
         let phase = (now - start).max(0.) % round;
         ((phase - MARQUEE_REST).max(0.) * MARQUEE_SPEED)
@@ -1033,7 +1064,15 @@ fn clock() -> f32 {
 
 /// Reborn's icon, or the skin's picture for it (`icons`, #164), tinted like the icon: a white
 /// picture takes the icon's colour, `#FFFFFF` keeps a coloured one as drawn.
-fn icon_at(c: &mut Canvas, s: &Scene, icon: Icon, cx: f32, cy: f32, size: f32, paint: Paint) {
+pub(super) fn icon_at(
+    c: &mut Canvas,
+    s: &Scene,
+    icon: Icon,
+    cx: f32,
+    cy: f32,
+    size: f32,
+    paint: Paint,
+) {
     match s.skin.icon(icon) {
         Some((src, slice)) => {
             let b = Bx {
@@ -1136,6 +1175,9 @@ fn scrollbar(
     shape(c, thumb, sc.w / 2., 0., s.paint(sc.thumb));
 }
 
+/// Between a row's label and its cloud.
+const CLOUD_GAP: f32 = 6.;
+
 fn element(c: &mut Canvas, s: &Scene, el: &El, ox: f32, oy: f32, row: Option<&Row>) {
     match el {
         El::Rect {
@@ -1205,9 +1247,25 @@ fn element(c: &mut Canvas, s: &Scene, el: &El, ox: f32, oy: f32, row: Option<&Ro
                 }
             }
             let color = flow_glide(c, text, &mut b, s.paint(*paint));
+            let labels = text.contains(&Seg::Var(Var::Label));
+            let cloud = if labels && *lines <= 1 {
+                s.cloud_after_label(row, w.line(), b.w)
+            } else {
+                None
+            };
+            if let Some(size) = cloud {
+                b.w -= size + CLOUD_GAP;
+            }
+            let end = |c: &mut Canvas, x: f32| {
+                let Some(size) = cloud else { return x };
+                let middle = x + CLOUD_GAP + size / 2.;
+                icon_at(c, s, Icon::Cloud, middle, b.y + b.h / 2., size, *paint);
+                x + CLOUD_GAP + size
+            };
             if *scroll && marquee(c, &w, &value, b, color) {
+                let end = end(c, b.x + b.w);
                 if row.is_some() && only(Var::Label) {
-                    s.label_end.set(Some(b.x + b.w));
+                    s.label_end.set(Some(end));
                 }
                 return;
             }
@@ -1231,8 +1289,9 @@ fn element(c: &mut Canvas, s: &Scene, el: &El, ox: f32, oy: f32, row: Option<&Ro
                     Align::Center => b.x + (b.w - width) / 2.,
                     Align::Right => b.x + b.w - width,
                 };
+                let end = end(c, x + width);
                 if row.is_some() && only(Var::Label) {
-                    s.label_end.set(Some(x + width));
+                    s.label_end.set(Some(end));
                 }
                 w.draw(c, x.round(), cy + w.mid(), l, color);
             }
@@ -1480,6 +1539,12 @@ fn element(c: &mut Canvas, s: &Scene, el: &El, ox: f32, oy: f32, row: Option<&Ro
         }
         El::Group { dx, dy, children } => nodes(c, s, children, ox + dx, oy + dy, row),
         El::Indicators { x, y, look } => indicators(c, s, x + ox, y + oy, *look),
+        El::Setting(d) => {
+            if let Some(row) = row {
+                halves::setting(c, s, d, (ox, oy), row);
+            }
+        }
+        El::Details(p) => halves::panel(c, s, p),
         El::Native {
             part,
             dx,

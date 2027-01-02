@@ -1,6 +1,7 @@
 //! A film's pictures (`native/video.c`): a second, picture-only reader of a file whose sound the
 //! audio decoder plays. Each picture comes out as a small RGBA image for the screen; subtitle text
 //! comes with it. H.264 decodes on the Y2's hardware decoder when the stream allows it.
+use crate::native::Context;
 use crate::{
     loader::symbol,
     native::{error_text, handle},
@@ -110,13 +111,10 @@ pub struct Picture {
 }
 
 pub struct Video {
-    raw: NonNull<c_void>,
+    raw: Context,
     api: &'static Api,
     pub info: VideoInfo,
 }
-
-// One owner at a time; FFmpeg contexts may move between threads.
-unsafe impl Send for Video {}
 
 impl Video {
     /// Open `path` for its pictures, fitted into `max_width` x `max_height`. `hardware`: try the
@@ -150,7 +148,7 @@ impl Video {
             .to_string_lossy()
             .into_owned();
         Ok(Self {
-            raw,
+            raw: Context(raw),
             api,
             info: VideoInfo {
                 width: info.width,
@@ -275,7 +273,8 @@ mod tests {
         let mut file = crate::MediaFile::open(path, crate::Cancel::new().unwrap()).unwrap();
         assert!(file.metadata.codec.contains('/'), "{}", file.metadata.codec);
         assert!(file.metadata.artwork);
-        assert_eq!(file.artwork(64).unwrap().len(), 64 * 64 * 4);
+        // The film has no cover inside; its frame is the thumbnail's, last in the cover's order.
+        assert!(file.artwork(64).is_err());
         let mut video = Video::open(path, 480, 360, false).unwrap();
         let info = video.info.clone();
         assert!(
@@ -296,6 +295,53 @@ mod tests {
             "{info:?} codec={} first={first:?} later={later:?}",
             file.metadata.codec
         );
+    }
+
+    /// A server that converts a film writes it in pieces, and only walking over all of them
+    /// tells how long it is: one of two hours was refused, because that read more than 32 MB.
+    #[test]
+    fn a_long_film_in_pieces_is_opened() {
+        use std::io::{Seek, Write};
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fixtures/film-pieces.mp4");
+        let short = std::fs::read(fixture).unwrap();
+        let boxed = |name: &[u8]| -> Vec<usize> {
+            let found = short.windows(4).enumerate();
+            found.filter(|(_, w)| *w == name).map(|(i, _)| i).collect()
+        };
+        let (first, end) = (boxed(b"moof")[0] - 4, boxed(b"mfra")[0] - 4);
+        let (times, tracks) = (boxed(b"tfdt"), boxed(b"tfhd"));
+        let name = format!("reborn-pieces-{}.mp4", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        let mut long = std::fs::File::create(&path).unwrap();
+        long.write_all(&short[..first]).unwrap();
+        // The sample's second 1500 times, with room between as if the pictures were large.
+        for round in 0..1500u64 {
+            let mut pieces = short.clone();
+            for (time, track) in times.iter().zip(&tracks) {
+                let per_second = if short[track + 11] == 1 {
+                    10_240
+                } else {
+                    44_100
+                };
+                let at = time + 8..time + 16;
+                let begin = u64::from_be_bytes(short[at.clone()].try_into().unwrap());
+                pieces[at].copy_from_slice(&(begin + round * per_second).to_be_bytes());
+            }
+            for (i, moof) in boxed(b"moof").iter().enumerate() {
+                let next = boxed(b"moof").get(i + 1).map_or(end, |next| next - 4);
+                long.write_all(&pieces[moof - 4..next]).unwrap();
+                long.write_all(&200_000u32.to_be_bytes()).unwrap();
+                long.write_all(b"free").unwrap();
+                long.seek_relative(200_000 - 8).unwrap();
+            }
+        }
+        let size = long.stream_position().unwrap();
+        long.set_len(size).unwrap();
+        let file = crate::MediaFile::open(&path, crate::Cancel::new().unwrap());
+        std::fs::remove_file(&path).unwrap();
+        let seconds = file.unwrap().metadata.duration_ms / 1000;
+        assert!((1_499..=1_501).contains(&seconds), "{seconds}");
     }
 
     /// The cue list used to stop at 4096 lines, so a long film lost its subtitles from there on.

@@ -26,6 +26,8 @@ pub fn sd_protected() -> bool {
 pub struct PinnedTrack {
     _file: fs::File,
     _parent: fs::File,
+    /// The folder above it; none when the file's folder is the storage itself.
+    _above: Option<fs::File>,
     path: PathBuf,
     source: Source,
     logical_path: PathBuf,
@@ -53,6 +55,14 @@ impl PinnedTrack {
     pub fn sidecar_directory(&self) -> PathBuf {
         PathBuf::from(format!("/proc/self/fd/{}", self._parent.as_raw_fd()))
     }
+    /// The folder above, as `sidecar_directory`.
+    pub fn directory_above(&self) -> Option<PathBuf> {
+        let above = self._above.as_ref()?;
+        Some(PathBuf::from(format!(
+            "/proc/self/fd/{}",
+            above.as_raw_fd()
+        )))
+    }
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -73,19 +83,27 @@ impl PinnedTrack {
         self.claim().is_current()
     }
     pub fn open_sidecar(&self, name: &str) -> Result<PinnedSidecar, String> {
-        let mut components = Path::new(name).components();
-        let Some(std::path::Component::Normal(name)) = components.next() else {
-            return Err("invalid sidecar name".into());
-        };
-        if components.next().is_some() {
-            return Err("invalid sidecar name".into());
-        }
-        let file = source_file(&self._parent, name)?;
-        Ok(PinnedSidecar {
-            path: PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd())),
-            _file: file,
-        })
+        open_in(&self._parent, name)
     }
+    /// `open_sidecar` in the folder above.
+    pub fn open_above(&self, name: &str) -> Result<PinnedSidecar, String> {
+        open_in(self._above.as_ref().ok_or("no folder above")?, name)
+    }
+}
+/// The plain file `name` in the pinned folder `parent`.
+fn open_in(parent: &fs::File, name: &str) -> Result<PinnedSidecar, String> {
+    let mut components = Path::new(name).components();
+    let Some(std::path::Component::Normal(name)) = components.next() else {
+        return Err("invalid sidecar name".into());
+    };
+    if components.next().is_some() {
+        return Err("invalid sidecar name".into());
+    }
+    let file = source_file(parent, name)?;
+    Ok(PinnedSidecar {
+        path: PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd())),
+        _file: file,
+    })
 }
 impl TrackClaim {
     pub fn matches_revision(&self, size: u64, mtime: i64) -> bool {
@@ -209,6 +227,7 @@ fn pin_source_path(track: &Track, source: &Source) -> Result<PinnedTrack, String
     }
     let device = root.metadata().map_err(|e| e.to_string())?.dev();
     let components = relative.components().collect::<Vec<_>>();
+    let mut above = None;
     for component in &components[..components.len() - 1] {
         let path = PathBuf::from(format!("/proc/self/fd/{}", root.as_raw_fd()))
             .join(component.as_os_str());
@@ -222,7 +241,7 @@ fn pin_source_path(track: &Track, source: &Source) -> Result<PinnedTrack, String
         {
             return Err("track crosses source filesystem".into());
         }
-        root = next;
+        above = Some(std::mem::replace(&mut root, next));
     }
     let file = source_file(&root, components.last().unwrap().as_os_str())?;
     Ok(PinnedTrack {
@@ -230,6 +249,7 @@ fn pin_source_path(track: &Track, source: &Source) -> Result<PinnedTrack, String
         path: PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd())),
         _file: file,
         _parent: root,
+        _above: above,
         source: source.clone(),
         logical_path: track.path.clone(),
     })
@@ -525,7 +545,9 @@ fn sd_claim_matches(
                     && identity(c).is_some_and(|i| uuid == format!("cid:{}", i.id))))
             && mount.is_some()
             && c.mount_id.and_then(|id| u64::try_from(id).ok()) == mount
-            && c.state_is("Ready")
+            // A damaged card the platform mounted read-only plays too (Y2Linux #201).
+            && (c.state_is("Ready")
+                || (c.state_is("Degraded") && c.reason.as_deref() == Some("read_only")))
             && instance.is_some()
             && c.source_instance.as_deref() == instance
     })
@@ -986,6 +1008,20 @@ mod tests {
             sd_source_id("clone-uuid", Some("cid:one")),
             sd_source_id("clone-uuid", Some("cid:one"))
         );
+    }
+    /// Y2Linux #201: "Playing only" showed no music, the card was no source.
+    #[test]
+    fn a_card_mounted_read_only_after_its_check_is_a_source() {
+        let matches = |state: &str, reason: &str| {
+            let claim: MediaRecord = serde_json::from_value(serde_json::json!({"schema":1,
+                "state":state,"reason":reason,"read_only":"filesystem_errors",
+                "uuid":"card-one","boot_id":"boot-one","mount_id":42,"source_instance":"1:2"}))
+            .unwrap();
+            sd_claim_matches(Some(&claim), "card-one", Some(42), "boot-one", Some("1:2"))
+        };
+        assert!(matches("Degraded", "read_only"));
+        assert!(!matches("Degraded", "filesystem_check_failed"));
+        assert!(!matches("Failed", "read_only"));
     }
     #[test]
     fn new_platform_requires_matching_card_claim_and_boot() {

@@ -10,6 +10,8 @@ use std::{fs, path::PathBuf, time::Instant};
 static ALLOCATOR: allocations::Counting = allocations::Counting;
 #[path = "../artwork.rs"]
 mod artwork;
+#[path = "../cover.rs"]
+mod cover;
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
@@ -338,7 +340,7 @@ fn run() -> Result<(), String> {
             fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
             worker.want(vec![artwork::Job {
                 thumb: index as u64 + 1,
-                art: artwork::Key::new(&track, None, std::path::Path::new(dir)).into(),
+                art: cover::Key::new(&track, None, std::path::Path::new(dir)).into(),
                 cache: cache.clone(),
             }]);
             let reply = worker

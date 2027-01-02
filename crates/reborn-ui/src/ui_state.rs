@@ -1,5 +1,6 @@
 //! The UI's own state: notices, animation and motion, covers and thumbnails, the volume line and the power hold.
 use crate::*;
+use reborn_core::home::Shelves;
 
 impl Ui {
     /// Borrow the authoritative library for one synchronous semantic action.
@@ -285,34 +286,38 @@ impl Ui {
 
     /// "9 songs · 38 min" for the album with filter `key`, computed once per
     /// album and library rather than on every animation frame.
-    pub(crate) fn album_detail(&self, m: &AppModel, tracks: &[Track], key: &str) -> String {
+    pub(crate) fn album_detail(&self, tracks: &[Track], key: &str) -> String {
+        views_library::album_line(self.album_total(tracks, key))
+    }
+
+    /// The songs, length and year of the album with filter `key`, kept for the next frame.
+    pub(crate) fn album_total(&self, tracks: &[Track], key: &str) -> crate::AlbumTotal {
         let library = crate::library_stamp(tracks);
         let mut detail = self.detail.borrow_mut();
-        if let Some((l, k, text)) = detail.as_ref() {
+        if let Some((l, k, total)) = detail.as_ref() {
             if *l == library && k == key {
-                return text.clone();
+                return *total;
             }
         }
         // A plain album from the totals counted once; one opened from a
         // genre (only that genre's songs) from its genre's, also counted once.
-        let text = match album_parts(key) {
+        let total = match album_parts(key) {
             Some((artist, album, None)) => {
                 self.count_albums(tracks);
                 let totals = self.album_totals.borrow();
-                let total = totals
+                totals
                     .as_ref()
                     .and_then(|(_, map)| map.get(&(artist.to_owned(), album.to_owned())))
                     .copied()
-                    .unwrap_or_default();
-                views_library::album_line(total)
+                    .unwrap_or_default()
             }
             Some((artist, album, Some(genre))) => {
-                views_library::album_line(self.genre_album_total(tracks, genre, (artist, album)))
+                self.genre_album_total(tracks, genre, (artist, album))
             }
-            None => views_library::album_detail(m, tracks, key),
+            None => views_library::album_total(tracks, key),
         };
-        *detail = Some((library, key.to_owned(), text.clone()));
-        text
+        *detail = Some((library, key.to_owned(), total));
+        total
     }
 
     /// Cover Flow's fractional centre for this frame, advanced in time.
@@ -623,35 +628,52 @@ impl Ui {
             }
         }
         let mut artists = std::collections::BTreeSet::new();
+        let mut album_artists = std::collections::BTreeSet::new();
         let mut albums = std::collections::BTreeSet::new();
         let mut genres = std::collections::BTreeSet::new();
         let mut songs = 0;
+        let mut last = "";
         for t in tracks.iter().filter(|t| t.is_music()) {
             if list == reborn_core::ArtistsList::AlbumArtists {
-                artists.insert(album_artist_of(t));
+                artists.extend(t.album_artists());
             } else {
                 artists.extend(t.artists());
+            }
+            // An album's songs mostly follow one another: its artist is looked up once.
+            if t.album_artist.is_empty() || t.album_artist != last {
+                album_artists.extend(t.album_artists());
+                last = &t.album_artist;
             }
             albums.insert((t.album.as_str(), t.album_artist.as_str()));
             genres.extend(t.genres());
             songs += 1;
         }
         let counts = [artists.len(), albums.len(), songs, genres.len()];
+        self.album_artists
+            .set((album_artists != artists).then_some(album_artists.len()));
         *self.counts.borrow_mut() = Some((stamp, list, counts));
         counts
     }
 
-    /// Whether the library holds a book and a film on the player, looked for again only when
+    /// How many album artists there are, where that list differs from Artists (counted with
+    /// `library_counts`).
+    pub(crate) fn album_artist_count(&self, m: &AppModel) -> Option<usize> {
+        self.album_artists
+            .get()
+            .filter(|_| m.settings.artists_list == reborn_core::ArtistsList::All)
+    }
+
+    /// Whether the player holds a book, a film and an app; the library is looked at again only when
     /// the library changes: a new library has a new stamp, and the app calls
     /// `invalidate_catalog` when it publishes one or a card comes or goes.
-    pub(crate) fn home_shelves(&self, tracks: &[Track]) -> (bool, bool) {
+    pub(crate) fn home_shelves(&self, tracks: &[Track]) -> Shelves {
         let stamp = crate::library_stamp(tracks);
         if let Some((seen, shelves)) = self.shelves.get() {
             if seen == stamp {
                 return shelves;
             }
         }
-        let shelves = reborn_core::home::home_shelves(tracks);
+        let shelves = reborn_core::home::library_shelves(tracks);
         self.shelves.set(Some((stamp, shelves)));
         shelves
     }
@@ -707,6 +729,11 @@ impl Ui {
         self.resident = keys.into_iter().collect();
     }
 
+    /// The cable's state from before: Reborn is back from an app, nothing was plugged in.
+    pub fn know_usb(&mut self, usb: UsbTransfer) {
+        self.usb_state = Some(usb);
+    }
+
     pub(crate) fn thumb_resident(&self, key: u64) -> bool {
         self.resident.contains(&key)
     }
@@ -718,12 +745,28 @@ impl Ui {
         }
     }
 
+    /// A cover arrived for `key` (added since, or a lookup that failed once): it is no longer
+    /// missing, so the list asks for it again after an eviction.
+    pub fn cover_found(&mut self, key: u64) {
+        self.covers_missing.remove(&key);
+    }
+
+    /// The library or a source changed, or the renderer started again: every missing cover is
+    /// looked for again, as the thumbnail worker forgets its failures then (Y2Reborn #289).
+    pub fn forget_missing_covers(&mut self) {
+        self.covers_missing.clear();
+    }
+
     /// The skin's picture for a cover that is missing, not loading (`images.no_cover`, Y2Reborn
     /// #289): for no song at all, or a thumbnail found to have no cover.
     pub(crate) fn skin_no_cover(&self, key: Option<u64>) -> Option<[u16; 4]> {
         let src = self.skin.as_deref()?.no_cover?;
-        key.is_none_or(|k| self.covers_missing.contains(&k))
-            .then_some(src)
+        key.is_none_or(|k| self.cover_missing(k)).then_some(src)
+    }
+
+    /// `key`'s cover was looked for and there is none.
+    pub(crate) fn cover_missing(&self, key: u64) -> bool {
+        self.covers_missing.contains(&key)
     }
 
     /// The skin's picture for a Play All or Shuffle All row (`images.play_all`,
@@ -778,12 +821,9 @@ fn album_totals<'a>(
 ) -> HashMap<(String, String), crate::AlbumTotal> {
     let mut map: HashMap<(String, String), crate::AlbumTotal> = HashMap::new();
     for t in songs {
-        let entry = map
-            .entry((t.album_artist.clone(), t.album.clone()))
-            .or_default();
-        entry.songs += 1;
-        entry.ms += t.duration_ms;
-        entry.year = crate::earliest_year(entry.year, t.year);
+        map.entry((t.album_artist.clone(), t.album.clone()))
+            .or_default()
+            .count(t);
     }
     map
 }

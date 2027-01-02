@@ -52,7 +52,7 @@ impl Runtime {
         {
             return Err("sleep_preparation_busy".into());
         }
-        if !self.lyrics.quiesce() {
+        if !self.lyrics.quiesce() || !self.listener.quiesce() {
             return Err("sleep_preparation_busy".into());
         }
         if !self.background.quiesce() {
@@ -64,6 +64,8 @@ impl Runtime {
             return Err("sleep_preparation_busy".into());
         }
         let scan_ready = self.scanner.quiesce();
+        // Its queued work is dropped: Now Playing's picture is asked for again if it was part of it.
+        self.asked_art = None;
         let art_ready = self.thumbs.as_mut().is_none_or(|worker| worker.quiesce());
         if !scan_ready || !art_ready {
             self.scanner.resume();
@@ -198,10 +200,10 @@ impl Runtime {
     }
 
     pub(crate) fn recreate_graphics(&mut self) -> Result<(), String> {
-        self.art = false;
-        self.resume_art = None;
+        self.drop_art();
         // A new renderer starts without Cover Flow's full-resolution cover.
         self.ui.collection_art.set(None);
+        self.ui.forget_missing_covers();
         if let Some(worker) = &mut self.thumbs {
             worker.forget_failures();
         }

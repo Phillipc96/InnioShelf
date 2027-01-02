@@ -156,7 +156,7 @@ impl Runtime {
         self.ui.radio.set_song(None);
         self.radio_art = None;
         self.radio_art_pending = None;
-        self.art = false;
+        self.drop_art();
         self.load()?;
         if !station.uuid.is_empty() {
             // The directory counts plays for its popularity lists; best effort.
@@ -303,6 +303,18 @@ impl Runtime {
                     None,
                     json!({"http_status":status,"content_type":content_type,
                         "directory":self.radio_current.as_ref().map(|s| !s.uuid.is_empty())}),
+                );
+            }
+            if let Some((StreamState::Reconnecting { attempt }, _)) = reborn_platform::radio::live()
+            {
+                self.log.emit(
+                    Level::Warn,
+                    "radio",
+                    "station_reconnecting",
+                    "The stream broke off",
+                    None,
+                    json!({"attempt":attempt,
+                        "output":super::queue::output_kind(&self.model.output)}),
                 );
             }
             let position = self.model.queue_position;

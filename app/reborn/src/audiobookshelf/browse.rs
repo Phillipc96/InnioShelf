@@ -113,60 +113,11 @@ pub(super) struct Browser {
     catalog: Option<mpsc::Receiver<Result<Catalog>>>,
     reader: Option<mpsc::Receiver<(String, bool, Result<String>)>>,
     covers: Option<mpsc::Receiver<()>>,
-    now_cover: Option<(u64, mpsc::Receiver<Vec<u8>>)>,
-    next_cover: Option<(u64, PathBuf, Box<Track>)>,
     tried: HashSet<u64>,
     last_grid: Option<(Screen, usize, String)>,
     changed: Option<Instant>,
 }
 impl Browser {
-    // One cache read at a time. Rapid switches replace the waiting request.
-    pub(super) fn queue_now_cover(&mut self, root: &Path, track: &Track, generation: u64) {
-        self.next_cover = None;
-        if (track.source_id != "internal" && !track.source_id.starts_with("uuid:")) || !track.book {
-            return;
-        }
-        let cache = root.join("cache");
-        if self.now_cover.is_some() {
-            self.next_cover = Some((generation, cache, Box::new(track.clone())));
-        } else {
-            self.read_now_cover(generation, cache, track.clone());
-        }
-    }
-
-    fn read_now_cover(&mut self, generation: u64, cache: PathBuf, track: Track) {
-        let (tx, rx) = mpsc::channel();
-        // The decoder still publishes artwork if the cache or worker is unavailable.
-        if std::thread::Builder::new()
-            .name("abs-cover".into())
-            .spawn(move || {
-                if let Some(bytes) = crate::playback::cached_book_art(&cache, &track) {
-                    let _ = tx.send(bytes);
-                }
-            })
-            .is_ok()
-        {
-            self.now_cover = Some((generation, rx));
-        }
-    }
-
-    pub(super) fn poll_now_cover(&mut self, generation: u64) -> Option<Vec<u8>> {
-        let (owner, rx) = self.now_cover.as_ref()?;
-        let bytes = match rx.try_recv() {
-            Err(mpsc::TryRecvError::Empty) => return None,
-            Ok(bytes) if *owner == generation => Some(bytes),
-            _ => None,
-        };
-        self.now_cover = None;
-        if let Some((next, cache, track)) = self.next_cover.take() {
-            if next == generation {
-                self.read_now_cover(next, cache, *track);
-            }
-            return None;
-        }
-        bytes
-    }
-
     pub(super) fn restore(&mut self, root: &Path, owner: &str, s: &mut Shelf) {
         *self = Self::default();
         *s = Shelf::default();
@@ -338,33 +289,6 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn now_cover_ignores_late_results_and_coalesces_switches() {
-        let (tx, rx) = mpsc::channel();
-        let mut browser = Browser {
-            now_cover: Some((1, rx)),
-            ..Default::default()
-        };
-        let track = Track {
-            source_id: "internal".into(),
-            book: true,
-            ..Default::default()
-        };
-        for generation in 2..=5 {
-            browser.queue_now_cover(Path::new("/unused"), &track, generation);
-        }
-        assert_eq!(browser.next_cover.as_ref().map(|next| next.0), Some(5));
-        assert!(browser.poll_now_cover(5).is_none());
-        assert!(tx.send(vec![1]).is_ok());
-        assert!(browser.poll_now_cover(6).is_none());
-        assert!(browser.now_cover.is_none() && browser.next_cover.is_none());
-        let (tx, rx) = mpsc::channel();
-        browser.now_cover = Some((6, rx));
-        assert!(tx.send(vec![6]).is_ok());
-        assert_eq!(browser.poll_now_cover(6), Some(vec![6]));
-        assert!(browser.poll_now_cover(6).is_none());
-    }
-
     #[test]
     #[ignore = "isolated fixture"]
     fn fixture_round_trip_epub() {

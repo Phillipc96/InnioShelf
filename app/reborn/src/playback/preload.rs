@@ -102,8 +102,11 @@ impl Slot {
                 // generation, a changed file, or a failed speculative open.
                 if let Ok((worker, job)) = rx.recv() {
                     drop(lease);
-                    let decoder =
-                        decoder.filter(|d| matches!(&d._source, Source::File(f) if f.is_current()));
+                    let decoder = decoder.filter(|d| {
+                        d._source
+                            .downcast_ref::<reborn_platform::storage::PinnedTrack>()
+                            .is_some_and(|f| f.is_current())
+                    });
                     worker.run_from(Some((job, decoder)));
                 }
             });

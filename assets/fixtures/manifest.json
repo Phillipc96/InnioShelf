@@ -42,7 +42,7 @@
     ],
     "generator_ffmpeg_version": "9.0.2"
   },
-  "ffmpeg_required": "9.0.2",
+  "ffmpeg_required": "9.0.3",
   "files": {
     "aac.aac": {
       "bytes": 2614,
@@ -139,6 +139,10 @@
     "film-hevc.mp4": {
       "bytes": 9531,
       "sha256": "eee3d2bef0f829de6135cea48d98ddd170005a5ed1e1ad503056f58bb88c02ee"
+    },
+    "film-pieces.mp4": {
+      "bytes": 9167,
+      "sha256": "37004a523dfce62328938f044ae53ae7eb271cc93696ebdf4356cbfc5202615d"
     },
     "flac-16-44100.flac": {
       "bytes": 11791,
@@ -269,7 +273,8 @@
     "files": [
       "film-hevc.mp4",
       "film-h264.mp4",
-      "film-h264-offset.mkv"
+      "film-h264-offset.mkv",
+      "film-pieces.mp4"
     ],
     "generator_ffmpeg_version": "9.1"
   },
