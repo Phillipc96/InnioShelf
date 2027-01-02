@@ -1,0 +1,273 @@
+diff --git a/platform/crates/y2-platform/src/cli.rs b/platform/crates/y2-platform/src/cli.rs
+index 3eef649..3ba2ff8 100644
+--- a/platform/crates/y2-platform/src/cli.rs
++++ b/platform/crates/y2-platform/src/cli.rs
+@@ -250,7 +250,7 @@ pub const COMMANDS: &[Command] = &[
+     command("update", &[
+         positional("action").choices(&[
+             "status", "check", "stage", "apply", "rollback", "cancel", "health-ack", "auto-check", "probe-recovery",
+-            "recovery-status",
++            "recovery-status", "channel-beta", "channel-stable",
+         ]),
+         option("--url").help("HTTPS manifest.json URL (default: the release channel)"),
+         option("--package").help("owner-supplied local signed package directory"),
+diff --git a/platform/crates/y2-platform/src/commands/service/mod.rs b/platform/crates/y2-platform/src/commands/service/mod.rs
+index db22442..4b25cf5 100644
+--- a/platform/crates/y2-platform/src/commands/service/mod.rs
++++ b/platform/crates/y2-platform/src/commands/service/mod.rs
+@@ -12,7 +12,7 @@ mod usb;
+ use super::Command;
+ use y2p_core::Root;
+ 
+-const UPDATE_ACTIONS: [&str; 10] = [
++const UPDATE_ACTIONS: [&str; 12] = [
+     "status",
+     "check",
+     "stage",
+@@ -23,6 +23,8 @@ const UPDATE_ACTIONS: [&str; 10] = [
+     "auto-check",
+     "probe-recovery",
+     "recovery-status",
++    "channel-beta",
++    "channel-stable",
+ ];
+ 
+ /// The `time` command's record (clock and TLS readiness), as its fields.
+diff --git a/platform/crates/y2-platform/src/commands/service/update.rs b/platform/crates/y2-platform/src/commands/service/update.rs
+index 3662508..973676b 100644
+--- a/platform/crates/y2-platform/src/commands/service/update.rs
++++ b/platform/crates/y2-platform/src/commands/service/update.rs
+@@ -69,6 +69,53 @@ const RELEASE_WITHDRAWN: &str = "update_release_withdrawn";
+ /// The manifest a release's tag serves is not the one the signed index pins for it.
+ const INDEX_MISMATCH: &str = "update_release_index_mismatch";
+ const RESERVE: i128 = 96 * 1024 * 1024;
++const BETA: &str = "https://raw.githubusercontent.com/Phillipc96/InnioShelf/ota-beta/releases.json";
++const STABLE: &str =
++    "https://raw.githubusercontent.com/Phillipc96/InnioShelf/ota-stable/releases.json";
++const CHOICE: &str = "/data/updates/innio-channel.json";
++
++fn acquire_update_lock(root: &Root, name: &str) -> Result<File> {
++    use std::os::{fd::AsFd, unix::fs::OpenOptionsExt};
++    let directory = root.path("/data/updates");
++    private_directory(&directory)?;
++    let path = directory.join(name);
++    let file = OpenOptions::new()
++        .read(true)
++        .write(true)
++        .create(true)
++        .truncate(false)
++        .mode(0o600)
++        .custom_flags(libc::O_NOFOLLOW)
++        .open(&path)
++        .map_err(|e| Raise::os(e, &path))?;
++    if !matches!(lock::try_fd(file.as_fd(), lock::Kind::Exclusive), Ok(true)) {
++        return Err(Raise::value(IN_PROGRESS));
++    }
++    Ok(file)
++}
++
++fn channel_guard(root: &Root) -> Result<File> {
++    acquire_update_lock(root, ".innio-channel.lock")
++}
++
++fn select_channel(root: &Root, stable: bool) -> Result<Value> {
++    let _guard = channel_guard(root)?;
++    let _stage = acquire_update_lock(root, ".stage.lock")?;
++    if !journal_state(root).terminal() {
++        return Err(Raise::value("update_pending"));
++    }
++    let selected = channel(root);
++    if !matches!(
++        selected.index.as_ref().map(|i| i.index_url.as_str()),
++        Some(BETA | STABLE)
++    ) {
++        return Err(Raise::value("custom_channel"));
++    }
++    let name = if stable { "stable" } else { "beta" };
++    atomic_json(&root.path(CHOICE), &json!({"channel":name}), true)?;
++    Ok(json!({"state":"Selected","channel":name}))
++}
++
+ const CHANNEL: &str = "/etc/y2linux/update-channel.json";
+ /// Owner gate before the device turns off to install (decision 2026-10-15).
+ const MINIMUM_PERCENT: i64 = 50;
+@@ -200,7 +247,11 @@ pub fn run(
+                 let approved = sequence.filter(|_| !check);
+                 stage(root, &Player, package, url.as_deref(), check, approved)
+             }
+-            "auto-check" => automatic_check(root, &Player),
++            "channel-stable" | "channel-beta" => select_channel(root, action == "channel-stable"),
++            "auto-check" => {
++                let _guard = channel_guard(root)?;
++                automatic_check(root, &Player)
++            }
+             "probe-recovery" => probe(root),
+             "recovery-status" => Ok(Value::Object(core(root, "misc", None, 15.0)?)),
+             "apply" | "rollback" => apply(root, action == "rollback"),
+diff --git a/platform/crates/y2-platform/src/commands/service/update/source.rs b/platform/crates/y2-platform/src/commands/service/update/source.rs
+index b1b2f62..8de9da1 100644
+--- a/platform/crates/y2-platform/src/commands/service/update/source.rs
++++ b/platform/crates/y2-platform/src/commands/service/update/source.rs
+@@ -82,7 +82,7 @@ pub(super) fn channel(root: &Root) -> Channel {
+     let shipped: ChannelFile = lenient::read(root.json_object(CHANNEL));
+     let owner: ChannelFile = lenient::read(root.json_object("/data/updates/channel.json"));
+     // An owner's own manifest is read as before: the index names only the shipped channel's releases.
+-    let index = match (
++    let mut index = match (
+         &owner.manifest_url,
+         &shipped.index_url,
+         &shipped.release_url,
+@@ -95,6 +95,20 @@ pub(super) fn channel(root: &Root) -> Channel {
+         }
+         _ => None,
+     };
++    let mut shipped = shipped;
++    if let Some(i) = &mut index {
++        if i.index_url == super::BETA {
++            if root
++                .json_object(super::CHOICE)
++                .get("channel")
++                .and_then(Value::as_str)
++                == Some("stable")
++            {
++                i.index_url = super::STABLE.into();
++                shipped.name = Some(Value::String("InnioShelf stable".into()));
++            }
++        }
++    }
+     let manifest_url = match owner.manifest_url.or(shipped.manifest_url) {
+         None => ManifestUrl::Missing,
+         Some(Value::String(url)) => ManifestUrl::Text(url),
+diff --git a/platform/crates/y2-platform/src/commands/service/update/staging.rs b/platform/crates/y2-platform/src/commands/service/update/staging.rs
+index a4d135b..f2ef26e 100644
+--- a/platform/crates/y2-platform/src/commands/service/update/staging.rs
++++ b/platform/crates/y2-platform/src/commands/service/update/staging.rs
+@@ -446,7 +446,10 @@ impl Staging<'_> {
+             match self.fetch_file(&listing, name, maximum) {
+                 Ok(()) => {}
+                 // No index published yet (a release made before it): the channel's manifest.
+-                Err(Raise::Net(Net::Http { code: 404, .. })) if name == "releases.json" => {
++                Err(Raise::Net(Net::Http { code: 404, .. }))
++                    if name == "releases.json"
++                        && !matches!(index.index_url.as_str(), super::BETA | super::STABLE) =>
++                {
+                     return Ok(ControlFlow::Continue((source, None)));
+                 }
+                 Err(error) => return Err(error),
+@@ -458,6 +461,12 @@ impl Staging<'_> {
+             let path = self.incoming.join(name);
+             fs::remove_file(&path).map_err(|e| Raise::os(e, &path))?;
+         }
++        // A valid signature from the other feed cannot authorize a promotion.
++        if (index.index_url == super::STABLE)
++            != (answer.get("channel").and_then(Value::as_str) == Some("stable"))
++        {
++            return Err(Raise::value("wrong_update_channel"));
++        }
+         let latest = Target::read(answer.get("latest")).ok_or_else(malformed)?;
+         let withdrawn: Vec<i64> = match answer.get("withdrawn") {
+             Some(Value::Array(items)) => items
+diff --git a/platform/crates/y2-platform/src/commands/service/update_tests.rs b/platform/crates/y2-platform/src/commands/service/update_tests.rs
+index 26b3fe8..6fd9caa 100644
+--- a/platform/crates/y2-platform/src/commands/service/update_tests.rs
++++ b/platform/crates/y2-platform/src/commands/service/update_tests.rs
+@@ -1278,3 +1278,26 @@ fn a_channel_without_an_index_yet_reads_its_manifest_as_before() {
+     let offered = fixture.json(&cache_path(&fixture.root, "download.json"));
+     assert!(offered.get("tag").is_none());
+ }
++
++#[test]
++fn innio_switch_persists_without_mixing_offers() {
++    let _serial = test_serial();
++    let fixture = policy();
++    let root = &fixture.root;
++    fixture.put_json(
++        CHANNEL,
++        &json!({"name":"InnioShelf beta","index_url":BETA,"manifest_url":URL,"release_url":URL}),
++    );
++    assert_eq!(channel(root).index.unwrap().index_url, BETA);
++    let path = cache_path(root, "download.json");
++    let guard = acquire_update_lock(root, ".stage.lock").ok().unwrap();
++    assert!(select_channel(root, true).is_err());
++    drop(guard);
++    assert!(select_channel(root, true).is_ok());
++    assert_eq!(channel(root).index.unwrap().index_url, STABLE);
++    assert_eq!(channel(root).name.as_deref(), Some("InnioShelf stable"));
++    assert_ne!(cache_path(root, "download.json"), path);
++    assert!(select_channel(root, false).is_ok());
++    assert_eq!(channel(root).index.unwrap().index_url, BETA);
++    assert_eq!(cache_path(root, "download.json"), path);
++}
+diff --git a/tools/production/release.json b/tools/production/release.json
+index 882d4da..38eab03 100644
+--- a/tools/production/release.json
++++ b/tools/production/release.json
+@@ -1,10 +1,10 @@
+ {
+-  "release_version": "1.0.0-beta.9.3.69.16",
+-  "rootfs_version": "2026.08-platform-v1.348",
+-  "build_id": "INNIOSHELF-BETA-V16",
++  "release_version": "1.0.0-beta.9.3.69.17",
++  "rootfs_version": "2026.08-platform-v1.349",
++  "build_id": "INNIOSHELF-BETA-V17",
+   "platform_api_version": 1,
+   "feature_contract_version": 2,
+   "battery_profile_schema": 1,
+   "low_battery_policy_schema": 2,
+-  "update_sequence": 22802
++  "update_sequence": 22803
+ }
+diff --git a/tools/update/core.c b/tools/update/core.c
+index 684a89b..3c28fb6 100644
+--- a/tools/update/core.c
++++ b/tools/update/core.c
+@@ -1310,7 +1310,17 @@ static json_object *verify_index(int dir) {
+             }
+         }
+     }
+-    seen = load(basefd, "release-index.json");
++    /* Authenticated lists have independent replay floors. Unlabelled lists
++     * are the original beta channel, including its existing on-disk floor. */
++    const char *history = "release-index.json";
++    if (field(x, "channel")) {
++        if (strcmp(str(x, "channel"), "stable")) {
++            failure("unknown release channel");
++            goto done;
++        }
++        history = "release-index-stable.json";
++    }
++    seen = load(basefd, history);
+     if (!seen && errno != ENOENT) {
+         failure("release index record unreadable");
+         goto done;
+@@ -1323,7 +1333,7 @@ static json_object *verify_index(int dir) {
+         json_object *record = json_object_new_object();
+         setnum(record, "schema", 1);
+         setnum(record, "serial", num(x, "serial"));
+-        bool saved = save("release-index.json", record);
++        bool saved = save(history, record);
+         json_object_put(record);
+         if (!saved)
+             goto done;
+diff --git a/tools/update/package.py b/tools/update/package.py
+index aaa001f..ca645ba 100644
+--- a/tools/update/package.py
++++ b/tools/update/package.py
+@@ -208,7 +208,7 @@ def index_entry(tag, manifest_raw):
+                 manifest_sha256=hashlib.sha256(manifest_raw).hexdigest())
+ 
+ 
+-def release_index(output, latest, private, key_id, serial, withdrawn=(), product='Y2'):
++def release_index(output, latest, private, key_id, serial, withdrawn=(), product='Y2', *, stable=False):
+     """Signed release index (releases.json, releases.sig): the release a channel offers (`latest`, from
+     `index_entry`) and the ones withdrawn after publication (`{sequence, release_version, reason}`). The
+     player installs only the manifest this names, from this tag (docs/architecture/platform-update-v1.md)."""
+@@ -219,6 +219,8 @@ def release_index(output, latest, private, key_id, serial, withdrawn=(), product
+         raise ValueError('the release on offer cannot be withdrawn')
+     index = dict(schema=INDEX_SCHEMA, product=product, key_id=key_id, serial=serial, latest=latest,
+                  withdrawn=list(withdrawn))
++    if stable:
++        index["channel"] = "stable"
+     raw = canonical(index)
+     output = Path(output)
+     (output / 'releases.json').write_bytes(raw)

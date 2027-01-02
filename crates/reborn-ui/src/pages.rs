@@ -1908,6 +1908,17 @@ fn report_trigger_label(trigger: &str) -> &'static str {
 fn update_status(ui: &Ui, m: &AppModel) -> Page {
     let mut page = update_page(ui, m);
     if !page.rows.is_empty() {
+        let update = &m.platform.snapshot.update;
+        if let Some(beta) = update.innio_beta {
+            page.rows.push(disabled(
+                row(
+                    "Update Channel",
+                    "innio_channel",
+                    if beta { "Beta" } else { "Stable" },
+                ),
+                update.can_check && m.platform.busy.is_none(),
+            ));
+        }
         page.rows.push(
             row("Update Notifications", "update_notifications", "")
                 .with_kind(RowKind::Toggle(m.settings.update_notifications)),

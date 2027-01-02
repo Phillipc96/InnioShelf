@@ -455,6 +455,8 @@ pub struct ReportLive {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UpdateState {
+    /// Only exposed by a player enrolled in the InnioShelf feed.
+    pub innio_beta: Option<bool>,
     pub phase: UpdatePhase,
     pub can_check: bool,
     pub can_download: bool,

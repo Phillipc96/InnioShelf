@@ -3033,6 +3033,22 @@ fn maintenance_actions_are_confirmed_and_explain_consequences() {
 }
 
 #[test]
+fn innio_channel_changes_without_installing() {
+    for (beta, name) in [(true, "Beta"), (false, "Stable")] {
+        let mut ui = radios();
+        let mut m = software_update();
+        m.platform.snapshot.update.innio_beta = Some(beta);
+        m.platform.snapshot.update.can_check = true;
+        assert_eq!(row(&ui, &m, "innio_channel").secondary, name);
+        assert_eq!(
+            select_key(&mut ui, &mut m, "innio_channel"),
+            Effect::Platform(PlatformTask::UpdateChannel(!beta))
+        );
+        assert!(!ui.update_run);
+    }
+}
+
+#[test]
 fn update_page_follows_typed_state_and_capability() {
     let mut ui = radios();
     let mut m = software_update();

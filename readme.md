@@ -8,7 +8,9 @@ An Audiobookshelf client for the **Innioasis Y2**. Browse your server with the s
 
 The first beta corresponds to development build v13 on Y2Linux 1.0 Beta 9.3.69. The preserve-data firmware ZIP is for Y2 players already on the matching 9.3.69 layout. Physical microSD testing remains incomplete. Back up before installing. GitHub's automatic source archives cannot be flashed. Use only an explicitly listed InnioShelf firmware asset from [Releases](https://github.com/Phillipc96/InnioShelf/releases) for your exact device and supported starting version.
 
-## Wireless beta channel
+## Wireless updates
+
+Starting with v17, press Center on **Settings → System → Software Update → Update Channel** to switch between **Beta** and **Stable**. Enrolled players stay on Beta until you switch. Stable offers only builds the maintainer has tested and approved. Changing channels keeps the installed version and your library.
 
 [How to update over Wi-Fi](docs/innio/UPDATES.md) · [Channel configuration](tools/innio/ota/beta14.patch)
 

@@ -773,6 +773,7 @@ pub enum PlatformTask {
     Refresh,
     Health,
     UpdateCheck,
+    UpdateChannel(bool),
     /// Download and queue the release on offer; with its sequence, only that release (Y2Reborn
     /// #192): the platform downloads nothing when the channel moved on since the check.
     UpdateStage(Option<i64>),

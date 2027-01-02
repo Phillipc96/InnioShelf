@@ -290,6 +290,19 @@ impl Runtime {
                         p.failure = None;
                         p.result = Some(result);
                         match task {
+                            UpdateChannel(beta) => {
+                                let u = &mut p.snapshot.update;
+                                *u = reborn_core::platform::UpdateState {
+                                    innio_beta: Some(beta),
+                                    can_check: true,
+                                    ..Default::default()
+                                };
+                                self.ui.flash(if beta {
+                                    "Beta selected"
+                                } else {
+                                    "Stable selected"
+                                });
+                            }
                             UpdateStage(_) => {
                                 // Ready at once, wherever the owner is; the
                                 // refresh that follows confirms the journal.

@@ -329,6 +329,13 @@ impl Ui {
             "gapless" => Effect::SetGapless(!m.settings.gapless_enabled),
             "scrobble_log" => Effect::SetScrobbleLog(!m.settings.scrobble_log),
             "sd_disk" => Effect::Platform(PlatformTask::SdDisk(!m.platform.snapshot.sd_disk?)),
+            "innio_channel" => {
+                let u = &m.platform.snapshot.update;
+                if !u.can_check || m.platform.busy.is_some() {
+                    return Some(Effect::None);
+                }
+                Effect::Platform(PlatformTask::UpdateChannel(!u.innio_beta?))
+            }
             "update_notifications" => Effect::SetUpdateNotices(!m.settings.update_notifications),
             "whats_new_after_update" => {
                 Effect::SetWhatsNewAfterUpdate(!m.settings.whats_new_after_update)

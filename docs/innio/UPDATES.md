@@ -1,16 +1,20 @@
-# InnioShelf beta updates
+# InnioShelf wireless updates
 
 ## On the player
 
 The first enrolled build is **v14** (system version 1.0.0-beta.9.3.69.14). A Y2 running InnioShelf v13 or earlier needs the compatible preserve-data USB update once. Its original updater trusts the upstream keys. Do not install a stock Y2Linux update to enroll.
 
-After the USB update, connect to Wi-Fi and open **Settings → System → Software Update → Check for Updates**. For the v16 wireless test, look for **1.0 Beta 9.3.69.16**. On v15 use **Check Again** if another version is listed. If v14 shows an old offer such as Beta 10.2, back out and wait for the next daily check while online. Do not select the old offer. The new **Check Again** button appears once v15 is installed and an update is available. Automatic checks run daily when connected. Choose **Update Now** to download and install a later signed version. The device restarts during installation. Keep it on a charger, leave storage in place and let it finish. Installation requires external power or at least 50% battery.
+On v14–v16, use **Settings → System → Software Update → Check for Updates** to get v17 (1.0 Beta 9.3.69.17) or newer. If v14 still shows Beta 10.2, skip it and wait for the daily refresh or use a compatible USB update.
 
-The beta channel updates the entire operating system. Settings, media and the microSD card are outside the update payload. Keep backups. Retain a compatible USB recovery package in case the device cannot boot. A physical v14-to-newer wireless upgrade is still pending.
+On v17 or newer, press Center on **Update Channel** to switch between **Beta** and **Stable**. The selection persists across restarts. Beta is the default for enrolled players. Beta receives new builds first. Stable follows only after testing. A version number containing “Beta” is part of the build name even after promotion. Read the channel row to confirm your selection.
+
+Changing channels does not install firmware. Connect to Wi-Fi and select **Check for Updates** or **Check Again**. Automatic checks also run daily. Choose **Update Now** only for the intended release. Leave power and storage connected through restart. Back up your data first. Switching to a channel with an older release leaves your current version installed until a newer release is available.
+
+Each channel updates the entire operating system. Settings, media and the microSD card are outside the update payload. Keep backups. Retain a compatible USB recovery package in case the device cannot boot. Verify the installed version and saved downloads after restart.
 
 ## Channel operation
 
-The dedicated ota-beta branch serves the signed release index and its detached signature. Each index entry pins the SHA-256 of one exact manifest in a tag-specific GitHub release. Only the InnioShelf beta release key is trusted. A GitHub login alone cannot authorize a new image. Release files are public and contain no account or server settings.
+The ota-beta and ota-stable branches each serve a signed release index and detached signature. The signed Stable index includes a channel field set to stable. Original unlabelled indexes are Beta. Each feed has independent replay protection and saved offers. Each index entry pins the SHA-256 of one exact manifest in a tag-specific GitHub release. Only the InnioShelf beta release key is trusted. A GitHub login alone cannot authorize a new image. Release files are public and contain no account or server settings.
 
 The index is independent of GitHub's latest release selection. An upstream release or a new USB ZIP does not change the version offered to players. Software updates are installed only at the user's request. The original upstream auto-update channel is replaced on enrolled builds.
 
@@ -22,6 +26,16 @@ The index is independent of GitHub's latest release selection. An upstream relea
 4. Verify the current signed index. Carry forward all prior withdrawals, use a strictly increasing index serial and sign the new index with the same key. Use a new tag and never replace an existing payload. Verify the signed package and the index with the native update core on disposable files.
 5. Upload the versioned files and source notices first. Confirm anonymous GitHub downloads and their hashes before advancing the channel. Commit releases.json and releases.sig together on ota-beta with a normal fast-forward push. Never force-push. Check the public files again. GitHub caching can briefly serve mismatched metadata. A signature error must stop installation.
 6. To withdraw a problem release, publish a higher-serial signed index listing that sequence as withdrawn and pointing to a known good release. Already updated devices need a newer corrective build. Keep the updater's anti-rollback policy enabled.
+
+## Stable promotion
+
+Publish every new version to Beta first. Advance Stable only when the owner explicitly confirms the exact build was tested and works. Never advance Stable automatically. The initial approved release is ota-v16 (22802). v17 remains on Beta pending testing.
+
+Verify the approved signed manifest and public files against the tested copy. From the patched Y2Linux checkout run [promote-tested.py](../../tools/innio/ota/promote-tested.py) with the existing tag directory, a new output directory, `--tested-tag`, `--approved-manifest-sha256`, `--private` pointing to the offline key, and `--previous` pointing to the verified current Stable releases.json. Only the first initialization omits the previous index. Review withdrawals and verify the new signed index with the native core before publishing both index files together on ota-stable. Recheck public downloads. Keep the original GitHub release assets unchanged.
+
+## Reproducing v17
+
+Use the app from ota-v17, follow the platform patch sequence through v16, then apply [beta17.patch](../../tools/innio/ota/beta17.patch). Use a paired system and kernel build with the v16 fallback. Sequence 22803 introduces the on-device selector.
 
 ## Reproducing v16
 

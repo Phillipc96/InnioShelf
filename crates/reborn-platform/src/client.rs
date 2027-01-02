@@ -206,6 +206,21 @@ fn execute(task: PlatformTask) -> Reply {
                 Err(error) => Reply::Failed(task, friendly_error(&error)),
             }
         }
+        UpdateChannel(beta) => {
+            let choice = if beta {
+                "channel-beta"
+            } else {
+                "channel-stable"
+            };
+            return Reply::Operation(
+                task,
+                call(&["update", choice], 10)
+                    .map(|v| operation(&v))
+                    .map_err(|_| {
+                        "Channel unchanged. Finish the current update and retry.".to_string()
+                    }),
+            );
+        }
         UpdateCheck => {
             return Reply::Operation(
                 task,
@@ -883,6 +898,11 @@ pub fn update(status: &Value, ota_enabled: bool) -> UpdateState {
     };
     let bytes = |n: Option<i64>| n.and_then(|n| u64::try_from(n).ok());
     UpdateState {
+        innio_beta: match u.records.as_ref().and_then(|r| r.channel.as_deref()) {
+            Some("InnioShelf beta") => Some(true),
+            Some("InnioShelf stable") => Some(false),
+            _ => None,
+        },
         can_check: ota_enabled && terminal,
         can_download: ota_enabled && terminal && matches!(phase, UpdatePhase::Available { .. }),
         can_install: ota_enabled && state == "Queued",

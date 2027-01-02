@@ -10,3 +10,7 @@ copied here with `release.py sync-contract`.
 
 Preserve the existing configured Git author/committer identity. Do not modify identity settings or add model
 attribution.
+
+## InnioShelf release policy
+
+Every new release goes to Beta first. Leave Stable untouched until the owner explicitly confirms testing that exact version and says everything works. Automated tests, elapsed time, and approval to publish Beta do not qualify. Promote only the existing tested tag and manifest digest. Never rebuild for promotion. Keep the owner's player on Beta. See docs/innio/UPDATES.md.
