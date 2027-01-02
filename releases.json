@@ -1,1 +1,1 @@
-{"key_id":"innioshelf-beta-01","latest":{"manifest_sha256":"89cf5b0ea48ddf2cba1be1d76d5342a9a56945b5648d95f28f1600a365b05bdb","release_version":"1.0.0-beta.9.3.69.17","sequence":22803,"tag":"ota-v17"},"product":"Y2","schema":"org.y2linux.release-index/v1","serial":1798858905,"withdrawn":[]}
+{"key_id":"innioshelf-beta-01","latest":{"manifest_sha256":"bad661f975a08a5d9d66a25190da61c9d6532afe92c416fb6739dc8c56890ded","release_version":"1.0.0-beta.10.6.18","sequence":28901,"tag":"ota-v18"},"product":"Y2","schema":"org.y2linux.release-index/v1","serial":1798881421,"withdrawn":[]}
